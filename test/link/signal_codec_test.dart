@@ -28,21 +28,26 @@ const _safariOffer =
     'a=max-message-size:262144\r\n';
 
 void main() {
-  test('extracts credentials, fingerprint and usable UDP host candidates', () {
+  test('extracts credentials, fingerprint and all UDP candidates with their type', () {
     final s = Signal.fromSdp(_safariOffer, SignalType.offer, LinkRole.monitor);
     expect(s.ufrag, 'Xy3k');
     expect(s.pwd, 'asd88fgpdd777uzjYhagZg7J');
     expect(s.fingerprint.length, 32);
     expect(s.fingerprint.first, 0x7B);
-    // TCP, IPv6 and relay candidates are dropped.
-    expect(s.candidates, ['192.168.1.23:51234', '3f9c2a1e-6b2d-4c11-9e1a-2f1c0b7d1a22.local:51235']);
+    // Only TCP is dropped; IPv6 stays, relayed (TURN) addresses are marked.
+    expect(s.candidates, [
+      '192.168.1.23:51234',
+      '3f9c2a1e-6b2d-4c11-9e1a-2f1c0b7d1a22.local:51235',
+      'fd00::1:51236',
+      '203.0.113.9:3478/r',
+    ]);
   });
 
   test('code is short enough for an easy QR and round-trips', () {
     final s = Signal.fromSdp(_safariOffer, SignalType.offer, LinkRole.ventilator);
     final code = s.encode();
     expect(code, startsWith('RQS1|o|ventilator|'));
-    expect(code.length, lessThan(220));
+    expect(code.length, lessThan(260));
 
     final back = Signal.decode(code);
     expect(back.type, SignalType.offer);
@@ -66,12 +71,31 @@ void main() {
       ),
     );
     expect(sdp, contains('a=setup:active'));
-    expect(sdp, contains('192.168.1.23 51234 typ host'));
+    expect(sdp, contains('192.168.1.23 51234 typ host generation'));
+    expect(sdp, contains('fd00::1 51236 typ host'));
+    expect(sdp, contains('203.0.113.9 3478 typ relay raddr 0.0.0.0 rport 0'));
     expect(sdp, endsWith('\r\n'));
 
     // And it parses back to the same signal.
     final again = Signal.fromSdp(sdp, SignalType.answer, LinkRole.monitor);
     expect(again.encode(), s.encode());
+  });
+
+  test('public (STUN) addresses keep their type and rank below local ones', () {
+    final withSrflx = _safariOffer.replaceFirst(
+      'a=ice-ufrag',
+      'a=candidate:7 1 udp 1686052607 91.201.246.112 31102 typ srflx raddr 0.0.0.0 rport 0 generation 0\r\na=ice-ufrag',
+    );
+    final s = Signal.fromSdp(withSrflx, SignalType.offer, LinkRole.monitor);
+    expect(s.candidates, contains('91.201.246.112:31102/s'));
+    final lines = Signal.decode(s.encode()).toSdp().split('\r\n').where((l) => l.startsWith('a=candidate')).toList();
+    int priority(String l) => int.parse(l.split(' ')[3]);
+    final host = lines.firstWhere((l) => l.contains('typ host'));
+    final srflx = lines.firstWhere((l) => l.contains('typ srflx'));
+    final relay = lines.firstWhere((l) => l.contains('typ relay'));
+    expect(priority(host), greaterThan(priority(srflx)));
+    expect(priority(srflx), greaterThan(priority(relay)));
+    expect(priority(host), lessThan(1 << 31), reason: 'ICE priorities are 32-bit');
   });
 
   test('offer SDP uses actpass', () {
@@ -94,6 +118,8 @@ void main() {
       'RQS1|o|monitor|a|b|AAAA|1.2.3.4:5',
       'RQS1|o|monitor|a|b|e4vwZV944lE7rG_zP0YbNdy4X2QaJMJD8KFY0KEsGQg|',
       'RQS1|o|monitor|a|b|e4vwZV944lE7rG_zP0YbNdy4X2QaJMJD8KFY0KEsGQg|1.2.3.4:x',
+      'RQS1|o|monitor|a|b|e4vwZV944lE7rG_zP0YbNdy4X2QaJMJD8KFY0KEsGQg|1.2.3.4:5/x',
+      'RQS1|o|monitor|a|b|e4vwZV944lE7rG_zP0YbNdy4X2QaJMJD8KFY0KEsGQg|1.2.3.4:70000',
     ]) {
       test(bad, () => expect(() => Signal.decode(bad), throwsFormatException));
     }
