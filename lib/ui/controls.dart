@@ -13,6 +13,9 @@ const simColor = Color(0xFFFFA726);
 const dimColor = Color(0xFF9E9E9E);
 const borderColor = Color(0xFF616161);
 const accentColor = Color(0xFF4FC3F7);
+const pressureColor = Color(0xFFFFCA28);
+const flowColor = Color(0xFF26C6DA);
+const volumeColor = Color(0xFFCE93D8);
 
 /// Plain button with a large touch target for iPad.
 class AppButton extends StatelessWidget {
