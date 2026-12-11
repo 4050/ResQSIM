@@ -6,6 +6,7 @@
 
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
+import '../engine/ventilator.dart';
 
 abstract class AppStrings {
   const AppStrings();
@@ -41,6 +42,8 @@ abstract class AppStrings {
   String get roleMonitorHint;
   String get roleInstructor;
   String get roleInstructorHint;
+  String get roleVentilator;
+  String get roleVentilatorHint;
   String get changeRole;
 
   // Linking devices.
@@ -106,6 +109,26 @@ abstract class AppStrings {
   String get logResumed;
   String logNote(String text);
 
+  // Ventilator.
+  String ventModeName(VentMode mode);
+
+  /// Setting name with its unit, e.g. "Vt mL".
+  String ventSettingName(VentSetting setting);
+
+  /// Monitoring value name with its unit, e.g. "Ppeak cmH2O".
+  String ventReadingName(VentReading reading);
+
+  /// Displayed reading value; [value] is already rounded to text.
+  String ventReadingValue(VentReading reading, String value);
+  String lungParamName(LungParam param);
+  String timeConstant(String seconds);
+  String get pressureTrace;
+  String get flowTrace;
+  String get volumeTrace;
+  String get noValue;
+  String get confirm;
+  String get ventInstructorTitle;
+
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
     'simulationLabel': simulationLabel,
@@ -132,6 +155,8 @@ abstract class AppStrings {
     'roleMonitorHint': roleMonitorHint,
     'roleInstructor': roleInstructor,
     'roleInstructorHint': roleInstructorHint,
+    'roleVentilator': roleVentilator,
+    'roleVentilatorHint': roleVentilatorHint,
     'changeRole': changeRole,
     'devicesTitle': devicesTitle,
     for (final r in LinkRole.values) 'deviceName.${r.name}': deviceName(r),
@@ -189,6 +214,18 @@ abstract class AppStrings {
     'logPaused': logPaused,
     'logResumed': logResumed,
     'logNote': logNote('text'),
+    for (final m in VentMode.values) 'ventModeName.${m.name}': ventModeName(m),
+    for (final x in VentSetting.values) 'ventSettingName.${x.name}': ventSettingName(x),
+    for (final r in VentReading.values) 'ventReadingName.${r.name}': ventReadingName(r),
+    for (final r in VentReading.values) 'ventReadingValue.${r.name}': ventReadingValue(r, '2.0'),
+    for (final p in LungParam.values) 'lungParamName.${p.name}': lungParamName(p),
+    'timeConstant': timeConstant('0.50'),
+    'pressureTrace': pressureTrace,
+    'flowTrace': flowTrace,
+    'volumeTrace': volumeTrace,
+    'noValue': noValue,
+    'confirm': confirm,
+    'ventInstructorTitle': ventInstructorTitle,
   };
 }
 
@@ -248,6 +285,11 @@ class EnStrings extends AppStrings {
   @override
   String get roleInstructorHint =>
       'Controls the patient. Linking to a separate monitor iPad comes later; for now the monitor runs on this tablet.';
+  @override
+  String get roleVentilator => 'Ventilator';
+  @override
+  String get roleVentilatorHint =>
+      'Shown to the students: ventilation of a simulated lung. The instructor panel is hidden: triple-tap the top-right corner to open it.';
   @override
   String get changeRole => 'Change role';
 
@@ -384,6 +426,55 @@ class EnStrings extends AppStrings {
   String get logResumed => 'Resumed';
   @override
   String logNote(String text) => 'Note: $text';
+
+  @override
+  String ventModeName(VentMode mode) => switch (mode) {
+    VentMode.vcCmv => 'VC-CMV',
+    VentMode.pcCmv => 'PC-CMV',
+  };
+  @override
+  String ventSettingName(VentSetting setting) => switch (setting) {
+    VentSetting.tidalVolume => 'Vt mL',
+    VentSetting.inspPressure => 'Pinsp cmH2O',
+    VentSetting.rate => 'f /min',
+    VentSetting.peep => 'PEEP cmH2O',
+    VentSetting.inspTime => 'Ti s',
+    VentSetting.fio2 => 'FiO2 %',
+  };
+  @override
+  String ventReadingName(VentReading reading) => switch (reading) {
+    VentReading.peakPressure => 'Ppeak cmH2O',
+    VentReading.plateauPressure => 'Pplat cmH2O',
+    VentReading.meanPressure => 'Pmean cmH2O',
+    VentReading.peep => 'PEEP cmH2O',
+    VentReading.exhaledVolume => 'Vte mL',
+    VentReading.minuteVolume => 'MV L/min',
+    VentReading.rate => 'f /min',
+    VentReading.ieRatio => 'I:E',
+    VentReading.fio2 => 'FiO2 %',
+  };
+  @override
+  String ventReadingValue(VentReading reading, String value) =>
+      reading == VentReading.ieRatio ? '1:$value' : value;
+  @override
+  String lungParamName(LungParam param) => switch (param) {
+    LungParam.compliance => 'Compliance mL/cmH2O',
+    LungParam.resistance => 'Resistance cmH2O/(L/s)',
+  };
+  @override
+  String timeConstant(String seconds) => 'Time constant R x C = $seconds s';
+  @override
+  String get pressureTrace => 'Paw cmH2O';
+  @override
+  String get flowTrace => 'Flow L/min';
+  @override
+  String get volumeTrace => 'Volume mL';
+  @override
+  String get noValue => '--';
+  @override
+  String get confirm => 'Confirm';
+  @override
+  String get ventInstructorTitle => 'Instructor: lung';
 }
 
 /// Strings for the current UI language.
