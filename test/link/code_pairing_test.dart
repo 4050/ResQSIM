@@ -157,6 +157,7 @@ void main() {
     await _flush();
     final il = i.log.join('\n');
     final dl = d.log.join('\n');
+    expect(i.log.first, endsWith('I app build dev'), reason: 'the build is named first');
     expect(il, contains('relay: online, waiting for a monitor'));
     expect(il, contains('relay: got OFFER from resqsim-v1-device-'));
     expect(il, contains('relay: ANSWER -> resqsim-v1-device-'));
@@ -165,7 +166,6 @@ void main() {
     expect(dl, contains('relay: OFFER -> ${instructorRelayId(i.code!)}'));
     expect(dl, contains('relay: got ANSWER'));
     expect(dl, contains('candidates '));
-    expect(i.log.first, matches(RegExp(r'^\d+\.\d I ')));
     i.dispose();
     d.dispose();
   });

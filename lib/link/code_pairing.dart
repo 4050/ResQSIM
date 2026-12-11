@@ -9,6 +9,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../app_version.dart';
 import '../engine/link_protocol.dart';
 import 'link_transport.dart';
 import 'peer_connector.dart';
@@ -195,6 +196,7 @@ class CodePairing extends ChangeNotifier {
   Future<void> start() async {
     _go(CodeStep.starting);
     connector.onLog = (m) => _note('webrtc: $m');
+    _note('app build $appVersion');
     _sub = relay.messages.listen(_onRelay);
     if (!isInstructor) {
       _go(CodeStep.enteringCode);
