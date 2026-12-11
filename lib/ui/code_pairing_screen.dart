@@ -160,6 +160,16 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 22),
               ),
+              if (_p.step == CodeStep.showingCode && _p.reconnecting)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    strings.pairingReconnecting,
+                    key: const Key('pairingReconnecting'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: dimColor, fontSize: 14),
+                  ),
+                ),
               if (_p.step == CodeStep.failed && _p.detail != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),

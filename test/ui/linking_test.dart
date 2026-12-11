@@ -182,7 +182,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('codeField')), '000000');
     await tester.tap(find.byKey(const Key('submitCode')));
     await tester.pump(_frame);
-    await tester.pump(_frame);
+    // The request is retried for the answer timeout, then given up.
+    for (var s = 0; s < 16; s++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
     expect(_text(tester, 'pairingMessage'), strings.pairingCodeNotFound);
     await _finish(tester);
   });
