@@ -21,6 +21,18 @@ Future<void> _pumpApp(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(ResQSimApp(clock: () => _now));
   await tester.pump(_frame);
+  await tester.tap(find.byKey(const Key('role.monitor')));
+  await tester.pump(_frame);
+}
+
+Future<void> _pumpInstructor(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1366, 1024);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ResQSimApp());
+  await tester.pump(_frame);
+  await tester.tap(find.byKey(const Key('role.instructor')));
+  await tester.pump(_frame);
 }
 
 Future<void> _openPanel(WidgetTester tester) async {
@@ -134,5 +146,49 @@ void main() {
     await tester.tap(find.byKey(const Key('apply')));
     await tester.pump(_frame);
     expect(_text(tester, 'mini.spo2'), '97');
+  });
+
+  testWidgets('launch screen offers both roles', (tester) async {
+    tester.view.physicalSize = const Size(1366, 1024);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ResQSimApp());
+    await tester.pump(_frame);
+    expect(find.text(strings.simulationLabel), findsOneWidget);
+    expect(find.text(strings.roleMonitor), findsOneWidget);
+    expect(find.text(strings.roleInstructor), findsOneWidget);
+    expect(find.text(strings.heartRate), findsNothing);
+  });
+
+  testWidgets('instructor tablet shows the monitor and the panel side by side', (tester) async {
+    await _pumpInstructor(tester);
+    expect(find.byKey(const Key('instructorPanel')), findsOneWidget);
+    expect(find.byKey(const Key('panelCorner')), findsNothing);
+    expect(find.byKey(const Key('miniMonitor')), findsNothing);
+    expect(find.text(strings.close), findsNothing);
+    expect(find.text(strings.simulationLabel), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('over.0')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('plus.respRate')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'current.respRate'), '15');
+    expect(find.text('15'), findsWidgets); // monitor number
+  });
+
+  testWidgets('Change role returns to the launch screen', (tester) async {
+    await _pumpInstructor(tester);
+    await tester.tap(find.byKey(const Key('changeRole')));
+    await tester.pump(_frame);
+    expect(find.text(strings.roleTitle), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('role.monitor')));
+    await tester.pump(_frame);
+    await _openPanel(tester);
+    await tester.tap(find.byKey(const Key('changeRole')));
+    await tester.pump(_frame);
+    expect(find.text(strings.roleTitle), findsOneWidget);
   });
 }

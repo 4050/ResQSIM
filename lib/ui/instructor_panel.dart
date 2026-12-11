@@ -27,14 +27,24 @@ class InstructorPanel extends StatefulWidget {
     super.key,
     required this.controller,
     required this.feed,
-    required this.onClose,
+    this.onClose,
+    this.onChangeRole,
+    this.showMirror = true,
   });
 
   final PatientController controller;
 
   /// The students' waveforms, mirrored at the top of the panel.
   final MonitorFeed feed;
-  final VoidCallback onClose;
+  /// Hides the panel; null when the panel is always shown.
+  final VoidCallback? onClose;
+
+  /// Returns to the role choice; null hides the button.
+  final VoidCallback? onChangeRole;
+
+  /// Whether to show the small copy of the monitor at the top. Not needed
+  /// when the full monitor is already next to the panel.
+  final bool showMirror;
 
   @override
   State<InstructorPanel> createState() => _InstructorPanelState();
@@ -120,8 +130,10 @@ class _InstructorPanelState extends State<InstructorPanel> {
           children: [
             _header(),
             const SizedBox(height: 6),
-            MiniMonitor(controller: _c, feed: widget.feed),
-            const SizedBox(height: 6),
+            if (widget.showMirror) ...[
+              MiniMonitor(controller: _c, feed: widget.feed),
+              const SizedBox(height: 6),
+            ],
             for (final v in Vital.values) _vitalRow(v),
             const SizedBox(height: 4),
             _transitionRow(),
@@ -154,7 +166,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
             key: const Key('clock'),
             style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor)),
         const Spacer(),
-        AppButton(strings.close, widget.onClose, minWidth: 90),
+        if (widget.onClose != null) AppButton(strings.close, widget.onClose, minWidth: 90),
       ],
     );
   }
@@ -226,6 +238,11 @@ class _InstructorPanelState extends State<InstructorPanel> {
         Expanded(
           child: AppButton(strings.resetSession, _newSession, key: const Key('reset'), minWidth: 0),
         ),
+        if (widget.onChangeRole != null)
+          Expanded(
+            child: AppButton(strings.changeRole, widget.onChangeRole,
+                key: const Key('changeRole'), minWidth: 0),
+          ),
       ],
     );
   }

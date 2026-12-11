@@ -34,6 +34,14 @@ abstract class AppStrings {
   String get keepScreenOn;
   String get screenKeptOn;
 
+  // Role choice at launch.
+  String get roleTitle;
+  String get roleMonitor;
+  String get roleMonitorHint;
+  String get roleInstructor;
+  String get roleInstructorHint;
+  String get changeRole;
+
   // Instructor panel.
   String get instructorTitle;
   String get close;
@@ -82,6 +90,12 @@ abstract class AppStrings {
         'soundOff': soundOff,
         'keepScreenOn': keepScreenOn,
         'screenKeptOn': screenKeptOn,
+        'roleTitle': roleTitle,
+        'roleMonitor': roleMonitor,
+        'roleMonitorHint': roleMonitorHint,
+        'roleInstructor': roleInstructor,
+        'roleInstructorHint': roleInstructorHint,
+        'changeRole': changeRole,
         'instructorTitle': instructorTitle,
         'close': close,
         'apply': apply,
@@ -150,6 +164,21 @@ class EnStrings extends AppStrings {
   String get keepScreenOn => 'Keep screen on';
   @override
   String get screenKeptOn => 'Screen stays on';
+
+  @override
+  String get roleTitle => 'What is this iPad?';
+  @override
+  String get roleMonitor => 'Patient monitor';
+  @override
+  String get roleMonitorHint =>
+      'Shown to the students. The instructor panel is hidden: triple-tap the top-right corner to open it.';
+  @override
+  String get roleInstructor => 'Instructor tablet';
+  @override
+  String get roleInstructorHint =>
+      'Controls the patient. Linking to a separate monitor iPad comes later; for now the monitor runs on this tablet.';
+  @override
+  String get changeRole => 'Change role';
 
   @override
   String get instructorTitle => 'Instructor';

@@ -39,6 +39,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   int _frames = 0;
   Duration _fpsWindowStart = Duration.zero;
   Timer? _statusTimer;
+  Timer? _beatTimer;
 
   PatientController get _c => widget.controller;
 
@@ -48,7 +49,8 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     widget.feed.onBeat = () {
       _beat.value = true;
       _browser.beep();
-      Future.delayed(const Duration(milliseconds: 120), () => _beat.value = false);
+      _beatTimer?.cancel();
+      _beatTimer = Timer(const Duration(milliseconds: 120), () => _beat.value = false);
     };
     _ticker = createTicker(_onTick)..start();
     // Offline status changes once the service worker takes control of the page.
@@ -77,6 +79,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   void dispose() {
     _ticker.dispose();
     _statusTimer?.cancel();
+    _beatTimer?.cancel();
     widget.feed.onBeat = null;
     super.dispose();
   }
@@ -132,6 +135,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
         children: [
           Text(strings.simulationLabel,
               style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(width: 16),
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: _fps,
@@ -139,7 +143,13 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 style: TextStyle(color: fps >= 55 ? ecgColor : simColor, fontSize: 14)),
           ),
           const SizedBox(width: 16),
-          Text('$mode · $offline', style: const TextStyle(color: dimColor, fontSize: 14)),
+          Flexible(
+            child: Text('$mode · $offline',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.fade,
+                style: const TextStyle(color: dimColor, fontSize: 14)),
+          ),
         ],
       ),
     );
