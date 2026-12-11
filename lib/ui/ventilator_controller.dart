@@ -98,6 +98,12 @@ class VentilatorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replaces the whole lung (from the instructor tablet).
+  void setLungTo(Lung lung) {
+    ventilator.lung = lung;
+    notifyListeners();
+  }
+
   void togglePause() {
     ventilator.paused ? ventilator.resume() : ventilator.pause();
     notifyListeners();

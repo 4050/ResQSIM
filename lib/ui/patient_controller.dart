@@ -63,8 +63,13 @@ class PatientController extends ChangeNotifier implements PatientSource {
     notifyListeners();
   }
 
+  /// Counts [reset]s, so linked devices (the ventilator) can start over too.
+  int get session => _session;
+  int _session = 0;
+
   void reset() {
     patient.reset();
+    _session++;
     notifyListeners();
   }
 }

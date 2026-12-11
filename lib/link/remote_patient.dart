@@ -89,6 +89,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
         _paused = msg.paused;
         _elapsed = msg.elapsed;
         notifyListeners();
+      default: // ventilator messages are not for the monitor
     }
   }
 

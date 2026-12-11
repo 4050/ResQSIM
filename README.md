@@ -16,15 +16,17 @@ One-iPad mode with a hidden instructor panel (stage 1 of the instructor tablet, 
 
 Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
-## Linking iPads (instructor tablet + patient monitor)
+## Linking iPads (instructor tablet + patient monitor + ventilator)
 
-Target setup is three iPads: instructor tablet, patient monitor and ventilator (later). The instructor tablet links to each device separately (a star); the ventilator row is a placeholder for now.
+Target setup is three iPads: instructor tablet, patient monitor and ventilator. The instructor tablet links to each device separately (a star), each with its own code.
 
 Linking is by a short code. Internet is needed only for the few seconds of pairing: the iPads swap their WebRTC connection details through the free PeerJS cloud relay (`0.peerjs.com`), then the data goes directly between them over Wi-Fi and the relay is closed.
 
 1. Instructor tablet: **Connect** next to "Patient monitor". It shows a 6-digit code.
 2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, type the code, **Connect**.
 3. Both sides show "connected".
+
+The ventilator links the same way: **Connect** next to "Ventilator" on the instructor tablet, then on the ventilator open the lung panel (triple tap top-right), **Connect to instructor**, type the code. While linked the instructor sets the lung (compliance, resistance), pause and new session; the student still sets the ventilator, and the instructor sees its mode, settings and measured values.
 
 Requirements and limits:
 
@@ -41,7 +43,7 @@ npx peerjs --port 9000 --host 127.0.0.1 --key peerjs
 flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peerjs?key=peerjs' test/browser/
 ```
 
-Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
+Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
 
 ## Running locally
 

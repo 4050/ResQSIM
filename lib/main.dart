@@ -2,13 +2,15 @@ import 'package:flutter/widgets.dart';
 
 import 'engine/link_protocol.dart';
 import 'l10n/strings.dart';
+import 'link_factories.dart';
+import 'engine/ventilator.dart';
+import 'link/device_link.dart';
 import 'link/instructor_link.dart';
 import 'link/link_keeper.dart';
 import 'link/link_transport.dart';
 import 'link/code_pairing.dart';
-import 'link/peer_connector.dart';
 import 'link/remote_patient.dart';
-import 'platform/link_platform.dart' as link_platform;
+import 'link/ventilator_link.dart';
 import 'platform/platform.dart';
 import 'ui/controls.dart';
 import 'ui/instructor_panel.dart';
@@ -18,6 +20,8 @@ import 'ui/code_pairing_screen.dart';
 import 'ui/patient_controller.dart';
 import 'ui/tap_counter.dart';
 import 'ui/ventilator_screen.dart';
+
+export 'link_factories.dart';
 
 void main() {
   runApp(const ResQSimApp());
@@ -57,29 +61,6 @@ class ResQSimApp extends StatelessWidget {
 
 /// Creates the WebRTC connector and the pairing relay. Both return null
 /// where linking is not available (outside the browser).
-class LinkFactories {
-  const LinkFactories({this.connector = link_platform.createPeerConnector, this.relay = link_platform.createRelay});
-
-  final PeerConnector? Function() connector;
-  final RelayChannel? Function() relay;
-
-  /// Instructor pairing for [device], or null when linking is not available.
-  /// [code] reuses the code of an earlier pairing (reconnecting).
-  CodePairing? instructorFlow(LinkRole device, {String? code}) {
-    final c = connector();
-    final r = relay();
-    if (c == null || r == null) return null;
-    return CodePairing.instructor(connector: c, relay: r, device: device, fixedCode: code);
-  }
-
-  CodePairing? deviceFlow(LinkRole myRole) {
-    final c = connector();
-    final r = relay();
-    if (c == null || r == null) return null;
-    return CodePairing.device(connector: c, relay: r, myRole: myRole);
-  }
-}
-
 /// What this iPad is used as, chosen at launch.
 enum AppRole { monitor, ventilator, instructor }
 
@@ -113,6 +94,7 @@ class _RoleHomeState extends State<RoleHome> {
       AppRole.ventilator => VentilatorHome(
         browser: widget.browser,
         clock: widget.clock,
+        link: widget.link,
         onChangeRole: () => _choose(null),
       ),
       AppRole.instructor => InstructorHome(
@@ -455,26 +437,26 @@ class _InstructorHomeState extends State<InstructorHome> {
   CodePairing? _pairing;
   bool _linkUnsupported = false;
 
-  /// Link to the patient monitor iPad, once paired.
-  InstructorLink? _monitorLink;
+  /// Links to the other iPads (monitor, ventilator), once paired.
+  final Map<LinkRole, DeviceLink> _links = {};
 
-  /// Pairs again with the same code after the link dropped.
-  LinkKeeper? _keeper;
+  /// Pair a device again with the same code after its link dropped.
+  final Map<LinkRole, LinkKeeper> _keepers = {};
 
   @override
   void dispose() {
     _pairing?.dispose();
-    _disposeLink();
+    for (final role in [..._links.keys]) {
+      _disposeLink(role);
+    }
     _controller.dispose();
     _feed.dispose();
     super.dispose();
   }
 
-  void _disposeLink() {
-    _keeper?.dispose();
-    _keeper = null;
-    final l = _monitorLink;
-    _monitorLink = null;
+  void _disposeLink(LinkRole role) {
+    _keepers.remove(role)?.dispose();
+    final l = _links.remove(role);
     if (l != null) {
       l.transport.close();
       l.dispose();
@@ -502,27 +484,29 @@ class _InstructorHomeState extends State<InstructorHome> {
     final code = _pairing?.code;
     final role = _pairing?.peerRole ?? LinkRole.monitor;
     _stopPairing(closeConnection: false);
-    _disposeLink();
-    final link = InstructorLink(_controller, transport);
+    _disposeLink(role);
+    final DeviceLink link = role == LinkRole.ventilator
+        ? VentilatorLink(_controller, transport)
+        : InstructorLink(_controller, transport);
     setState(() {
-      _monitorLink = link;
-      _keeper = code == null
-          ? null
-          : LinkKeeper(
-              code: code,
-              isInstructor: true,
-              newPairing: () => widget.link.instructorFlow(role, code: code),
-              onLinked: (t) {
-                final old = link.transport;
-                link.attach(t);
-                old.close();
-              },
-            );
+      _links[role] = link;
+      if (code != null) {
+        _keepers[role] = LinkKeeper(
+          code: code,
+          isInstructor: true,
+          newPairing: () => widget.link.instructorFlow(role, code: code),
+          onLinked: (t) {
+            final old = link.transport;
+            link.attach(t);
+            old.close();
+          },
+        );
+      }
     });
   }
 
-  Widget _deviceRow(LinkRole role, {required bool available}) {
-    final link = role == LinkRole.monitor ? _monitorLink : null;
+  Widget _deviceRow(LinkRole role) {
+    final link = _links[role];
     Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Row(
       children: [
         SizedBox(width: 140, child: Text(strings.deviceName(role), style: const TextStyle(fontSize: 14))),
@@ -538,16 +522,15 @@ class _InstructorHomeState extends State<InstructorHome> {
           AppButton(strings.connect, () => _startPairing(role), key: Key('connect.${role.name}'), minWidth: 100),
       ],
     );
-    if (!available) return row(strings.comingLater, dimColor, canConnect: false);
     if (link == null) {
       return row(_linkUnsupported ? strings.pairingUnsupported : strings.linkNotConnected, dimColor);
     }
-    final keeper = _keeper;
+    final keeper = _keepers[role];
     return ListenableBuilder(
       listenable: Listenable.merge([link, ?keeper]),
       builder: (_, _) {
         if (link.versionMismatch) return row(strings.versionMismatch, simColor);
-        if (link.monitorConnected) return row(strings.linkConnected, ecgColor, canConnect: false);
+        if (link.deviceConnected) return row(strings.linkConnected, ecgColor, canConnect: false);
         if (link.isConnected) return row(strings.pairingConnecting, simColor);
         if (keeper == null) return row(strings.linkLost, simColor);
         if (keeper.reconnecting) {
@@ -578,9 +561,37 @@ class _InstructorHomeState extends State<InstructorHome> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(strings.devicesTitle, style: const TextStyle(color: dimColor, fontSize: 14)),
-      _deviceRow(LinkRole.monitor, available: true),
-      _deviceRow(LinkRole.ventilator, available: false),
+      _deviceRow(LinkRole.monitor),
+      _deviceRow(LinkRole.ventilator),
+      if (_links[LinkRole.ventilator] case final VentilatorLink vent) _ventilator(vent),
     ],
+  );
+
+  /// The linked ventilator: the lung the instructor sets, and what the
+  /// students set and the machine measures.
+  Widget _ventilator(VentilatorLink vent) => ListenableBuilder(
+    listenable: vent,
+    builder: (_, _) {
+      final st = vent.status;
+      return Column(
+        key: const Key('ventilatorSection'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LungControls(lung: vent.lung, onChanged: vent.setLung, compact: true),
+          Text(
+            st == null ? strings.ventWaiting : ventSettingsSummary(st.settings),
+            key: const Key('vent.settings'),
+            style: const TextStyle(color: dimColor, fontSize: 13),
+          ),
+          if (st != null)
+            Text(
+              ventReadingsSummary(st.settings, st.measurements),
+              key: const Key('vent.readings'),
+              style: const TextStyle(color: dimColor, fontSize: 13),
+            ),
+        ],
+      );
+    },
   );
 
   @override
@@ -631,3 +642,22 @@ class _InstructorHomeState extends State<InstructorHome> {
     );
   }
 }
+
+/// "VC-CMV · Vt mL 500 · f /min 14 · ..." for the instructor tablet; only the
+/// settings the mode uses.
+String ventSettingsSummary(VentSettings settings) => [
+  strings.ventModeName(settings.mode),
+  for (final s in VentSetting.values)
+    if (s.usedIn(settings.mode))
+      '${strings.ventSettingName(s)} ${settings[s].toStringAsFixed(s == VentSetting.inspTime ? 1 : 0)}',
+].join(' · ');
+
+/// Measured values of the last breath, "--" before the first one.
+String ventReadingsSummary(VentSettings settings, BreathMeasurements? m) => [
+  for (final r in VentReading.values)
+    if (r != VentReading.fio2)
+      '${strings.ventReadingName(r)} ${switch (r.valueFrom(m, settings)) {
+        null => strings.noValue,
+        final v => strings.ventReadingValue(r, v.toStringAsFixed(r.decimals)),
+      }}',
+].join(' · ');

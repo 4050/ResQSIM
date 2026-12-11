@@ -1,9 +1,16 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../engine/link_protocol.dart';
 import '../engine/ventilator.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
+import '../link/code_pairing.dart';
+import '../link/link_keeper.dart';
+import '../link/link_transport.dart';
+import '../link/remote_ventilator.dart';
+import '../link_factories.dart';
+import 'code_pairing_screen.dart';
 import 'controls.dart';
 import 'sweep_trace.dart';
 import 'tap_counter.dart';
@@ -12,7 +19,10 @@ import 'ventilator_controller.dart';
 /// Ventilator role: the ventilator fills the screen and the instructor's
 /// lung panel is hidden. A triple tap in the top-right corner opens it.
 class VentilatorHome extends StatefulWidget {
-  const VentilatorHome({super.key, this.browser, this.clock, this.onChangeRole});
+  const VentilatorHome({super.key, this.browser, this.clock, this.onChangeRole, this.link = const LinkFactories()});
+
+  /// Pairing with the instructor tablet.
+  final LinkFactories link;
 
   final Browser? browser;
 
@@ -32,11 +42,139 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   final _stopwatch = Stopwatch()..start();
   late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
+  CodePairing? _pairing;
+  bool _linkUnsupported = false;
+
+  /// Link to the instructor tablet once paired; null when standalone.
+  RemoteVentilator? _remote;
+  LinkKeeper? _keeper;
 
   @override
   void dispose() {
+    _pairing?.dispose();
+    _disposeRemote();
     _controller.dispose();
     super.dispose();
+  }
+
+  void _disposeRemote() {
+    _keeper?.dispose();
+    _keeper = null;
+    final r = _remote;
+    _remote = null;
+    if (r != null) {
+      r.transport.close();
+      r.dispose();
+    }
+  }
+
+  void _startPairing() {
+    _pairing?.dispose();
+    final flow = widget.link.deviceFlow(LinkRole.ventilator);
+    setState(() {
+      _pairing = flow;
+      _linkUnsupported = flow == null;
+    });
+  }
+
+  void _stopPairing({bool closeConnection = true}) {
+    final flow = _pairing;
+    if (flow == null) return;
+    if (closeConnection) flow.connector.close();
+    flow.dispose();
+    setState(() => _pairing = null);
+  }
+
+  void _linked(LinkTransport transport) {
+    final code = _pairing?.code;
+    _stopPairing(closeConnection: false);
+    _disposeRemote();
+    final remote = RemoteVentilator(_controller, transport);
+    setState(() {
+      _remote = remote;
+      _keeper = code == null
+          ? null
+          : LinkKeeper(
+              code: code,
+              isInstructor: false,
+              newPairing: () => widget.link.deviceFlow(LinkRole.ventilator),
+              onLinked: (t) {
+                final old = remote.transport;
+                remote.attach(t);
+                old.close();
+              },
+            );
+      _panelOpen = false;
+    });
+  }
+
+  void _disconnect() => setState(_disposeRemote);
+
+  String _remoteStatus(RemoteVentilator remote) {
+    if (remote.versionMismatch) return strings.versionMismatch;
+    final name = strings.deviceName(LinkRole.instructor);
+    if (remote.isConnected) return '$name: ${strings.linkConnected}';
+    final k = _keeper;
+    if (k != null && k.reconnecting) return '$name: ${strings.reconnecting}';
+    if (k?.lastProblem case final p?) return '$name: ${strings.reconnectFailed(pairingProblemText(p))}';
+    return '$name: ${strings.linkLost}';
+  }
+
+  /// Link part of the hidden panel: Connect when standalone; status,
+  /// Reconnect and Disconnect when linked.
+  Widget _linkSection() {
+    final remote = _remote;
+    if (remote == null) {
+      return Row(
+        children: [
+          Expanded(
+            child: Text(
+              _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+          AppButton(strings.connectToInstructor, _startPairing, key: const Key('connectToInstructor')),
+        ],
+      );
+    }
+    final keeper = _keeper;
+    return ListenableBuilder(
+      listenable: Listenable.merge([remote, ?keeper]),
+      builder: (_, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            strings.controlledByInstructor,
+            key: const Key('controlledByInstructor'),
+            style: const TextStyle(fontSize: 18),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _remoteStatus(remote),
+            key: const Key('remoteStatus'),
+            style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (!remote.isConnected && keeper != null)
+                Expanded(
+                  child: keeper.reconnecting
+                      ? AppButton(strings.cancel, keeper.cancel, key: const Key('cancelReconnect'), minWidth: 0)
+                      : AppButton(
+                          strings.reconnect,
+                          keeper.reconnect,
+                          key: const Key('reconnect'),
+                          selected: true,
+                          minWidth: 0,
+                        ),
+                ),
+              Expanded(child: AppButton(strings.disconnect, _disconnect, key: const Key('disconnect'), minWidth: 0)),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   void _cornerTap() {
@@ -71,9 +209,24 @@ class _VentilatorHomeState extends State<VentilatorHome> {
               child: LungPanel(
                 key: const Key('lungPanel'),
                 controller: _controller,
+                linked: _remote != null,
+                link: _linkSection(),
                 onClose: () => setState(() => _panelOpen = false),
                 onChangeRole: widget.onChangeRole,
               ),
+            ),
+          ),
+        if (_pairing != null)
+          Positioned.fill(
+            child: CodePairingScreen(
+              key: ObjectKey(_pairing),
+              pairing: _pairing!,
+              onConnected: _linked,
+              onCancel: _stopPairing,
+              onRetry: () {
+                _stopPairing();
+                _startPairing();
+              },
             ),
           ),
       ],
@@ -324,9 +477,23 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
 /// Hidden instructor panel on the ventilator: lung compliance and
 /// resistance, pause and a new session. Lung changes take effect at once.
 class LungPanel extends StatelessWidget {
-  const LungPanel({super.key, required this.controller, this.onClose, this.onChangeRole});
+  const LungPanel({
+    super.key,
+    required this.controller,
+    this.onClose,
+    this.onChangeRole,
+    this.link,
+    this.linked = false,
+  });
 
   final VentilatorController controller;
+
+  /// Connect to / linked with the instructor tablet.
+  final Widget? link;
+
+  /// The instructor tablet sets the lung, pause and new session; the local
+  /// controls are hidden.
+  final bool linked;
   final VoidCallback? onClose;
   final VoidCallback? onChangeRole;
 
@@ -364,28 +531,41 @@ class LungPanel extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            for (final p in LungParam.values) _paramRow(p),
-            const SizedBox(height: 4),
-            Text(
-              strings.timeConstant(c.lung.timeConstant.toStringAsFixed(2)),
-              key: const Key('lung.timeConstant'),
-              style: const TextStyle(color: dimColor, fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    c.paused ? strings.resume : strings.pause,
-                    c.togglePause,
-                    key: const Key('vent.pause'),
-                    selected: c.paused,
-                    minWidth: 0,
-                  ),
+            if (link != null) ...[link!, const SizedBox(height: 12)],
+            if (linked)
+              Text(
+                strings.lungFromInstructor(
+                  c.lung.compliance.round(),
+                  c.lung.resistance.round(),
+                  c.lung.timeConstant.toStringAsFixed(2),
                 ),
-                Expanded(child: AppButton(strings.resetSession, c.reset, key: const Key('vent.reset'), minWidth: 0)),
-              ],
-            ),
+                key: const Key('lung.fromInstructor'),
+                style: const TextStyle(color: dimColor, fontSize: 14),
+              )
+            else ...[
+              LungControls(lung: c.lung, onChanged: c.setLung),
+              const SizedBox(height: 4),
+              Text(
+                strings.timeConstant(c.lung.timeConstant.toStringAsFixed(2)),
+                key: const Key('lung.timeConstant'),
+                style: const TextStyle(color: dimColor, fontSize: 14),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      c.paused ? strings.resume : strings.pause,
+                      c.togglePause,
+                      key: const Key('vent.pause'),
+                      selected: c.paused,
+                      minWidth: 0,
+                    ),
+                  ),
+                  Expanded(child: AppButton(strings.resetSession, c.reset, key: const Key('vent.reset'), minWidth: 0)),
+                ],
+              ),
+            ],
             if (onChangeRole != null) AppButton(strings.changeRole, onChangeRole, key: const Key('vent.changeRole')),
             const Spacer(),
           ],
@@ -393,31 +573,51 @@ class LungPanel extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _paramRow(LungParam p) {
-    final value = controller.lung[p];
+/// Compliance and resistance with - / slider / + each. Used on the
+/// ventilator's own panel and, for a linked ventilator, on the instructor
+/// tablet.
+class LungControls extends StatelessWidget {
+  const LungControls({super.key, required this.lung, required this.onChanged, this.compact = false});
+
+  final Lung lung;
+  final void Function(LungParam param, double value) onChanged;
+
+  /// One row per parameter with the name in front (instructor tablet).
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final p in LungParam.values) _row(p)]);
+
+  Widget _row(LungParam p) {
+    final value = lung[p];
+    final controls = Row(
+      children: [
+        if (compact) SizedBox(width: 140, child: Text(strings.lungParamName(p), style: const TextStyle(fontSize: 14))),
+        AppButton('−', () => onChanged(p, value - p.step), key: Key('lung.minus.${p.name}'), minWidth: 44),
+        Expanded(
+          child: ValueSlider(value: value, min: p.min, max: p.max, onChanged: (x) => onChanged(p, x)),
+        ),
+        AppButton('+', () => onChanged(p, value + p.step), key: Key('lung.plus.${p.name}'), minWidth: 44),
+        SizedBox(
+          width: 48,
+          child: Text(
+            '${value.round()}',
+            key: Key('lung.${p.name}'),
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+    if (compact) return controls;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(strings.lungParamName(p), style: const TextStyle(fontSize: 14)),
-        Row(
-          children: [
-            AppButton('−', () => controller.setLung(p, value - p.step), key: Key('lung.minus.${p.name}'), minWidth: 44),
-            Expanded(
-              child: ValueSlider(value: value, min: p.min, max: p.max, onChanged: (x) => controller.setLung(p, x)),
-            ),
-            AppButton('+', () => controller.setLung(p, value + p.step), key: Key('lung.plus.${p.name}'), minWidth: 44),
-            SizedBox(
-              width: 48,
-              child: Text(
-                '${value.round()}',
-                key: Key('lung.${p.name}'),
-                textAlign: TextAlign.right,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ),
+        controls,
       ],
     );
   }
