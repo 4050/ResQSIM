@@ -1,4 +1,6 @@
-# Cloudflare Pages: always revalidate these files so iPads pick up new deploys.
+# Netlify (and Cloudflare Pages): always revalidate these files so iPads pick up new deploys.
+/
+  Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
 /flutter_bootstrap.js
