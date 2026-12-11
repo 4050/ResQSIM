@@ -20,11 +20,13 @@ Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
 Target setup is three iPads: instructor tablet, patient monitor and ventilator (later). The instructor tablet links to each device separately (a star); the ventilator row is a placeholder for now.
 
-Linking is direct, over WebRTC, with no server and no internet. The iPads exchange connection details by QR codes:
+Linking is direct, over WebRTC, with no server and no internet. The instructor tablet scans each device; because there is no server, the device then reads the instructor's reply once:
 
-1. Instructor tablet: **Connect** next to "Patient monitor". It shows a QR code.
-2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, point the camera at the instructor's QR. The monitor now shows its own QR.
-3. Instructor tablet: **Next: scan its code**, point the camera at the monitor's QR. Both sides show "connected".
+1. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**. It shows its QR code.
+2. Instructor tablet: **Connect** next to "Patient monitor", point the camera at the monitor's QR. The tablet now shows its reply QR.
+3. Patient monitor: **Next: scan the instructor code**, point the camera at the tablet's QR. Both sides show "connected".
+
+A server on the instructor iPad is not possible: a web app in Safari cannot accept connections. That would need a native iOS build (Mac or cloud build, Apple developer account).
 
 Requirements and limits:
 

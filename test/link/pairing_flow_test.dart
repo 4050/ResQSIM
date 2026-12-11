@@ -34,18 +34,20 @@ void main() {
     scanInterval: const Duration(hours: 1),
   );
 
-  test('instructor: camera first, then shows its offer', () async {
-    final f = instructor();
+  test('device: camera first, then shows its offer', () async {
+    final f = device();
     await f.start();
     expect(camera.started, isTrue);
     expect(f.step, PairingStep.showingOffer);
-    expect(Signal.decode(f.code!).type, SignalType.offer);
+    final offer = Signal.decode(f.code!);
+    expect(offer.type, SignalType.offer);
+    expect(offer.role, LinkRole.monitor);
     expect(connector.calls, ['offer:monitor']);
     f.dispose();
   });
 
-  test('instructor: scans the answer and connects', () async {
-    final f = instructor();
+  test('device: scans the instructor reply and connects', () async {
+    final f = device();
     await f.start();
     f.scanAnswer();
     expect(f.step, PairingStep.scanning);
@@ -53,10 +55,10 @@ void main() {
     await f.scanOnce(); // nothing in view yet
     expect(f.step, PairingStep.scanning);
 
-    seen = fakeCode(SignalType.answer, LinkRole.monitor);
+    seen = fakeCode(SignalType.answer, LinkRole.instructor);
     await f.scanOnce();
     expect(f.step, PairingStep.connecting);
-    expect(connector.calls.last, 'accept:monitor');
+    expect(connector.calls.last, 'accept:instructor');
     expect(camera.stopped, isTrue);
 
     connector.linkUp();
@@ -66,8 +68,8 @@ void main() {
     f.dispose();
   });
 
-  test('instructor refuses a foreign code, its own offer or another device', () async {
-    final f = instructor();
+  test('device refuses a foreign code, an offer or a reply not from the instructor', () async {
+    final f = device();
     await f.start();
     f.scanAnswer();
     for (final bad in [
@@ -83,17 +85,20 @@ void main() {
     f.dispose();
   });
 
-  test('device: scans the offer, shows its answer, connects', () async {
-    final f = device();
+  test('instructor: scans the device first, shows its reply, connects', () async {
+    final f = instructor();
     await f.start();
+    expect(camera.started, isTrue);
     expect(f.step, PairingStep.scanning);
+    expect(connector.calls, isEmpty);
 
     seen = fakeCode(SignalType.offer, LinkRole.monitor);
     await f.scanOnce();
     expect(f.step, PairingStep.showingAnswer);
-    final answer = Signal.decode(f.code!);
-    expect(answer.type, SignalType.answer);
-    expect(answer.role, LinkRole.monitor);
+    final reply = Signal.decode(f.code!);
+    expect(reply.type, SignalType.answer);
+    expect(reply.role, LinkRole.instructor);
+    expect(connector.calls, ['answer:instructor']);
 
     connector.linkUp();
     await Future<void>.delayed(Duration.zero);
@@ -101,8 +106,8 @@ void main() {
     f.dispose();
   });
 
-  test('device refuses an offer meant for the ventilator', () async {
-    final f = device();
+  test('instructor connecting the monitor refuses the ventilator code', () async {
+    final f = instructor();
     await f.start();
     seen = fakeCode(SignalType.offer, LinkRole.ventilator);
     await f.scanOnce();
@@ -122,17 +127,17 @@ void main() {
 
   test('WebRTC unavailable', () async {
     connector.failOffer = true;
-    final f = instructor();
+    final f = device();
     await f.start();
     expect(f.problem, PairingProblem.unsupported);
     f.dispose();
   });
 
   test('channel that never opens times out', () async {
-    final f = PairingFlow.device(
+    final f = PairingFlow.instructor(
       connector: connector,
       camera: camera,
-      myRole: LinkRole.monitor,
+      device: LinkRole.monitor,
       decode: (_, _, _) => seen,
       scanInterval: const Duration(hours: 1),
       connectTimeout: const Duration(milliseconds: 20),
@@ -147,10 +152,10 @@ void main() {
   });
 
   test('scan timer reads frames on its own', () async {
-    final f = PairingFlow.device(
+    final f = PairingFlow.instructor(
       connector: connector,
       camera: camera,
-      myRole: LinkRole.monitor,
+      device: LinkRole.monitor,
       decode: (_, _, _) => seen,
       scanInterval: const Duration(milliseconds: 5),
     );

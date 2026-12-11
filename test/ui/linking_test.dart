@@ -60,7 +60,7 @@ Future<void> _finish(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('instructor pairs the monitor by QR and sends it the patient state', (tester) async {
+  testWidgets('instructor scans the monitor code, shows its reply and sends the patient state', (tester) async {
     final rig = _Rig();
     await _start(tester, rig, 'instructor');
 
@@ -70,16 +70,16 @@ void main() {
     await tester.tap(find.byKey(const Key('connect.monitor')));
     await tester.pump(_frame);
     await tester.pump(_frame);
-    expect(find.byKey(const Key('qrCode')), findsOneWidget);
-    expect(rig.connector.calls, ['offer:monitor']);
-
-    await tester.tap(find.byKey(const Key('scanAnswer')));
-    await tester.pump(_frame);
     expect(rig.camera.started, isTrue);
+    expect(find.byKey(const Key('fakeCameraPreview')), findsOneWidget);
+    expect(find.text(strings.pairingScanOffer(LinkRole.monitor)), findsOneWidget);
 
-    rig.seen = fakeCode(SignalType.answer, LinkRole.monitor);
+    rig.seen = fakeCode(SignalType.offer, LinkRole.monitor);
     await _wait(tester, _scan);
-    expect(rig.connector.calls, contains('accept:monitor'));
+    await tester.pump(_frame);
+    expect(rig.connector.calls, ['answer:instructor']);
+    expect(find.byKey(const Key('qrCode')), findsOneWidget);
+    expect(find.text(strings.pairingShowAnswer(LinkRole.monitor)), findsOneWidget);
 
     final received = <LinkMessage>[];
     rig.peerEnd.messages.listen((m) => received.add(LinkMessage.decode(m)));
@@ -103,12 +103,11 @@ void main() {
     await tester.tap(find.byKey(const Key('connect.monitor')));
     await tester.pump(_frame);
     await tester.pump(_frame);
-    await tester.tap(find.byKey(const Key('scanAnswer')));
-    await tester.pump(_frame);
 
     rig.seen = 'https://example.com';
     await _wait(tester, _scan);
-    expect(rig.connector.calls, isNot(contains('accept:monitor')));
+    expect(rig.connector.calls, isEmpty);
+    expect(find.text(strings.pairingWrongCode), findsOneWidget);
     expect(find.byKey(const Key('cancelPairing')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('cancelPairing')));
@@ -117,7 +116,7 @@ void main() {
     await _finish(tester);
   });
 
-  testWidgets('monitor pairs with the instructor and follows its state', (tester) async {
+  testWidgets('monitor shows its code, scans the instructor reply and follows its state', (tester) async {
     final rig = _Rig();
     await _start(tester, rig, 'monitor');
     for (var i = 0; i < 3; i++) {
@@ -125,13 +124,19 @@ void main() {
       await _wait(tester, const Duration(milliseconds: 100));
     }
 
-    rig.seen = fakeCode(SignalType.offer, LinkRole.monitor);
     await tester.tap(find.byKey(const Key('connectToInstructor')));
     await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(rig.connector.calls, ['offer:monitor']);
+    expect(find.byKey(const Key('qrCode')), findsOneWidget);
+    expect(find.text(strings.pairingShowOffer), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('scanAnswer')));
+    await tester.pump(_frame);
+    rig.seen = fakeCode(SignalType.answer, LinkRole.instructor);
     await _wait(tester, _scan);
     await tester.pump(_frame);
-    expect(rig.connector.calls, ['answer:monitor']);
-    expect(find.byKey(const Key('qrCode')), findsOneWidget);
+    expect(rig.connector.calls, contains('accept:instructor'));
 
     final received = <LinkMessage>[];
     rig.peerEnd.messages.listen((m) => received.add(LinkMessage.decode(m)));
