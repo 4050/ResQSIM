@@ -1,0 +1,39 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resqsim/engine/patient.dart';
+import 'package:resqsim/ui/monitor_feed.dart';
+
+void main() {
+  test('generate fills all three traces at the sample rate', () {
+    final feed = MonitorFeed(sampleRate: 100, sweepSeconds: 10);
+    feed.generate(2.5, VitalSigns.initial());
+    expect(feed.ecg.writeIndex, 250);
+    expect(feed.pleth.writeIndex, 250);
+    expect(feed.co2.writeIndex, 250);
+  });
+
+  test('fractional frames carry over without losing samples', () {
+    final feed = MonitorFeed(sampleRate: 250);
+    for (var i = 0; i < 60; i++) {
+      feed.generate(1 / 60, VitalSigns.initial());
+    }
+    expect(feed.ecg.writeIndex, closeTo(250, 1));
+  });
+
+  test('beats follow the heart rate in the vitals', () {
+    final feed = MonitorFeed();
+    var beats = 0;
+    feed.onBeat = () => beats++;
+    final v = VitalSigns.initial().copyWith(Vital.heartRate, 120);
+    for (var i = 0; i < 30; i++) {
+      feed.generate(1, v);
+    }
+    expect(beats, closeTo(60, 2));
+  });
+
+  test('CO2 trace reaches EtCO2 from the vitals', () {
+    final feed = MonitorFeed(sweepSeconds: 20);
+    feed.generate(15, VitalSigns.initial().copyWith(Vital.etco2, 45));
+    final peak = feed.co2.values.reduce((a, b) => a > b ? a : b);
+    expect(peak, closeTo(45, 0.5));
+  });
+}

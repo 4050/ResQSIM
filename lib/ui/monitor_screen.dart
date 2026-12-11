@@ -3,12 +3,11 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../engine/capnography.dart';
 import '../engine/patient.dart';
-import '../engine/waveforms.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import 'controls.dart';
+import 'monitor_feed.dart';
 import 'patient_controller.dart';
 import 'sweep_trace.dart';
 
@@ -16,9 +15,12 @@ import 'sweep_trace.dart';
 /// EtCO2 numbers. Values come from [controller]; while the session is
 /// paused the traces stop and "PAUSED" is shown.
 class MonitorScreen extends StatefulWidget {
-  const MonitorScreen({super.key, required this.controller, this.browser});
+  const MonitorScreen({super.key, required this.controller, required this.feed, this.browser});
 
   final PatientController controller;
+
+  /// Waveform buffers; the instructor's mirror paints the same ones.
+  final MonitorFeed feed;
 
   /// Browser features (sound, wake lock). Defaults to the platform bridge.
   final Browser? browser;
@@ -28,22 +30,12 @@ class MonitorScreen extends StatefulWidget {
 }
 
 class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProviderStateMixin {
-  static const _sampleRate = 250;
-  static const _sweepSeconds = 6;
-
-  final _gen = VitalsGenerator(sampleRate: _sampleRate);
-  final _capno = CapnoGenerator(sampleRate: _sampleRate);
-  final _ecg = SweepBuffer(length: _sampleRate * _sweepSeconds, min: -0.6, max: 1.3);
-  final _pleth = SweepBuffer(length: _sampleRate * _sweepSeconds, min: -0.1, max: 1.4);
-  // CO2 trace scale: 0..60 mmHg; higher values are drawn at the top edge.
-  final _co2 = SweepBuffer(length: _sampleRate * _sweepSeconds, min: -2, max: 60);
   late final Browser _browser = widget.browser ?? Browser();
   final _fps = ValueNotifier<int>(0);
   final _beat = ValueNotifier<bool>(false);
 
   late final Ticker _ticker;
   Duration _last = Duration.zero;
-  double _carry = 0;
   int _frames = 0;
   Duration _fpsWindowStart = Duration.zero;
   Timer? _statusTimer;
@@ -53,8 +45,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _syncGenerators();
-    _gen.onBeat = () {
+    widget.feed.onBeat = () {
       _beat.value = true;
       _browser.beep();
       Future.delayed(const Duration(milliseconds: 120), () => _beat.value = false);
@@ -66,33 +57,13 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     });
   }
 
-  void _syncGenerators() {
-    final v = _c.vitals;
-    _gen.heartRate = v[Vital.heartRate];
-    _capno.respRate = v[Vital.respRate];
-    _capno.etco2 = v[Vital.etco2];
-  }
-
   void _onTick(Duration elapsed) {
     var dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
     if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
 
     _c.advance(Duration(microseconds: (dt * 1e6).round()));
-    if (!_c.paused) {
-      _syncGenerators();
-      _carry += dt * _sampleRate;
-      final count = _carry.floor();
-      _carry -= count;
-      _gen.generate(count, (e, p) {
-        _ecg.push(e);
-        _pleth.push(p);
-      });
-      _capno.generate(count, _co2.push);
-      _ecg.commit();
-      _pleth.commit();
-      _co2.commit();
-    }
+    if (!_c.paused) widget.feed.generate(dt, _c.vitals);
 
     _frames++;
     if (elapsed - _fpsWindowStart >= const Duration(seconds: 1)) {
@@ -106,6 +77,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   void dispose() {
     _ticker.dispose();
     _statusTimer?.cancel();
+    widget.feed.onBeat = null;
     super.dispose();
   }
 
@@ -125,9 +97,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                       Expanded(
                         child: Column(
                           children: [
-                            Expanded(child: SweepTrace(buffer: _ecg, color: ecgColor, label: strings.ecgLead)),
-                            Expanded(child: SweepTrace(buffer: _pleth, color: plethColor, label: strings.pleth)),
-                            Expanded(child: SweepTrace(buffer: _co2, color: co2Color, label: strings.co2Trace)),
+                            Expanded(child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead)),
+                            Expanded(child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth)),
+                            Expanded(child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace)),
                           ],
                         ),
                       ),

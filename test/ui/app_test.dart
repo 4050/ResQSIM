@@ -86,7 +86,8 @@ void main() {
     await _openPanel(tester);
     await tester.tap(find.byKey(const Key('pause')));
     await tester.pump(_frame);
-    expect(find.text(strings.paused), findsOneWidget);
+    // On the students' monitor and on the instructor's mirror.
+    expect(find.text(strings.paused), findsNWidgets(2));
     final clock = _text(tester, 'clock');
     await tester.pump(const Duration(seconds: 3));
     expect(_text(tester, 'clock'), clock);
@@ -117,5 +118,21 @@ void main() {
     await tester.pump(_frame);
     expect(find.text(strings.logEmpty), findsOneWidget);
     expect(find.text(strings.paused), findsNothing);
+  });
+
+  testWidgets('the instructor panel mirrors the monitor', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+    expect(find.byKey(const Key('miniMonitor')), findsOneWidget);
+    expect(_text(tester, 'mini.hr'), '75');
+    expect(_text(tester, 'mini.nibp'), '120/80');
+
+    await tester.tap(find.byKey(const Key('over.0')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('minus.spo2')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'mini.spo2'), '97');
   });
 }

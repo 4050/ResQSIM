@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'platform/platform.dart';
 import 'ui/controls.dart';
 import 'ui/instructor_panel.dart';
+import 'ui/monitor_feed.dart';
 import 'ui/monitor_screen.dart';
 import 'ui/patient_controller.dart';
 import 'ui/tap_counter.dart';
@@ -53,6 +54,7 @@ class OneIpadHome extends StatefulWidget {
 
 class _OneIpadHomeState extends State<OneIpadHome> {
   final _controller = PatientController();
+  final _feed = MonitorFeed();
   final _taps = TapCounter();
   final _stopwatch = Stopwatch()..start();
   late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
@@ -61,6 +63,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   @override
   void dispose() {
     _controller.dispose();
+    _feed.dispose();
     super.dispose();
   }
 
@@ -72,7 +75,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(child: MonitorScreen(controller: _controller, browser: widget.browser)),
+        Positioned.fill(child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser)),
         Positioned(
           top: 0,
           right: 0,
@@ -93,6 +96,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             child: SafeArea(
               child: InstructorPanel(
                 controller: _controller,
+                feed: _feed,
                 onClose: () => setState(() => _panelOpen = false),
               ),
             ),
