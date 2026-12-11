@@ -4,12 +4,13 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
 import '../ui/patient_controller.dart';
+import 'device_link.dart';
 import 'link_transport.dart';
 
 /// Instructor side of the link: sends the patient state to the monitor on
 /// every change and as a heartbeat, so a monitor that connects late or
 /// misses a message catches up within [heartbeat].
-class InstructorLink extends ChangeNotifier {
+class InstructorLink extends ChangeNotifier implements DeviceLink {
   InstructorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_sendState);
@@ -22,6 +23,7 @@ class InstructorLink extends ChangeNotifier {
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
 
+  @override
   LinkTransport get transport => _transport;
 
   void _listen() {
@@ -37,6 +39,7 @@ class InstructorLink extends ChangeNotifier {
 
   /// Moves onto a new connection after reconnecting. The monitor has to say
   /// hello again. The caller closes the old connection.
+  @override
   void attach(LinkTransport transport) {
     for (final s in _subs) {
       s.cancel();
@@ -52,11 +55,16 @@ class InstructorLink extends ChangeNotifier {
   bool _monitorSeen = false;
   bool _versionMismatch = false;
 
+  @override
   bool get isConnected => _transport.isConnected;
 
   /// A monitor has said hello on this link.
   bool get monitorConnected => _transport.isConnected && _monitorSeen;
 
+  @override
+  bool get deviceConnected => monitorConnected;
+
+  @override
   bool get versionMismatch => _versionMismatch;
 
   void _greet() {

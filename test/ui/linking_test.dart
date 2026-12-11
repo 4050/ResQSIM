@@ -6,6 +6,7 @@ import 'package:resqsim/l10n/strings.dart';
 import 'package:resqsim/link/code_pairing.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/signal_codec.dart';
+import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/main.dart';
 import 'package:resqsim/ui/code_pairing_screen.dart';
 
@@ -241,6 +242,112 @@ void main() {
     await tester.tap(find.byKey(const Key('connect.monitor')));
     await tester.pump(_frame);
     expect(_text(tester, 'linkStatus.monitor'), strings.pairingUnsupported);
+    await _finish(tester);
+  });
+
+  testWidgets('instructor links a ventilator, sets its lung and sees its settings', (tester) async {
+    final rig = _Rig();
+    await _start(tester, rig, 'instructor');
+    expect(_text(tester, 'linkStatus.ventilator'), strings.linkNotConnected);
+    await tester.tap(find.byKey(const Key('connect.ventilator')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    final code = CodePairing.normalize(_text(tester, 'pairingCode'))!;
+    expect(find.text(strings.pairingShowCode(LinkRole.ventilator)), findsOneWidget);
+
+    // A monitor offer is not accepted on the ventilator's code.
+    final other = rig.hub.channel();
+    await other.open('device-1');
+    other.send(instructorRelayId(code), 'OFFER', fakeCode(SignalType.offer, LinkRole.monitor));
+    await tester.pump(_frame);
+    expect(rig.connector.calls, isEmpty);
+
+    other.send(instructorRelayId(code), 'OFFER', fakeCode(SignalType.offer, LinkRole.ventilator));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(rig.connector.calls, ['answer:instructor']);
+
+    final received = <LinkMessage>[];
+    rig.peerEnd.messages.listen((m) => received.add(LinkMessage.decode(m)));
+    rig.connector.linkUp();
+    await tester.pump(_frame);
+    rig.peerEnd.send(const HelloMessage(role: LinkRole.ventilator).encode());
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(_text(tester, 'linkStatus.ventilator'), strings.linkConnected);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkNotConnected);
+    expect(_text(tester, 'vent.settings'), strings.ventWaiting);
+    expect(received.whereType<LungMessage>().last.lung, Lung.initial());
+
+    // The ventilator reports; the instructor shows the mode and settings.
+    rig.peerEnd.send(
+      VentStatusMessage(seq: 1, settings: VentSettings.initial().withValue(VentSetting.rate, 20)).encode(),
+    );
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(_text(tester, 'vent.settings'), contains(strings.ventModeName(VentMode.vcCmv)));
+    expect(_text(tester, 'vent.settings'), contains('${strings.ventSettingName(VentSetting.rate)} 20'));
+    expect(_text(tester, 'vent.readings'), contains(strings.noValue));
+
+    // Lung + on the instructor goes to the ventilator.
+    await tester.tap(find.byKey(const Key('lung.plus.compliance')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received.whereType<LungMessage>().last.lung.compliance, Lung.initial().compliance + 1);
+
+    rig.myEnd.setLinkUp(false);
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('reconnect.ventilator')), findsOneWidget);
+    await _finish(tester);
+  });
+
+  testWidgets('ventilator links to the instructor and follows its lung and pause', (tester) async {
+    final rig = _Rig();
+    final instructorRelay = rig.hub.channel();
+    await instructorRelay.open(instructorRelayId('482913'));
+    instructorRelay.messages.listen((m) {
+      if (m.type == 'OFFER') instructorRelay.send(m.src!, 'ANSWER', fakeCode(SignalType.answer, LinkRole.instructor));
+    });
+
+    await _start(tester, rig, 'ventilator');
+    await _openPanel(tester);
+    expect(find.byKey(const Key('vent.pause')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('connectToInstructor')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    await tester.enterText(find.byKey(const Key('codeField')), '482913');
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(rig.connector.calls, ['offer:ventilator', 'accept:instructor']);
+
+    final received = <LinkMessage>[];
+    rig.peerEnd.messages.listen((m) => received.add(LinkMessage.decode(m)));
+    rig.connector.linkUp();
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received.whereType<HelloMessage>().first.role, LinkRole.ventilator);
+    expect(received.whereType<VentStatusMessage>(), isNotEmpty);
+
+    rig.peerEnd.send(
+      const LungMessage(seq: 1, lung: Lung(compliance: 20, resistance: 25), paused: true, session: 0).encode(),
+    );
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(find.text(strings.paused), findsOneWidget);
+
+    await _openPanel(tester);
+    expect(find.byKey(const Key('controlledByInstructor')), findsOneWidget);
+    expect(_text(tester, 'lung.fromInstructor'), strings.lungFromInstructor(20, 25, '0.50'));
+    expect(find.byKey(const Key('vent.pause')), findsNothing, reason: 'the instructor pauses');
+    expect(find.byKey(const Key('lung.plus.compliance')), findsNothing);
+
+    rig.peerEnd.setLinkUp(false);
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('reconnect')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('disconnect')));
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('connectToInstructor')), findsOneWidget);
+    expect(find.byKey(const Key('vent.pause')), findsOneWidget);
     await _finish(tester);
   });
 }

@@ -1,0 +1,141 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../engine/link_protocol.dart';
+import '../engine/ventilator.dart';
+import '../ui/patient_controller.dart';
+import 'device_link.dart';
+import 'link_transport.dart';
+
+/// Instructor side of the link to the ventilator iPad. The instructor sets
+/// the simulated lung here; pause and new session follow the patient
+/// [controller], so one Pause stops the whole scenario. The ventilator's
+/// settings and measurements come back in [status].
+class VentilatorLink extends ChangeNotifier implements DeviceLink {
+  VentilatorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
+    : _transport = transport {
+    controller.addListener(_onController);
+    _paused = controller.paused;
+    _session = controller.session;
+    _listen();
+    _timer = Timer.periodic(heartbeat, (_) => _send());
+  }
+
+  final PatientController controller;
+  final Duration heartbeat;
+  LinkTransport _transport;
+  List<StreamSubscription<Object?>> _subs = [];
+  late final Timer _timer;
+  int _seq = 0;
+  Lung _lung = Lung.initial();
+  late bool _paused;
+  late int _session;
+  bool _seen = false;
+  bool _versionMismatch = false;
+  VentStatusMessage? _status;
+  int _lastStatusSeq = -1;
+
+  @override
+  LinkTransport get transport => _transport;
+  @override
+  bool get isConnected => _transport.isConnected;
+
+  /// The ventilator has said hello on this link.
+  bool get ventilatorConnected => _transport.isConnected && _seen;
+
+  @override
+  bool get deviceConnected => ventilatorConnected;
+  @override
+  bool get versionMismatch => _versionMismatch;
+
+  /// The lung the ventilator simulates.
+  Lung get lung => _lung;
+
+  /// Last report from the ventilator, null until the first one.
+  VentStatusMessage? get status => _status;
+
+  void setLung(LungParam param, double value) {
+    final next = _lung.withValue(param, value.roundToDouble());
+    if (next == _lung) return;
+    _lung = next;
+    _send();
+    notifyListeners();
+  }
+
+  void _onController() {
+    if (controller.paused == _paused && controller.session == _session) return;
+    if (controller.session != _session) _lung = Lung.initial();
+    _paused = controller.paused;
+    _session = controller.session;
+    _send();
+    notifyListeners();
+  }
+
+  void _listen() {
+    _subs = [
+      _transport.messages.listen(_onMessage),
+      _transport.connection.listen((up) {
+        if (up) _greet();
+        notifyListeners();
+      }),
+    ];
+    if (_transport.isConnected) _greet();
+  }
+
+  /// Moves onto a new connection after reconnecting. The caller closes the
+  /// old one.
+  @override
+  void attach(LinkTransport transport) {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _transport = transport;
+    _seen = false;
+    _lastStatusSeq = -1;
+    _listen();
+    notifyListeners();
+  }
+
+  void _greet() {
+    _transport.send(const HelloMessage(role: LinkRole.instructor).encode());
+    _send();
+  }
+
+  void _send() {
+    if (!_transport.isConnected) return;
+    _transport.send(LungMessage(seq: _seq++, lung: _lung, paused: _paused, session: _session).encode());
+  }
+
+  void _onMessage(String text) {
+    final LinkMessage msg;
+    try {
+      msg = LinkMessage.decode(text);
+    } on FormatException catch (e) {
+      debugPrint('Ignoring bad link message: ${e.message}');
+      return;
+    }
+    switch (msg) {
+      case HelloMessage(:final role, :final isCompatible) when role == LinkRole.ventilator:
+        _seen = true;
+        _versionMismatch = !isCompatible;
+        notifyListeners();
+        _send();
+      case VentStatusMessage(:final seq) when seq > _lastStatusSeq || seq == 0:
+        _lastStatusSeq = seq;
+        _status = msg;
+        notifyListeners();
+      default:
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.removeListener(_onController);
+    _timer.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}

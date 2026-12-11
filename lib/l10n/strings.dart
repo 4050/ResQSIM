@@ -124,6 +124,8 @@ abstract class AppStrings {
   String get noValue;
   String get confirm;
   String get ventInstructorTitle;
+  String lungFromInstructor(int compliance, int resistance, String timeConstant);
+  String get ventWaiting;
 
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
@@ -162,6 +164,8 @@ abstract class AppStrings {
     'linkNotConnected': linkNotConnected,
     'linkLost': linkLost,
     'reconnect': reconnect,
+    'lungFromInstructor': lungFromInstructor(50, 10, '0.50'),
+    'ventWaiting': ventWaiting,
     'reconnecting': reconnecting,
     'reconnectWaiting': reconnectWaiting('482 913'),
     'reconnectFailed': reconnectFailed('Could not connect.'),
@@ -455,6 +459,11 @@ class EnStrings extends AppStrings {
   String get confirm => 'Confirm';
   @override
   String get ventInstructorTitle => 'Instructor: lung';
+  @override
+  String lungFromInstructor(int compliance, int resistance, String timeConstant) =>
+      'Lung set by the instructor: C $compliance mL/cmH2O, R $resistance cmH2O/(L/s), R x C = $timeConstant s';
+  @override
+  String get ventWaiting => 'no data from the ventilator yet';
 }
 
 /// Strings for the current UI language.

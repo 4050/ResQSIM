@@ -1,15 +1,18 @@
 // Messages between the instructor tablet and the other devices (patient
-// monitor now, ventilator later).
+// monitor and ventilator).
 // Pure Dart, transport-independent: the same JSON goes over WebRTC or an
 // in-process loopback.
 //
 // The instructor tablet is the source of truth: it runs the patient model
 // and sends its state. The monitor only draws (it generates waveforms
-// locally from the received numbers) and, later, sends student actions.
+// locally from the received numbers). The ventilator runs its lung model
+// itself: the instructor sends the lung parameters, pause and new session,
+// and the ventilator reports what the students set and what it measures.
 
 import 'dart:convert';
 
 import 'patient.dart';
+import 'ventilator.dart';
 
 /// Bumped on any incompatible change. Devices with different versions
 /// refuse to link and show a message instead of misbehaving.
@@ -42,6 +45,8 @@ sealed class LinkMessage {
     return switch (json['type']) {
       'hello' => HelloMessage._fromJson(json),
       'state' => StateMessage._fromJson(json),
+      'lung' => LungMessage._fromJson(json),
+      'vent' => VentStatusMessage._fromJson(json),
       final t => throw FormatException('Unknown link message type: $t'),
     };
   }
@@ -110,6 +115,116 @@ class StateMessage extends LinkMessage {
       elapsed: Duration(milliseconds: _int(j, 'elapsedMs')),
     );
   }
+}
+
+/// Instructor -> ventilator: the simulated lung and the session, sent on
+/// every change and as a heartbeat (like [StateMessage]).
+class LungMessage extends LinkMessage {
+  const LungMessage({required this.seq, required this.lung, required this.paused, required this.session});
+
+  final int seq;
+  final Lung lung;
+
+  /// The instructor paused the session; the ventilator stops too.
+  final bool paused;
+
+  /// Counts the instructor's "new session" presses; when it changes the
+  /// ventilator starts over.
+  final int session;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'lung',
+    'seq': seq,
+    'compliance': lung.compliance,
+    'resistance': lung.resistance,
+    'paused': paused,
+    'session': session,
+  };
+
+  factory LungMessage._fromJson(Map<String, Object?> j) {
+    final paused = j['paused'];
+    if (paused is! bool) throw const FormatException('lung.paused missing');
+    return LungMessage(
+      seq: _int(j, 'seq'),
+      // Kept within the panel limits, like the vitals.
+      lung: Lung(
+        compliance: LungParam.compliance.clamp(_num(j, 'compliance')),
+        resistance: LungParam.resistance.clamp(_num(j, 'resistance')),
+      ),
+      paused: paused,
+      session: _int(j, 'session'),
+    );
+  }
+}
+
+/// Ventilator -> instructor: the settings in use and the last breath's
+/// measurements (null before the first complete breath).
+class VentStatusMessage extends LinkMessage {
+  const VentStatusMessage({required this.seq, required this.settings, this.measurements});
+
+  final int seq;
+  final VentSettings settings;
+  final BreathMeasurements? measurements;
+
+  @override
+  Map<String, Object?> toJson() {
+    final m = measurements;
+    return {
+      'type': 'vent',
+      'seq': seq,
+      'mode': settings.mode.name,
+      'settings': {for (final s in VentSetting.values) s.name: settings[s]},
+      'measured': m == null
+          ? null
+          : {
+              'peak': m.peakPressure,
+              'plateau': m.plateauPressure,
+              'mean': m.meanPressure,
+              'peep': m.peep,
+              'totalPeep': m.totalPeep,
+              'vte': m.exhaledVolume,
+              'mv': m.minuteVolume,
+              'rate': m.rate,
+            },
+    };
+  }
+
+  factory VentStatusMessage._fromJson(Map<String, Object?> j) {
+    final mode = VentMode.values.firstWhere(
+      (m) => m.name == j['mode'],
+      orElse: () => throw FormatException('Unknown ventilation mode: ${j['mode']}'),
+    );
+    final raw = j['settings'];
+    if (raw is! Map<String, Object?>) throw const FormatException('vent.settings missing');
+    var settings = VentSettings.initial().withMode(mode);
+    for (final s in VentSetting.values) {
+      settings = settings.withValue(s, _num(raw, s.name));
+    }
+    final m = j['measured'];
+    BreathMeasurements? measured;
+    if (m is Map<String, Object?>) {
+      measured = BreathMeasurements(
+        peakPressure: _num(m, 'peak'),
+        plateauPressure: _num(m, 'plateau'),
+        meanPressure: _num(m, 'mean'),
+        peep: _num(m, 'peep'),
+        totalPeep: _num(m, 'totalPeep'),
+        exhaledVolume: _num(m, 'vte'),
+        minuteVolume: _num(m, 'mv'),
+        rate: _num(m, 'rate'),
+      );
+    } else if (m != null) {
+      throw const FormatException('vent.measured is not an object');
+    }
+    return VentStatusMessage(seq: _int(j, 'seq'), settings: settings, measurements: measured);
+  }
+}
+
+double _num(Map<String, Object?> j, String key) {
+  final x = j[key];
+  if (x is! num || !x.isFinite) throw FormatException('$key missing');
+  return x.toDouble();
 }
 
 int _int(Map<String, Object?> j, String key) {
