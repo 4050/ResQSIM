@@ -30,6 +30,11 @@ class FakeConnector implements PeerConnector {
   @override
   LinkTransport get transport => _transport;
 
+  void Function(String message)? log;
+
+  @override
+  set onLog(void Function(String message)? log) => this.log = log;
+
   void linkUp() => _transport.setLinkUp(true);
 
   @override

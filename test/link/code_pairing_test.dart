@@ -145,6 +145,45 @@ void main() {
     d.dispose();
   });
 
+  test('the log shows each step on both sides', () async {
+    final i = instructor();
+    await i.start();
+    final d = device();
+    await d.start();
+    await d.submit(i.code!);
+    await _flush();
+    instructorConn.log?.call('ice checking');
+    instructorConn.linkUp();
+    await _flush();
+    final il = i.log.join('\n');
+    final dl = d.log.join('\n');
+    expect(il, contains('relay: online, waiting for a monitor'));
+    expect(il, contains('relay: got OFFER from resqsim-v1-device-'));
+    expect(il, contains('relay: ANSWER -> resqsim-v1-device-'));
+    expect(il, contains('webrtc: ice checking'), reason: 'connector events reach the log');
+    expect(il, contains('direct channel open'));
+    expect(dl, contains('relay: OFFER -> ${instructorRelayId(i.code!)}'));
+    expect(dl, contains('relay: got ANSWER'));
+    expect(dl, contains('candidates '));
+    expect(i.log.first, matches(RegExp(r'^\d+\.\d I ')));
+    i.dispose();
+    d.dispose();
+  });
+
+  test('the log says why an offer was ignored and is capped', () async {
+    final i = instructor(device: LinkRole.ventilator);
+    await i.start();
+    final d = device(answerTimeout: const Duration(milliseconds: 30));
+    await d.start();
+    await d.submit(i.code!);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(i.log.join('\n'), contains('ignored: monitor offer, waiting for a ventilator'));
+    expect(d.log.join('\n'), contains('no ANSWER in 0 s'));
+    expect(d.log.length, lessThanOrEqualTo(CodePairing.maxLogLines));
+    i.dispose();
+    d.dispose();
+  });
+
   test('text that is not a code is refused and nothing is sent', () async {
     final d = device();
     await d.start();

@@ -27,7 +27,14 @@ class _WebPeerConnector implements PeerConnector {
     // nothing depends on "datachannel" events.
     _channel = _pc.createDataChannel('resqsim', web.RTCDataChannelInit(negotiated: true, id: 0));
     _transport = _DataChannelTransport(_pc, _channel);
+    _pc.oniceconnectionstatechange = ((web.Event _) => _log?.call('ice ${_pc.iceConnectionState}')).toJS;
+    _transport.onState = (s) => _log?.call('connection $s');
   }
+
+  void Function(String message)? _log;
+
+  @override
+  set onLog(void Function(String message)? log) => _log = log;
 
   final web.RTCPeerConnection _pc = web.RTCPeerConnection(
     web.RTCConfiguration(iceServers: <web.RTCIceServer>[web.RTCIceServer(urls: _stun.toJS)].toJS),
@@ -46,7 +53,10 @@ class _WebPeerConnector implements PeerConnector {
     _pc.onicegatheringstatechange = ((web.Event _) {
       if (_pc.iceGatheringState == 'complete' && !done.isCompleted) done.complete();
     }).toJS;
-    return done.future.timeout(const Duration(seconds: 4), onTimeout: () {});
+    return done.future.timeout(
+      const Duration(seconds: 4),
+      onTimeout: () => _log?.call('candidate gathering not complete after 4 s, using what we have'),
+    );
   }
 
   Future<String> _localSdp() async {
@@ -88,6 +98,7 @@ class _DataChannelTransport implements LinkTransport {
     }).toJS;
     _pc.onconnectionstatechange = ((web.Event _) {
       final s = _pc.connectionState;
+      onState?.call(s);
       if (s == 'failed' || s == 'closed' || s == 'disconnected') _set(false);
       if (s == 'connected' && _channel.readyState == 'open') _set(true);
     }).toJS;
@@ -95,6 +106,9 @@ class _DataChannelTransport implements LinkTransport {
 
   final web.RTCPeerConnection _pc;
   final web.RTCDataChannel _channel;
+
+  /// Reports peer connection state changes to the pairing log.
+  void Function(String state)? onState;
   final _messages = StreamController<String>.broadcast();
   final _connection = StreamController<bool>.broadcast();
   bool _connected = false;

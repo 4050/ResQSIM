@@ -109,6 +109,8 @@ void main() {
     await tester.pump(_frame);
     expect(_text(tester, 'pairingMessage'), strings.pairingNoInternet);
     expect(_text(tester, 'pairingDetail'), strings.errorDetail('Bad state: no internet'));
+    expect(_text(tester, 'pairingLog'), startsWith(strings.pairingLogTitle));
+    expect(_text(tester, 'pairingLog'), contains('relay: failed: Bad state: no internet'));
     expect(find.byKey(const Key('retryPairing')), findsOneWidget);
     await tester.tap(find.byKey(const Key('cancelPairing')));
     await tester.pump(_frame);
