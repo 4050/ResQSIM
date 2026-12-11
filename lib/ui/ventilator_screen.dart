@@ -1,0 +1,446 @@
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+
+import '../engine/ventilator.dart';
+import '../l10n/strings.dart';
+import '../platform/platform.dart';
+import 'controls.dart';
+import 'sweep_trace.dart';
+import 'tap_counter.dart';
+import 'ventilator_controller.dart';
+
+/// Ventilator role: the ventilator fills the screen and the instructor's
+/// lung panel is hidden. A triple tap in the top-right corner opens it.
+class VentilatorHome extends StatefulWidget {
+  const VentilatorHome({super.key, this.browser, this.clock, this.onChangeRole});
+
+  final Browser? browser;
+
+  /// Time source for the hidden-panel tap detection; tests pass a fake.
+  final Duration Function()? clock;
+  final VoidCallback? onChangeRole;
+
+  static const cornerSize = 88.0;
+
+  @override
+  State<VentilatorHome> createState() => _VentilatorHomeState();
+}
+
+class _VentilatorHomeState extends State<VentilatorHome> {
+  final _controller = VentilatorController();
+  final _taps = TapCounter();
+  final _stopwatch = Stopwatch()..start();
+  late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
+  bool _panelOpen = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _cornerTap() {
+    if (_taps.tap(_now())) setState(() => _panelOpen = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: VentilatorScreen(controller: _controller, browser: widget.browser),
+        ),
+        Positioned(
+          top: 0,
+          right: 0,
+          width: VentilatorHome.cornerSize,
+          height: VentilatorHome.cornerSize,
+          child: GestureDetector(
+            key: const Key('panelCorner'),
+            behavior: HitTestBehavior.translucent,
+            onTap: _cornerTap,
+          ),
+        ),
+        if (_panelOpen)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: 520,
+            child: SafeArea(
+              child: LungPanel(
+                key: const Key('lungPanel'),
+                controller: _controller,
+                onClose: () => setState(() => _panelOpen = false),
+                onChangeRole: widget.onChangeRole,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// What the students see: pressure, flow and volume curves, measured values
+/// and the settings bar.
+class VentilatorScreen extends StatefulWidget {
+  const VentilatorScreen({super.key, required this.controller, this.browser});
+
+  final VentilatorController controller;
+  final Browser? browser;
+
+  @override
+  State<VentilatorScreen> createState() => _VentilatorScreenState();
+}
+
+class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerProviderStateMixin {
+  late final Browser _browser = widget.browser ?? Browser();
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+
+  VentilatorController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_onTick)..start();
+  }
+
+  void _onTick(Duration elapsed) {
+    var dt = elapsed - _last;
+    _last = elapsed;
+    // Don't catch up on seconds after the tab was hidden.
+    if (dt > const Duration(milliseconds: 100)) dt = const Duration(milliseconds: 100);
+    _c.advance(dt);
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: bgColor,
+      child: SafeArea(
+        child: ListenableBuilder(
+          listenable: _c,
+          builder: (context, _) => Column(
+            children: [
+              _topBar(),
+              Expanded(
+                child: Stack(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: SweepTrace(
+                                  buffer: _c.pressure,
+                                  color: pressureColor,
+                                  label: strings.pressureTrace,
+                                ),
+                              ),
+                              Expanded(
+                                child: SweepTrace(buffer: _c.flow, color: flowColor, label: strings.flowTrace),
+                              ),
+                              Expanded(
+                                child: SweepTrace(buffer: _c.volume, color: volumeColor, label: strings.volumeTrace),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: 250, child: _readings()),
+                      ],
+                    ),
+                    if (_c.paused) const _PausedBanner(),
+                  ],
+                ),
+              ),
+              _settingsBar(),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        children: [
+          Text(
+            strings.simulationLabel,
+            style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+          ),
+          const SizedBox(width: 24),
+          Text(
+            strings.ventModeName(_c.active.mode),
+            key: const Key('vent.activeMode'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+          const Spacer(),
+          AppButton(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
+            await _browser.requestWakeLock();
+            if (mounted) setState(() {});
+          }),
+          // Room for the hidden corner.
+          const SizedBox(width: 80),
+        ],
+      ),
+    );
+  }
+
+  Widget _readings() {
+    final m = _c.measurements;
+    return Column(
+      children: [
+        for (final r in VentReading.values)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(strings.ventReadingName(r), style: const TextStyle(color: dimColor, fontSize: 14)),
+                  ),
+                  Text(
+                    _readingText(r, m),
+                    key: Key('vent.reading.${r.name}'),
+                    style: TextStyle(color: _readingColor(r), fontSize: 30, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _readingText(VentReading r, BreathMeasurements? m) {
+    final v = r.valueFrom(m, _c.active);
+    if (v == null) return strings.noValue;
+    return strings.ventReadingValue(r, v.toStringAsFixed(r.decimals));
+  }
+
+  Color _readingColor(VentReading r) => switch (r) {
+    VentReading.peakPressure ||
+    VentReading.plateauPressure ||
+    VentReading.meanPressure ||
+    VentReading.peep => pressureColor,
+    VentReading.exhaledVolume || VentReading.minuteVolume => volumeColor,
+    _ => const Color(0xFFFFFFFF),
+  };
+
+  Widget _settingsBar() {
+    final settings = [
+      for (final s in VentSetting.values)
+        if (s.usedIn(_c.draft.mode)) s,
+    ];
+    return Container(
+      color: panelColor,
+      padding: const EdgeInsets.all(8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final mode in VentMode.values)
+                AppButton(
+                  strings.ventModeName(mode),
+                  () => _c.editMode(mode),
+                  key: Key('vent.mode.${mode.name}'),
+                  selected: _c.draft.mode == mode,
+                ),
+            ],
+          ),
+          for (final s in settings) Expanded(child: _settingTile(s)),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppButton(
+                strings.confirm,
+                _c.hasDraft ? _c.confirm : null,
+                key: const Key('vent.confirm'),
+                selected: _c.hasDraft,
+              ),
+              AppButton(strings.cancel, _c.hasDraft ? _c.discardDraft : null, key: const Key('vent.cancel')),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _settingTile(VentSetting s) {
+    final value = _c.draft[s];
+    final changed = value != _c.active[s] || _c.draft.mode != _c.active.mode;
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 4),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      decoration: BoxDecoration(
+        border: Border.all(color: changed ? accentColor : borderColor, width: changed ? 2 : 1),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(strings.ventSettingName(s), style: const TextStyle(color: dimColor, fontSize: 14)),
+          Text(
+            formatSetting(s, value),
+            key: Key('vent.setting.${s.name}'),
+            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: changed ? accentColor : null),
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppButton(
+                '−',
+                value > s.min ? () => _c.editSetting(s, -1) : null,
+                key: Key('vent.minus.${s.name}'),
+                minWidth: 52,
+              ),
+              AppButton(
+                '+',
+                value < s.max ? () => _c.editSetting(s, 1) : null,
+                key: Key('vent.plus.${s.name}'),
+                minWidth: 52,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hidden instructor panel on the ventilator: lung compliance and
+/// resistance, pause and a new session. Lung changes take effect at once.
+class LungPanel extends StatelessWidget {
+  const LungPanel({super.key, required this.controller, this.onClose, this.onChangeRole});
+
+  final VentilatorController controller;
+  final VoidCallback? onClose;
+  final VoidCallback? onChangeRole;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = controller;
+    return ListenableBuilder(
+      listenable: c,
+      builder: (context, _) => Container(
+        color: panelColor,
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    strings.ventInstructorTitle,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  formatClock(c.elapsed),
+                  key: const Key('vent.clock'),
+                  style: TextStyle(fontSize: 20, color: c.paused ? simColor : dimColor),
+                ),
+                const SizedBox(width: 12),
+                const Spacer(),
+                if (onClose != null) AppButton(strings.close, onClose, minWidth: 90),
+              ],
+            ),
+            const SizedBox(height: 12),
+            for (final p in LungParam.values) _paramRow(p),
+            const SizedBox(height: 4),
+            Text(
+              strings.timeConstant(c.lung.timeConstant.toStringAsFixed(2)),
+              key: const Key('lung.timeConstant'),
+              style: const TextStyle(color: dimColor, fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: AppButton(
+                    c.paused ? strings.resume : strings.pause,
+                    c.togglePause,
+                    key: const Key('vent.pause'),
+                    selected: c.paused,
+                    minWidth: 0,
+                  ),
+                ),
+                Expanded(child: AppButton(strings.resetSession, c.reset, key: const Key('vent.reset'), minWidth: 0)),
+              ],
+            ),
+            if (onChangeRole != null) AppButton(strings.changeRole, onChangeRole, key: const Key('vent.changeRole')),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paramRow(LungParam p) {
+    final value = controller.lung[p];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(strings.lungParamName(p), style: const TextStyle(fontSize: 14)),
+        Row(
+          children: [
+            AppButton('−', () => controller.setLung(p, value - p.step), key: Key('lung.minus.${p.name}'), minWidth: 44),
+            Expanded(
+              child: ValueSlider(value: value, min: p.min, max: p.max, onChanged: (x) => controller.setLung(p, x)),
+            ),
+            AppButton('+', () => controller.setLung(p, value + p.step), key: Key('lung.plus.${p.name}'), minWidth: 44),
+            SizedBox(
+              width: 48,
+              child: Text(
+                '${value.round()}',
+                key: Key('lung.${p.name}'),
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _PausedBanner extends StatelessWidget {
+  const _PausedBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xCC000000),
+          border: Border.all(color: simColor, width: 2),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          strings.paused,
+          style: const TextStyle(color: simColor, fontSize: 48, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
+  }
+}

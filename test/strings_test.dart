@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/patient.dart';
+import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/l10n/strings.dart';
 
 void main() {
@@ -44,5 +45,12 @@ void main() {
   test('every vital has a distinct name', () {
     final names = Vital.values.map(en.vitalName).toSet();
     expect(names.length, Vital.values.length);
+  });
+
+  test('ventilator settings and readings have distinct names', () {
+    expect(VentSetting.values.map(en.ventSettingName).toSet().length, VentSetting.values.length);
+    expect(VentReading.values.map(en.ventReadingName).toSet().length, VentReading.values.length);
+    expect(en.ventReadingValue(VentReading.ieRatio, '2.0'), '1:2.0');
+    expect(en.ventReadingValue(VentReading.peakPressure, '20'), '20');
   });
 }

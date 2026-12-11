@@ -19,6 +19,7 @@ import 'ui/monitor_screen.dart';
 import 'ui/pairing_screen.dart';
 import 'ui/patient_controller.dart';
 import 'ui/tap_counter.dart';
+import 'ui/ventilator_screen.dart';
 
 void main() {
   runApp(const ResQSimApp());
@@ -88,7 +89,7 @@ class LinkFactories {
 }
 
 /// What this iPad is used as, chosen at launch.
-enum AppRole { monitor, instructor }
+enum AppRole { monitor, ventilator, instructor }
 
 /// Shows the role choice at launch, then the screen for that role.
 class RoleHome extends StatefulWidget {
@@ -117,6 +118,11 @@ class _RoleHomeState extends State<RoleHome> {
         link: widget.link,
         onChangeRole: () => _choose(null),
       ),
+      AppRole.ventilator => VentilatorHome(
+        browser: widget.browser,
+        clock: widget.clock,
+        onChangeRole: () => _choose(null),
+      ),
       AppRole.instructor => InstructorHome(
         browser: widget.browser,
         link: widget.link,
@@ -126,7 +132,7 @@ class _RoleHomeState extends State<RoleHome> {
   }
 }
 
-/// Launch screen: two large choices.
+/// Launch screen: one large choice per role.
 class RoleSelectScreen extends StatelessWidget {
   const RoleSelectScreen({super.key, required this.onSelected});
 
@@ -184,6 +190,7 @@ class RoleSelectScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     choice(AppRole.monitor, strings.roleMonitor, strings.roleMonitorHint, ecgColor),
+                    choice(AppRole.ventilator, strings.roleVentilator, strings.roleVentilatorHint, pressureColor),
                     choice(AppRole.instructor, strings.roleInstructor, strings.roleInstructorHint, accentColor),
                   ],
                 ),
