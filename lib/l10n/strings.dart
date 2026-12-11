@@ -59,15 +59,14 @@ abstract class AppStrings {
   String get controlledByInstructor;
   String get versionMismatch;
   String get pairingStarting;
-  String pairingShowOffer(LinkRole device);
-  String get pairingScanAnswerButton;
-  String get pairingScanOffer;
-  String pairingScanAnswer(LinkRole device);
-  String get pairingShowAnswer;
+  String pairingShowCode(LinkRole device);
+  String get pairingEnterCode;
+  String get pairingCodeHint;
+  String get pairingCodeInvalid;
   String get pairingConnecting;
   String get pairingConnected;
-  String get pairingWrongCode;
-  String get pairingCameraDenied;
+  String get pairingNoInternet;
+  String get pairingCodeNotFound;
   String get pairingTimeout;
   String get pairingUnsupported;
   String get retry;
@@ -160,15 +159,14 @@ abstract class AppStrings {
     'controlledByInstructor': controlledByInstructor,
     'versionMismatch': versionMismatch,
     'pairingStarting': pairingStarting,
-    'pairingShowOffer': pairingShowOffer(LinkRole.monitor),
-    'pairingScanAnswerButton': pairingScanAnswerButton,
-    'pairingScanOffer': pairingScanOffer,
-    'pairingScanAnswer': pairingScanAnswer(LinkRole.monitor),
-    'pairingShowAnswer': pairingShowAnswer,
+    'pairingShowCode': pairingShowCode(LinkRole.monitor),
+    'pairingEnterCode': pairingEnterCode,
+    'pairingCodeHint': pairingCodeHint,
+    'pairingCodeInvalid': pairingCodeInvalid,
     'pairingConnecting': pairingConnecting,
     'pairingConnected': pairingConnected,
-    'pairingWrongCode': pairingWrongCode,
-    'pairingCameraDenied': pairingCameraDenied,
+    'pairingNoInternet': pairingNoInternet,
+    'pairingCodeNotFound': pairingCodeNotFound,
     'pairingTimeout': pairingTimeout,
     'pairingUnsupported': pairingUnsupported,
     'retry': retry,
@@ -300,28 +298,26 @@ class EnStrings extends AppStrings {
   @override
   String get versionMismatch => 'Different app versions: update both iPads.';
   @override
-  String get pairingStarting => 'Allow the camera: it reads the code on the other iPad.';
+  String get pairingStarting => 'Preparing the link...';
   @override
-  String pairingShowOffer(LinkRole device) =>
-      'On the ${deviceName(device).toLowerCase()} iPad: open the instructor panel, '
-      'tap "$connectToInstructor" and point its camera at this code.';
+  String pairingShowCode(LinkRole device) =>
+      'On the ${deviceName(device).toLowerCase()} iPad open the panel (triple tap top-right), '
+      'tap "$connectToInstructor" and type this code.';
   @override
-  String get pairingScanAnswerButton => 'Next: scan its code';
+  String get pairingEnterCode => 'Type the code shown on the instructor tablet.';
   @override
-  String get pairingScanOffer => 'Point the camera at the code on the instructor tablet.';
+  String get pairingCodeHint => '6-digit code';
   @override
-  String pairingScanAnswer(LinkRole device) =>
-      'Point the camera at the code on the ${deviceName(device).toLowerCase()} iPad.';
-  @override
-  String get pairingShowAnswer => 'Show this code to the instructor tablet camera.';
+  String get pairingCodeInvalid => 'The code has 6 digits.';
   @override
   String get pairingConnecting => 'Connecting...';
   @override
   String get pairingConnected => 'Connected';
   @override
-  String get pairingWrongCode => 'That is not the right code.';
+  String get pairingNoInternet =>
+      'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
   @override
-  String get pairingCameraDenied => 'No camera access. Allow it in Settings, Safari, Camera.';
+  String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the instructor tablet.';
   @override
   String get pairingTimeout => 'Could not connect. Both iPads must be on the same Wi-Fi.';
   @override

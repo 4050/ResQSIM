@@ -13,7 +13,7 @@ Training patient monitor / defibrillator simulator (ventilator later) for iPad. 
 ## Engineering rules
 
 - **Build size.** Do not add packages without the owner's approval. Material is not included (`uses-material-design: false`); UI uses `package:flutter/widgets.dart`.
-- **Offline.** No network requests at runtime. Only the bundled Roboto font in `assets/fonts`; do not use characters missing from Roboto (emoji, ♥ etc.), or Flutter will fetch fallback fonts online. Check that the release build still works offline after changes.
+- **Offline.** No network requests at runtime, except the pairing relay (PeerJS) for the few seconds of linking iPads by code; after that the iPads talk directly over Wi-Fi. Only the bundled Roboto font in `assets/fonts`; do not use characters missing from Roboto (emoji, ♥ etc.), or Flutter will fetch fallback fonts online. Check that the release build still works offline after changes.
 - **Engine is separate.** `lib/engine/` is pure Dart, with no imports of Flutter or `package:web`. Physiology, rhythms and scenarios live there and are unit-tested.
 - **Browser access only through `lib/platform/`.**
 - **Waveforms** are drawn with our own `CustomPainter` inside a `RepaintBoundary`, no charting libraries. Target 60 fps on iPad.

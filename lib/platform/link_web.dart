@@ -1,24 +1,20 @@
-// WebRTC data channel and camera access for pairing devices by QR code.
-// No servers: no STUN or TURN, the iPads must share a Wi-Fi network (or one
-// iPad's hotspot). Signalling is the QR codes themselves.
+// WebRTC data channel between iPads. No STUN or TURN: the iPads must share
+// a Wi-Fi network (or one iPad's hotspot). The offer and answer travel once
+// through the pairing relay (relay_web.dart).
 
 import 'dart:async';
 import 'dart:js_interop';
-import 'dart:typed_data';
-import 'dart:ui_web' as ui_web;
 
-import 'package:flutter/widgets.dart';
 import 'package:web/web.dart' as web;
 
 import '../engine/link_protocol.dart';
 import '../link/link_transport.dart';
 import '../link/peer_connector.dart';
-import '../link/qr_codec.dart';
 import '../link/signal_codec.dart';
 
-PeerConnector? createPeerConnector() => _WebPeerConnector();
+export 'relay_web.dart' show createRelay;
 
-QrCamera? createQrCamera() => _WebQrCamera();
+PeerConnector? createPeerConnector() => _WebPeerConnector();
 
 class _WebPeerConnector implements PeerConnector {
   _WebPeerConnector() {
@@ -36,7 +32,7 @@ class _WebPeerConnector implements PeerConnector {
   LinkTransport get transport => _transport;
 
   /// Waits until all local candidates are known (no trickle ICE: they all go
-  /// into one QR code). Gives up after a few seconds and uses what it has.
+  /// into one relay message). Gives up after a few seconds and uses what it has.
   Future<void> _gathered() {
     if (_pc.iceGatheringState == 'complete') return Future.value();
     final done = Completer<void>();
@@ -119,62 +115,5 @@ class _DataChannelTransport implements LinkTransport {
     _channel.close();
     _pc.close();
     _set(false);
-  }
-}
-
-class _WebQrCamera implements QrCamera {
-  static const _viewType = 'resqsim-camera';
-  static bool _registered = false;
-  static final web.HTMLVideoElement _video = web.HTMLVideoElement()
-    ..autoplay = true
-    ..muted = true
-    ..setAttribute('playsinline', 'true')
-    ..style.width = '100%'
-    ..style.height = '100%'
-    ..style.objectFit = 'cover';
-
-  final web.HTMLCanvasElement _canvas = web.HTMLCanvasElement();
-  web.MediaStream? _stream;
-
-  @override
-  Future<void> start() async {
-    if (!_registered) {
-      ui_web.platformViewRegistry.registerViewFactory(_viewType, (int _) => _video);
-      _registered = true;
-    }
-    final constraints = web.MediaStreamConstraints(video: {'facingMode': 'environment'}.jsify()!, audio: false.toJS);
-    _stream = await web.window.navigator.mediaDevices.getUserMedia(constraints).toDart;
-    _video.srcObject = _stream;
-    await _video.play().toDart;
-  }
-
-  @override
-  (int, int, Int32List)? grabFrame() {
-    final vw = _video.videoWidth;
-    final vh = _video.videoHeight;
-    if (vw == 0 || vh == 0) return null;
-    // Smaller frames decode faster; a QR on a nearby screen stays readable.
-    final scale = vw > 640 ? 640 / vw : 1.0;
-    final w = (vw * scale).round();
-    final h = (vh * scale).round();
-    _canvas
-      ..width = w
-      ..height = h;
-    final ctx = _canvas.getContext('2d')! as web.CanvasRenderingContext2D;
-    ctx.drawImage(_video, 0, 0, w, h);
-    final rgba = ctx.getImageData(0, 0, w, h).data.toDart;
-    return (w, h, rgbaToArgb(Uint8List.view(rgba.buffer, rgba.offsetInBytes, rgba.lengthInBytes)));
-  }
-
-  @override
-  Widget preview() => const HtmlElementView(viewType: _viewType);
-
-  @override
-  void stop() {
-    final tracks = _stream?.getTracks().toDart ?? const <web.MediaStreamTrack>[];
-    for (final t in tracks) {
-      t.stop();
-    }
-    _stream = null;
   }
 }

@@ -1,0 +1,185 @@
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resqsim/engine/link_protocol.dart';
+import 'package:resqsim/link/code_pairing.dart';
+import 'package:resqsim/link/link_transport.dart';
+import 'package:resqsim/link/signal_codec.dart';
+
+import 'fakes.dart';
+
+Future<void> _flush() async {
+  for (var i = 0; i < 5; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+void main() {
+  late FakeRelayHub hub;
+  late FakeConnector instructorConn;
+  late FakeConnector deviceConn;
+
+  setUp(() {
+    hub = FakeRelayHub();
+    final (a, b) = LoopbackTransport.pair();
+    instructorConn = FakeConnector(a);
+    deviceConn = FakeConnector(b);
+  });
+
+  CodePairing instructor({Random? random, LinkRole device = LinkRole.monitor, Duration? connectTimeout}) =>
+      CodePairing.instructor(
+        connector: instructorConn,
+        relay: hub.channel(),
+        device: device,
+        random: random,
+        connectTimeout: connectTimeout ?? const Duration(seconds: 20),
+      );
+
+  CodePairing device({LinkRole role = LinkRole.monitor, Duration? answerTimeout}) => CodePairing.device(
+    connector: deviceConn,
+    relay: hub.channel(),
+    myRole: role,
+    answerTimeout: answerTimeout ?? const Duration(seconds: 15),
+  );
+
+  test('codes: six digits, spaces ignored', () {
+    expect(CodePairing.normalize(' 482 913 '), '482913');
+    for (final bad in ['', '12345', '1234567', '12a456', '12-456']) {
+      expect(CodePairing.normalize(bad), isNull, reason: bad);
+    }
+  });
+
+  test('instructor shows a six-digit code registered on the relay', () async {
+    final i = instructor();
+    await i.start();
+    expect(i.step, CodeStep.showingCode);
+    expect(CodePairing.normalize(i.code!), i.code);
+    expect((i.relay as FakeRelay).id, instructorRelayId(i.code!));
+    i.dispose();
+  });
+
+  test('device types the code, both sides connect, the relay is closed', () async {
+    final i = instructor();
+    await i.start();
+    final d = device();
+    await d.start();
+    expect(d.step, CodeStep.enteringCode);
+
+    expect(await d.submit(i.code!), isTrue);
+    await _flush();
+    expect(deviceConn.calls, ['offer:monitor', 'accept:instructor']);
+    expect(instructorConn.calls, ['answer:instructor']);
+    expect(i.step, CodeStep.connecting);
+    expect(d.step, CodeStep.connecting);
+
+    instructorConn.linkUp();
+    await _flush();
+    expect(i.step, CodeStep.connected);
+    expect(d.step, CodeStep.connected);
+    expect((i.relay as FakeRelay).closed, isTrue);
+    expect((d.relay as FakeRelay).closed, isTrue);
+    expect(i.transport.isConnected, isTrue);
+    i.dispose();
+    d.dispose();
+  });
+
+  test('a code nobody shows fails as not found', () async {
+    final d = device();
+    await d.start();
+    await d.submit('000000');
+    await _flush();
+    expect(d.step, CodeStep.failed);
+    expect(d.problem, CodeProblem.codeNotFound);
+    d.dispose();
+  });
+
+  test('no answer in time fails as not found', () async {
+    // The instructor exists but is busy with another device role.
+    final i = instructor(device: LinkRole.ventilator);
+    await i.start();
+    final d = device(answerTimeout: const Duration(milliseconds: 30));
+    await d.start();
+    await d.submit(i.code!);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(instructorConn.calls, isEmpty, reason: 'offer from the wrong device role is ignored');
+    expect(i.step, CodeStep.showingCode);
+    expect(d.problem, CodeProblem.codeNotFound);
+    i.dispose();
+    d.dispose();
+  });
+
+  test('text that is not a code is refused and nothing is sent', () async {
+    final d = device();
+    await d.start();
+    expect(await d.submit('12a'), isFalse);
+    expect(d.step, CodeStep.enteringCode);
+    expect(deviceConn.calls, isEmpty);
+    d.dispose();
+  });
+
+  test('no internet', () async {
+    hub.reachable = false;
+    final i = instructor();
+    await i.start();
+    expect(i.problem, CodeProblem.noInternet);
+    final d = device();
+    await d.start();
+    await d.submit('123456');
+    expect(d.problem, CodeProblem.noInternet);
+    i.dispose();
+    d.dispose();
+  });
+
+  test('a code already in use is replaced by a new one', () async {
+    final first = instructor(random: Random(7));
+    await first.start();
+    final second = CodePairing.instructor(
+      connector: FakeConnector(LoopbackTransport.pair().$1),
+      relay: hub.channel(),
+      device: LinkRole.monitor,
+      random: Random(7),
+    );
+    await second.start();
+    expect(second.step, CodeStep.showingCode);
+    expect(second.code, isNot(first.code));
+    first.dispose();
+    second.dispose();
+  });
+
+  test('direct channel that never opens times out', () async {
+    final i = instructor(connectTimeout: const Duration(milliseconds: 30));
+    await i.start();
+    final d = device();
+    await d.start();
+    await d.submit(i.code!);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(i.problem, CodeProblem.timeout);
+    i.dispose();
+    d.dispose();
+  });
+
+  test('WebRTC missing on the device', () async {
+    deviceConn.failOffer = true;
+    final i = instructor();
+    await i.start();
+    final d = device();
+    await d.start();
+    await d.submit(i.code!);
+    expect(d.problem, CodeProblem.unsupported);
+    i.dispose();
+    d.dispose();
+  });
+
+  test('garbage on the relay is ignored', () async {
+    final i = instructor();
+    await i.start();
+    final stranger = hub.channel();
+    await stranger.open('someone');
+    stranger.send(instructorRelayId(i.code!), 'OFFER', 'hello');
+    stranger.send(instructorRelayId(i.code!), 'OFFER', fakeCode(SignalType.answer, LinkRole.monitor));
+    await _flush();
+    expect(i.step, CodeStep.showingCode);
+    expect(instructorConn.calls, isEmpty);
+    i.dispose();
+  });
+}

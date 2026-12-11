@@ -1,7 +1,8 @@
+import '../link/code_pairing.dart';
 import '../link/peer_connector.dart';
 
 /// No WebRTC outside the browser.
 PeerConnector? createPeerConnector() => null;
 
-/// No camera outside the browser.
-QrCamera? createQrCamera() => null;
+/// No pairing relay outside the browser.
+RelayChannel? createRelay() => null;
