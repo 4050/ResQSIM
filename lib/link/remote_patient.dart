@@ -10,19 +10,37 @@ import 'link_transport.dart';
 /// Monitor side of the link: shows the patient state sent by the instructor
 /// tablet. Until the first state arrives it shows the default patient.
 class RemotePatient extends ChangeNotifier implements PatientSource {
-  RemotePatient(this.transport) {
+  RemotePatient(LinkTransport transport) : _transport = transport {
+    _listen();
+  }
+
+  LinkTransport _transport;
+  List<StreamSubscription<Object?>> _subs = [];
+
+  LinkTransport get transport => _transport;
+
+  void _listen() {
     _subs = [
-      transport.messages.listen(_onMessage),
-      transport.connection.listen((up) {
+      _transport.messages.listen(_onMessage),
+      _transport.connection.listen((up) {
         if (up) _sayHello();
         notifyListeners();
       }),
     ];
-    if (transport.isConnected) _sayHello();
+    if (_transport.isConnected) _sayHello();
   }
 
-  final LinkTransport transport;
-  late final List<StreamSubscription<Object?>> _subs;
+  /// Moves onto a new connection after reconnecting, keeping the last
+  /// state on screen until the instructor sends a fresh one. The caller
+  /// closes the old connection.
+  void attach(LinkTransport transport) {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _transport = transport;
+    _listen();
+    notifyListeners();
+  }
 
   VitalSigns _vitals = VitalSigns.initial();
   bool _paused = false;

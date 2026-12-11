@@ -10,43 +10,63 @@ import 'link_transport.dart';
 /// every change and as a heartbeat, so a monitor that connects late or
 /// misses a message catches up within [heartbeat].
 class InstructorLink extends ChangeNotifier {
-  InstructorLink(this.controller, this.transport, {this.heartbeat = const Duration(seconds: 1)}) {
+  InstructorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
+    : _transport = transport {
     controller.addListener(_sendState);
+    _listen();
+    _timer = Timer.periodic(heartbeat, (_) => _sendState());
+  }
+
+  final PatientController controller;
+  final Duration heartbeat;
+  LinkTransport _transport;
+  List<StreamSubscription<Object?>> _subs = [];
+
+  LinkTransport get transport => _transport;
+
+  void _listen() {
     _subs = [
-      transport.messages.listen(_onMessage),
-      transport.connection.listen((up) {
+      _transport.messages.listen(_onMessage),
+      _transport.connection.listen((up) {
         if (up) _greet();
         notifyListeners();
       }),
     ];
-    _timer = Timer.periodic(heartbeat, (_) => _sendState());
-    if (transport.isConnected) _greet();
+    if (_transport.isConnected) _greet();
   }
 
-  final PatientController controller;
-  final LinkTransport transport;
-  final Duration heartbeat;
-  late final List<StreamSubscription<Object?>> _subs;
+  /// Moves onto a new connection after reconnecting. The monitor has to say
+  /// hello again. The caller closes the old connection.
+  void attach(LinkTransport transport) {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    _transport = transport;
+    _monitorSeen = false;
+    _listen();
+    notifyListeners();
+  }
+
   late final Timer _timer;
   int _seq = 0;
   bool _monitorSeen = false;
   bool _versionMismatch = false;
 
-  bool get isConnected => transport.isConnected;
+  bool get isConnected => _transport.isConnected;
 
   /// A monitor has said hello on this link.
-  bool get monitorConnected => transport.isConnected && _monitorSeen;
+  bool get monitorConnected => _transport.isConnected && _monitorSeen;
 
   bool get versionMismatch => _versionMismatch;
 
   void _greet() {
-    transport.send(const HelloMessage(role: LinkRole.instructor).encode());
+    _transport.send(const HelloMessage(role: LinkRole.instructor).encode());
     _sendState();
   }
 
   void _sendState() {
-    if (!transport.isConnected) return;
-    transport.send(
+    if (!_transport.isConnected) return;
+    _transport.send(
       StateMessage(
         seq: _seq++,
         vitals: controller.vitals,

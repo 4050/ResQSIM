@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'engine/link_protocol.dart';
 import 'l10n/strings.dart';
 import 'link/instructor_link.dart';
+import 'link/link_keeper.dart';
 import 'link/link_transport.dart';
 import 'link/code_pairing.dart';
 import 'link/peer_connector.dart';
@@ -63,11 +64,12 @@ class LinkFactories {
   final RelayChannel? Function() relay;
 
   /// Instructor pairing for [device], or null when linking is not available.
-  CodePairing? instructorFlow(LinkRole device) {
+  /// [code] reuses the code of an earlier pairing (reconnecting).
+  CodePairing? instructorFlow(LinkRole device, {String? code}) {
     final c = connector();
     final r = relay();
     if (c == null || r == null) return null;
-    return CodePairing.instructor(connector: c, relay: r, device: device);
+    return CodePairing.instructor(connector: c, relay: r, device: device, fixedCode: code);
   }
 
   CodePairing? deviceFlow(LinkRole myRole) {
@@ -223,6 +225,9 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   /// State from the instructor tablet once linked; null in one-iPad mode.
   RemotePatient? _remote;
 
+  /// Pairs again with the same code after the link dropped.
+  LinkKeeper? _keeper;
+
   @override
   void dispose() {
     _pairing?.dispose();
@@ -233,6 +238,8 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _disposeRemote() {
+    _keeper?.dispose();
+    _keeper = null;
     final r = _remote;
     _remote = null;
     if (r != null) {
@@ -263,10 +270,24 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _linked(LinkTransport transport) {
+    final code = _pairing?.code;
     _stopPairing(closeConnection: false);
     _disposeRemote();
+    final remote = RemotePatient(transport);
     setState(() {
-      _remote = RemotePatient(transport);
+      _remote = remote;
+      _keeper = code == null
+          ? null
+          : LinkKeeper(
+              code: code,
+              isInstructor: false,
+              newPairing: () => widget.link.deviceFlow(LinkRole.monitor),
+              onLinked: (t) {
+                final old = remote.transport;
+                remote.attach(t);
+                old.close();
+              },
+            );
       _panelOpen = false;
     });
   }
@@ -299,7 +320,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
     color: panelColor,
     padding: const EdgeInsets.all(12),
     child: ListenableBuilder(
-      listenable: remote,
+      listenable: Listenable.merge([remote, ?_keeper]),
       builder: (_, _) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -320,10 +341,20 @@ class _OneIpadHomeState extends State<OneIpadHome> {
           Text(
             remote.versionMismatch
                 ? strings.versionMismatch
-                : '${strings.deviceName(LinkRole.instructor)}: '
-                      '${remote.isConnected ? strings.linkConnected : strings.linkLost}',
+                : '${strings.deviceName(LinkRole.instructor)}: ${_remoteStatus(remote)}',
+            key: const Key('remoteStatus'),
             style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
           ),
+          if (!remote.isConnected && _keeper != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                _keeper!.reconnecting
+                    ? AppButton(strings.cancel, _keeper!.cancel, key: const Key('cancelReconnect'))
+                    : AppButton(strings.reconnect, _keeper!.reconnect, key: const Key('reconnect'), selected: true),
+              ],
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -336,6 +367,14 @@ class _OneIpadHomeState extends State<OneIpadHome> {
       ),
     ),
   );
+
+  String _remoteStatus(RemotePatient remote) {
+    if (remote.isConnected) return strings.linkConnected;
+    final k = _keeper;
+    if (k != null && k.reconnecting) return strings.reconnecting;
+    if (k?.lastProblem case final p?) return strings.reconnectFailed(pairingProblemText(p));
+    return strings.linkLost;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -419,6 +458,9 @@ class _InstructorHomeState extends State<InstructorHome> {
   /// Link to the patient monitor iPad, once paired.
   InstructorLink? _monitorLink;
 
+  /// Pairs again with the same code after the link dropped.
+  LinkKeeper? _keeper;
+
   @override
   void dispose() {
     _pairing?.dispose();
@@ -429,6 +471,8 @@ class _InstructorHomeState extends State<InstructorHome> {
   }
 
   void _disposeLink() {
+    _keeper?.dispose();
+    _keeper = null;
     final l = _monitorLink;
     _monitorLink = null;
     if (l != null) {
@@ -455,14 +499,31 @@ class _InstructorHomeState extends State<InstructorHome> {
   }
 
   void _linked(LinkTransport transport) {
+    final code = _pairing?.code;
+    final role = _pairing?.peerRole ?? LinkRole.monitor;
     _stopPairing(closeConnection: false);
     _disposeLink();
-    setState(() => _monitorLink = InstructorLink(_controller, transport));
+    final link = InstructorLink(_controller, transport);
+    setState(() {
+      _monitorLink = link;
+      _keeper = code == null
+          ? null
+          : LinkKeeper(
+              code: code,
+              isInstructor: true,
+              newPairing: () => widget.link.instructorFlow(role, code: code),
+              onLinked: (t) {
+                final old = link.transport;
+                link.attach(t);
+                old.close();
+              },
+            );
+    });
   }
 
   Widget _deviceRow(LinkRole role, {required bool available}) {
     final link = role == LinkRole.monitor ? _monitorLink : null;
-    Widget row(String status, Color color, {bool canConnect = true}) => Row(
+    Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Row(
       children: [
         SizedBox(width: 140, child: Text(strings.deviceName(role), style: const TextStyle(fontSize: 14))),
         Expanded(
@@ -472,6 +533,7 @@ class _InstructorHomeState extends State<InstructorHome> {
             style: TextStyle(fontSize: 14, color: color),
           ),
         ),
+        ?extra,
         if (canConnect)
           AppButton(strings.connect, () => _startPairing(role), key: Key('connect.${role.name}'), minWidth: 100),
       ],
@@ -480,12 +542,34 @@ class _InstructorHomeState extends State<InstructorHome> {
     if (link == null) {
       return row(_linkUnsupported ? strings.pairingUnsupported : strings.linkNotConnected, dimColor);
     }
+    final keeper = _keeper;
     return ListenableBuilder(
-      listenable: link,
+      listenable: Listenable.merge([link, ?keeper]),
       builder: (_, _) {
         if (link.versionMismatch) return row(strings.versionMismatch, simColor);
         if (link.monitorConnected) return row(strings.linkConnected, ecgColor, canConnect: false);
-        return row(link.isConnected ? strings.pairingConnecting : strings.linkLost, simColor);
+        if (link.isConnected) return row(strings.pairingConnecting, simColor);
+        if (keeper == null) return row(strings.linkLost, simColor);
+        if (keeper.reconnecting) {
+          return row(
+            strings.reconnectWaiting(spacedCode(keeper.code)),
+            simColor,
+            canConnect: false,
+            extra: AppButton(strings.cancel, keeper.cancel, key: Key('cancelReconnect.${role.name}'), minWidth: 100),
+          );
+        }
+        final problem = keeper.lastProblem;
+        return row(
+          problem == null ? strings.linkLost : strings.reconnectFailed(pairingProblemText(problem)),
+          simColor,
+          extra: AppButton(
+            strings.reconnect,
+            keeper.reconnect,
+            key: Key('reconnect.${role.name}'),
+            selected: true,
+            minWidth: 100,
+          ),
+        );
       },
     );
   }

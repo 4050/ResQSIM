@@ -7,6 +7,18 @@ import 'controls.dart';
 
 /// Full-screen pairing by code: the instructor sees the code, the device
 /// types it. Calls [onConnected] with the open channel.
+/// "482913" shown as "482 913", easier to read across a room.
+String spacedCode(String code) =>
+    code.length == CodePairing.codeLength ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
+
+/// What went wrong with a pairing, for the user.
+String pairingProblemText(CodeProblem p) => switch (p) {
+  CodeProblem.noInternet => strings.pairingNoInternet,
+  CodeProblem.codeNotFound => strings.pairingCodeNotFound,
+  CodeProblem.timeout => strings.pairingTimeout,
+  CodeProblem.unsupported => strings.pairingUnsupported,
+};
+
 class CodePairingScreen extends StatefulWidget {
   const CodePairingScreen({
     super.key,
@@ -66,13 +78,6 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
     if (mounted) setState(() => _invalid = !ok);
   }
 
-  String _problemText(CodeProblem p) => switch (p) {
-    CodeProblem.noInternet => strings.pairingNoInternet,
-    CodeProblem.codeNotFound => strings.pairingCodeNotFound,
-    CodeProblem.timeout => strings.pairingTimeout,
-    CodeProblem.unsupported => strings.pairingUnsupported,
-  };
-
   /// Technical pairing log, small, for screenshots of failures on iPads.
   Widget _logView() => Padding(
     padding: const EdgeInsets.only(top: 12),
@@ -82,10 +87,6 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
       style: const TextStyle(color: dimColor, fontSize: 12, height: 1.3),
     ),
   );
-
-  /// "482913" shown as "482 913", easier to read across a room.
-  static String spaced(String code) =>
-      code.length == CodePairing.codeLength ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
 
   Widget _codeField() => Column(
     children: [
@@ -140,7 +141,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
       CodeStep.showingCode => (
         strings.pairingShowCode(_p.peerRole),
         Text(
-          spaced(_p.code!),
+          spacedCode(_p.code!),
           key: const Key('pairingCode'),
           style: const TextStyle(fontSize: 96, fontWeight: FontWeight.w700, letterSpacing: 12),
         ),
@@ -148,7 +149,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
       CodeStep.enteringCode => (strings.pairingEnterCode, _codeField()),
       CodeStep.connecting => (strings.pairingConnecting, null),
       CodeStep.connected => (strings.pairingConnected, null),
-      CodeStep.failed => (_problemText(_p.problem!), null),
+      CodeStep.failed => (pairingProblemText(_p.problem!), null),
     };
 
     return ColoredBox(

@@ -94,6 +94,7 @@ class CodePairing extends ChangeNotifier {
     this.answerTimeout = const Duration(seconds: 15),
     this.connectTimeout = const Duration(seconds: 20),
     this.retryDelay = const Duration(seconds: 2),
+    this.fixedCode,
   }) : isInstructor = true,
        peerRole = device,
        _random = random ?? Random.secure();
@@ -107,6 +108,7 @@ class CodePairing extends ChangeNotifier {
     this.connectTimeout = const Duration(seconds: 20),
     this.retryDelay = const Duration(seconds: 2),
   }) : isInstructor = false,
+       fixedCode = null,
        peerRole = myRole,
        _random = random ?? Random.secure();
 
@@ -123,6 +125,10 @@ class CodePairing extends ChangeNotifier {
   /// instructor is not there. Instructor: pause before reconnecting to the
   /// relay after the connection dropped.
   final Duration retryDelay;
+
+  /// Instructor: reuse this code instead of a new random one (reconnecting
+  /// a device that already knows it, see link_keeper.dart).
+  final String? fixedCode;
   final Random _random;
 
   static const codeLength = 6;
@@ -203,7 +209,7 @@ class CodePairing extends ChangeNotifier {
       return;
     }
     for (var attempt = 0; attempt < 3; attempt++) {
-      final code = _newCode();
+      final code = fixedCode ?? _newCode();
       try {
         _note('relay: connecting as ${instructorRelayId(code)}');
         await relay.open(instructorRelayId(code));
@@ -212,6 +218,12 @@ class CodePairing extends ChangeNotifier {
         _go(CodeStep.showingCode);
         return;
       } on RelayIdTaken {
+        if (fixedCode != null) {
+          _note('relay: code $code still taken');
+          _detail = 'code still registered on the relay';
+          _go(CodeStep.failed, problem: CodeProblem.noInternet);
+          return;
+        }
         _note('relay: code taken, trying another');
         continue;
       } catch (e) {

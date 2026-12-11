@@ -54,6 +54,10 @@ abstract class AppStrings {
   String get linkConnected;
   String get linkNotConnected;
   String get linkLost;
+  String get reconnect;
+  String get reconnecting;
+  String reconnectWaiting(String code);
+  String reconnectFailed(String problem);
   String get connectToInstructor;
   String get disconnect;
   String get controlledByInstructor;
@@ -157,6 +161,10 @@ abstract class AppStrings {
     'linkConnected': linkConnected,
     'linkNotConnected': linkNotConnected,
     'linkLost': linkLost,
+    'reconnect': reconnect,
+    'reconnecting': reconnecting,
+    'reconnectWaiting': reconnectWaiting('482 913'),
+    'reconnectFailed': reconnectFailed('Could not connect.'),
     'connectToInstructor': connectToInstructor,
     'disconnect': disconnect,
     'controlledByInstructor': controlledByInstructor,
@@ -295,6 +303,14 @@ class EnStrings extends AppStrings {
   String get linkNotConnected => 'not connected';
   @override
   String get linkLost => 'link lost';
+  @override
+  String get reconnect => 'Reconnect';
+  @override
+  String get reconnecting => 'reconnecting...';
+  @override
+  String reconnectWaiting(String code) => 'waiting, code $code';
+  @override
+  String reconnectFailed(String problem) => 'reconnect failed: $problem';
   @override
   String get connectToInstructor => 'Connect to instructor';
   @override

@@ -11,6 +11,8 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/link/code_pairing.dart';
+import 'package:resqsim/link/link_keeper.dart';
+import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/platform/link_platform.dart';
 import 'package:resqsim/platform/relay_web.dart';
 
@@ -67,5 +69,70 @@ void main() {
     await _until(() => monitor.step == CodeStep.failed);
     expect(monitor.problem, CodeProblem.codeNotFound);
     monitor.dispose();
+  }, skip: _relay.isEmpty ? 'set E2E_RELAY to run against a local PeerServer' : null);
+
+  test('after the connection is lost, Reconnect on both sides opens a new one', () async {
+    final instructor = CodePairing.instructor(
+      connector: createPeerConnector()!,
+      relay: PeerJsRelay(_relay),
+      device: LinkRole.monitor,
+    );
+    final monitor = CodePairing.device(
+      connector: createPeerConnector()!,
+      relay: PeerJsRelay(_relay),
+      myRole: LinkRole.monitor,
+    );
+    await instructor.start();
+    await monitor.start();
+    final code = instructor.code!;
+    await monitor.submit(code);
+    await _until(() => instructor.step == CodeStep.connected && monitor.step == CodeStep.connected);
+    expect(monitor.step, CodeStep.connected, reason: '${monitor.problem}');
+    instructor.dispose();
+    monitor.dispose();
+
+    // The connection dies (as when an iPad sleeps).
+    await instructor.transport.close();
+    await _until(() => !monitor.transport.isConnected, seconds: 40);
+    expect(monitor.transport.isConnected, isFalse);
+
+    LinkTransport? newInstructor;
+    LinkTransport? newMonitor;
+    final iKeeper = LinkKeeper(
+      code: code,
+      isInstructor: true,
+      newPairing: () => CodePairing.instructor(
+        connector: createPeerConnector()!,
+        relay: PeerJsRelay(_relay),
+        device: LinkRole.monitor,
+        fixedCode: code,
+      ),
+      onLinked: (t) => newInstructor = t,
+    );
+    final mKeeper = LinkKeeper(
+      code: code,
+      isInstructor: false,
+      newPairing: () =>
+          CodePairing.device(connector: createPeerConnector()!, relay: PeerJsRelay(_relay), myRole: LinkRole.monitor),
+      onLinked: (t) => newMonitor = t,
+    );
+    mKeeper.reconnect(); // the monitor presses first
+    await Future<void>.delayed(const Duration(seconds: 1));
+    iKeeper.reconnect();
+    await _until(() => newInstructor != null && newMonitor != null);
+    expect(newMonitor, isNotNull, reason: '${mKeeper.lastProblem} ${mKeeper.lastDetail}');
+    expect(newInstructor, isNotNull, reason: '${iKeeper.lastProblem} ${iKeeper.lastDetail}');
+
+    final got = <String>[];
+    newMonitor!.messages.listen(got.add);
+    newInstructor!.send('again');
+    await _until(() => got.isNotEmpty, seconds: 5);
+    expect(got, ['again']);
+
+    iKeeper.dispose();
+    mKeeper.dispose();
+    await newInstructor!.close();
+    await newMonitor!.close();
+    await monitor.transport.close();
   }, skip: _relay.isEmpty ? 'set E2E_RELAY to run against a local PeerServer' : null);
 }

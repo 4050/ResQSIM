@@ -184,6 +184,34 @@ void main() {
     d.dispose();
   });
 
+  test('an instructor reconnecting reuses its code', () async {
+    final i = CodePairing.instructor(
+      connector: instructorConn,
+      relay: hub.channel(),
+      device: LinkRole.monitor,
+      fixedCode: '482913',
+    );
+    await i.start();
+    expect(i.step, CodeStep.showingCode);
+    expect(i.code, '482913');
+    expect((i.relay as FakeRelay).id, instructorRelayId('482913'));
+    i.dispose();
+  });
+
+  test('a reused code that is still taken fails instead of picking another', () async {
+    await hub.channel().open(instructorRelayId('482913'));
+    final i = CodePairing.instructor(
+      connector: instructorConn,
+      relay: hub.channel(),
+      device: LinkRole.monitor,
+      fixedCode: '482913',
+    );
+    await i.start();
+    expect(i.step, CodeStep.failed);
+    expect(i.detail, contains('still registered'));
+    i.dispose();
+  });
+
   test('text that is not a code is refused and nothing is sent', () async {
     final d = device();
     await d.start();
