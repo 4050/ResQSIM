@@ -1,0 +1,65 @@
+import 'package:flutter/foundation.dart';
+
+import '../engine/patient.dart';
+
+/// Wraps the engine's [Patient] for the UI: notifies listeners after every
+/// instructor action at once, and while time runs at most every
+/// [refreshInterval], so numbers update a few times a second instead of
+/// rebuilding widgets on every frame.
+class PatientController extends ChangeNotifier {
+  PatientController({Patient? patient, this.refreshInterval = const Duration(milliseconds: 250)})
+      : patient = patient ?? Patient();
+
+  final Patient patient;
+  final Duration refreshInterval;
+  Duration _sinceNotify = Duration.zero;
+
+  VitalSigns get vitals => patient.vitals;
+  bool get paused => patient.paused;
+  Duration get elapsed => patient.elapsed;
+
+  /// Called once per frame by the monitor.
+  void advance(Duration dt) {
+    if (patient.paused) return;
+    patient.advance(dt);
+    _sinceNotify += dt;
+    if (_sinceNotify >= refreshInterval) {
+      _sinceNotify = Duration.zero;
+      notifyListeners();
+    }
+  }
+
+  /// Applies every target in [targets] that differs from the current one.
+  void applyTargets(Map<Vital, double> targets, Duration over) {
+    // Systolic first when it rises, diastolic first when it falls, so the
+    // "diastolic not above systolic" rule never cuts the instructor's values.
+    final order = [...Vital.values];
+    final sys = targets[Vital.systolic];
+    if (sys != null && sys < patient.targetOf(Vital.systolic)) {
+      order
+        ..remove(Vital.diastolic)
+        ..insert(order.indexOf(Vital.systolic), Vital.diastolic);
+    }
+    for (final vital in order) {
+      final value = targets[vital];
+      if (value == null || value == patient.targetOf(vital)) continue;
+      patient.setTarget(vital, value, over: over);
+    }
+    notifyListeners();
+  }
+
+  void togglePause() {
+    patient.paused ? patient.resume() : patient.pause();
+    notifyListeners();
+  }
+
+  void addNote(String text, Duration at) {
+    patient.addNote(text, at: at);
+    notifyListeners();
+  }
+
+  void reset() {
+    patient.reset();
+    notifyListeners();
+  }
+}

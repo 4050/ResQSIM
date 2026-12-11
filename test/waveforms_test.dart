@@ -51,4 +51,34 @@ void main() {
     }
     expect(peak, greaterThan(0.9));
   });
+
+  test('heart rate 0 gives a flat line and no beats', () {
+    final gen = VitalsGenerator(heartRate: 0);
+    var beats = 0;
+    var maxAbs = 0.0;
+    gen.onBeat = () => beats++;
+    gen.generate(gen.sampleRate * 10, (e, p) {
+      if (e.abs() > maxAbs) maxAbs = e.abs();
+      if (p.abs() > maxAbs) maxAbs = p.abs();
+    });
+    expect(beats, 0);
+    expect(maxAbs, 0);
+  });
+
+  test('beats restart after heart rate 0', () {
+    final gen = VitalsGenerator(heartRate: 0);
+    var beats = 0;
+    gen.onBeat = () => beats++;
+    gen.generate(gen.sampleRate * 5, (_, _) {});
+    gen.heartRate = 60;
+    gen.generate(gen.sampleRate * 30, (_, _) {});
+    expect(beats, closeTo(30, 2));
+  });
+
+  test('heart rate is clamped to 0..250', () {
+    final gen = VitalsGenerator(heartRate: 300);
+    expect(gen.heartRate, 250);
+    gen.heartRate = -10;
+    expect(gen.heartRate, 0);
+  });
 }

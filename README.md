@@ -4,16 +4,17 @@ Training patient-monitor simulator for iPad. Flutter Web, installed as an offlin
 
 > **Not a medical device.** For training only. Every screen shows the "SIMULATION · TRAINING ONLY" label.
 
-## Current state (week 1)
+## Current state
 
-A test screen for checking Flutter Web on a real iPad:
+One-iPad mode with a hidden instructor panel (stage 1 of the instructor tablet, fully manual control):
 
-- sweeping ECG (sinus rhythm) and SpO2 pleth wave with an erase gap;
-- heart rate ±10 buttons; the new rate applies from the next beat;
-- frames-per-second counter (target: steady 60);
-- beep on every QRS (enabled by a button, Safari requires a tap);
-- keep screen awake (Wake Lock; an installed PWA on iPad needs iPadOS 18.4+);
-- offline cache status and launch mode (browser / PWA).
+- monitor: sweeping ECG (sinus rhythm), SpO2 pleth and CO2 capnogram, numbers for HR, SpO2, NIBP, EtCO2 and RR;
+- **triple tap in the top-right corner** opens the instructor panel;
+- instructor panel: a slider and ± buttons per vital sign, transition time (now, 10 s, 30 s, 1 min, 2 min), Apply;
+- Pause (the monitor freezes and shows PAUSED), New session, timestamped notes and a session log;
+- beep on every QRS (enabled by a button, Safari requires a tap), keep screen awake, FPS counter and offline status.
+
+Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
 ## Running locally
 
@@ -80,12 +81,12 @@ If the weakest training iPad stutters or does not start offline, we switch to th
 
 ```
 lib/
-  engine/     pure Dart, no Flutter: waveform generators, later patient state and scenarios
-  ui/         monitor widgets (sweeping trace on CustomPainter)
-  platform/   browser bridge: sound, Wake Lock, offline status
+  engine/     pure Dart, no Flutter: patient state, session log, ECG/pleth/CO2 generators
+  ui/         monitor screen, instructor panel, sweeping trace on CustomPainter
+  platform/   browser bridge (sound, Wake Lock, offline status) and a no-op stub for tests
   l10n/       user-facing strings (English now, Ukrainian later)
-  main.dart   week 1 test screen
-test/         unit tests
+  main.dart   one-iPad mode: monitor with the hidden instructor panel
+test/         unit and widget tests
 web/          index.html, loader, PWA manifest, Cloudflare headers
 ```
 
