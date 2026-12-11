@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/l10n/strings.dart';
 
 void main() {
@@ -23,5 +24,25 @@ void main() {
 
   test('current language is English', () {
     expect(strings.code, 'en');
+  });
+
+  test('strings only use characters available in the bundled Roboto font', () {
+    // Printable ASCII plus the few symbols checked against Roboto's cmap.
+    final allowed = RegExp(r'^[\x20-\x7E·−…]*$');
+    for (final e in en.all.entries) {
+      expect(allowed.hasMatch(e.value), isTrue, reason: '${e.key}: ${e.value}');
+    }
+  });
+
+  test('durations are formatted for the transition picker', () {
+    expect(en.duration(Duration.zero), 'now');
+    expect(en.duration(const Duration(seconds: 10)), '10 s');
+    expect(en.duration(const Duration(minutes: 1)), '1 min');
+    expect(en.duration(const Duration(seconds: 90)), '1 min 30 s');
+  });
+
+  test('every vital has a distinct name', () {
+    final names = Vital.values.map(en.vitalName).toSet();
+    expect(names.length, Vital.values.length);
   });
 }

@@ -1,0 +1,52 @@
+import '../engine/capnography.dart';
+import '../engine/patient.dart';
+import '../engine/waveforms.dart';
+import 'sweep_trace.dart';
+
+/// Waveform buffers shared by the students' monitor and the instructor's
+/// mirror, so both show exactly the same traces.
+class MonitorFeed {
+  MonitorFeed({this.sampleRate = 250, this.sweepSeconds = 6})
+      : _gen = VitalsGenerator(sampleRate: sampleRate),
+        _capno = CapnoGenerator(sampleRate: sampleRate),
+        ecg = SweepBuffer(length: sampleRate * sweepSeconds, min: -0.6, max: 1.3),
+        pleth = SweepBuffer(length: sampleRate * sweepSeconds, min: -0.1, max: 1.4),
+        // CO2 scale: 0..60 mmHg; higher values are drawn at the top edge.
+        co2 = SweepBuffer(length: sampleRate * sweepSeconds, min: -2, max: 60);
+
+  final int sampleRate;
+  final int sweepSeconds;
+  final VitalsGenerator _gen;
+  final CapnoGenerator _capno;
+  final SweepBuffer ecg;
+  final SweepBuffer pleth;
+  final SweepBuffer co2;
+  double _carry = 0;
+
+  /// Called on every R peak (beep, pulse indicator).
+  set onBeat(void Function()? f) => _gen.onBeat = f;
+
+  /// Generates [seconds] of samples for [vitals] and repaints the traces.
+  void generate(double seconds, VitalSigns vitals) {
+    _gen.heartRate = vitals[Vital.heartRate];
+    _capno.respRate = vitals[Vital.respRate];
+    _capno.etco2 = vitals[Vital.etco2];
+    _carry += seconds * sampleRate;
+    final count = _carry.floor();
+    _carry -= count;
+    _gen.generate(count, (e, p) {
+      ecg.push(e);
+      pleth.push(p);
+    });
+    _capno.generate(count, co2.push);
+    ecg.commit();
+    pleth.commit();
+    co2.commit();
+  }
+
+  void dispose() {
+    ecg.dispose();
+    pleth.dispose();
+    co2.dispose();
+  }
+}

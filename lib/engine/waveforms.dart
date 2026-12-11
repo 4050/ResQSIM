@@ -55,10 +55,12 @@ double plethPulse(double t) {
 /// Streaming ECG and pleth generator at a fixed sample rate.
 ///
 /// A new heart rate takes effect from the next beat, without visual jumps.
+/// A rate below [minHeartRate] means no electrical activity: a flat line and
+/// no pulse wave.
 class VitalsGenerator {
   VitalsGenerator({this.sampleRate = 250, double heartRate = 75}) {
     this.heartRate = heartRate;
-    _rr = 60 / _heartRate;
+    _rr = _beating ? 60 / _heartRate : 0.5;
   }
 
   final int sampleRate;
@@ -72,7 +74,12 @@ class VitalsGenerator {
   void Function()? onBeat;
 
   double get heartRate => _heartRate;
-  set heartRate(double bpm) => _heartRate = bpm.clamp(20, 250);
+  set heartRate(double bpm) => _heartRate = bpm.clamp(0, 250).toDouble();
+
+  /// Slowest rate that still produces beats.
+  static const double minHeartRate = 1;
+
+  bool get _beating => _heartRate >= minHeartRate;
 
   /// Generates [count] samples and calls [emit](ecg, pleth) for each.
   void generate(int count, void Function(double ecg, double pleth) emit) {
@@ -80,19 +87,20 @@ class VitalsGenerator {
     for (var i = 0; i < count; i++) {
       final before = _tInBeat;
       _tInBeat += dt;
-      if (before < rPeakTime && _tInBeat >= rPeakTime) {
+      if (_beating && before < rPeakTime && _tInBeat >= rPeakTime) {
         _sinceBeforeLastR = _sinceLastR;
         _sinceLastR = 0;
         onBeat?.call();
       }
       if (_tInBeat >= _rr) {
         _tInBeat -= _rr;
-        _rr = 60 / _heartRate;
+        // While flat, check twice a second whether the heart restarted.
+        _rr = _beating ? 60 / _heartRate : 0.5;
       }
       if (_sinceLastR != null) _sinceLastR = _sinceLastR! + dt;
       if (_sinceBeforeLastR != null) _sinceBeforeLastR = _sinceBeforeLastR! + dt;
 
-      final ecg = sinusBeat(_tInBeat, _rr);
+      final ecg = _beating ? sinusBeat(_tInBeat, _rr) : 0.0;
       var pleth = 0.0;
       if (_sinceLastR != null) pleth += plethPulse(_sinceLastR!);
       if (_sinceBeforeLastR != null) pleth += plethPulse(_sinceBeforeLastR!);

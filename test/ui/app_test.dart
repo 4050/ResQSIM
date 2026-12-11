@@ -1,0 +1,194 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:resqsim/engine/patient.dart';
+import 'package:resqsim/l10n/strings.dart';
+import 'package:resqsim/main.dart';
+
+const _frame = Duration(milliseconds: 16);
+
+/// Fake time for the corner tap detection, advanced together with pumps.
+var _now = Duration.zero;
+
+Future<void> _wait(WidgetTester tester, Duration d) async {
+  _now += d;
+  await tester.pump(d);
+}
+
+Future<void> _pumpApp(WidgetTester tester) async {
+  _now = Duration.zero;
+  tester.view.physicalSize = const Size(1366, 1024);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(ResQSimApp(clock: () => _now));
+  await tester.pump(_frame);
+  await tester.tap(find.byKey(const Key('role.monitor')));
+  await tester.pump(_frame);
+}
+
+Future<void> _pumpInstructor(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1366, 1024);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const ResQSimApp());
+  await tester.pump(_frame);
+  await tester.tap(find.byKey(const Key('role.instructor')));
+  await tester.pump(_frame);
+}
+
+Future<void> _openPanel(WidgetTester tester) async {
+  final corner = find.byKey(const Key('panelCorner'));
+  for (var i = 0; i < 3; i++) {
+    await tester.tap(corner);
+    await _wait(tester, const Duration(milliseconds: 100));
+  }
+}
+
+String _text(WidgetTester tester, String key) =>
+    (tester.widget(find.byKey(Key(key))) as Text).data!;
+
+void main() {
+  testWidgets('monitor shows the simulation label and all five vital signs', (tester) async {
+    await _pumpApp(tester);
+    expect(find.text(strings.simulationLabel), findsOneWidget);
+    for (final label in [strings.heartRate, strings.spo2, strings.nibp, strings.respRate, strings.etco2]) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    expect(find.text('120/80'), findsOneWidget);
+    expect(find.text(strings.instructorTitle), findsNothing);
+  });
+
+  testWidgets('triple tap in the corner opens the panel, Close hides it', (tester) async {
+    await _pumpApp(tester);
+    // Two taps, then a pause: not a triple tap.
+    await tester.tap(find.byKey(const Key('panelCorner')));
+    await _wait(tester, const Duration(milliseconds: 100));
+    await tester.tap(find.byKey(const Key('panelCorner')));
+    await _wait(tester, const Duration(seconds: 2));
+    expect(find.text(strings.instructorTitle), findsNothing);
+
+    await _openPanel(tester);
+    expect(find.text(strings.instructorTitle), findsOneWidget);
+
+    await tester.tap(find.text(strings.close));
+    await tester.pump(_frame);
+    expect(find.text(strings.instructorTitle), findsNothing);
+  });
+
+  testWidgets('changing a value and applying it updates the monitor', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+
+    await tester.tap(find.byKey(const Key('over.0')));
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(const Key('plus.heartRate')));
+    }
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.heartRate'), '80');
+    expect(_text(tester, 'current.heartRate'), '75');
+
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'current.heartRate'), '80');
+    expect(find.text('80'), findsWidgets); // big number on the monitor too
+    expect(find.textContaining(strings.vitalName(Vital.heartRate)), findsWidgets);
+  });
+
+  testWidgets('pause shows PAUSED on the monitor and stops the clock', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+    await tester.tap(find.byKey(const Key('pause')));
+    await tester.pump(_frame);
+    // On the students' monitor and on the instructor's mirror.
+    expect(find.text(strings.paused), findsNWidgets(2));
+    final clock = _text(tester, 'clock');
+    await tester.pump(const Duration(seconds: 3));
+    expect(_text(tester, 'clock'), clock);
+
+    await tester.tap(find.byKey(const Key('pause')));
+    await tester.pump(_frame);
+    expect(find.text(strings.paused), findsNothing);
+  });
+
+  testWidgets('a note is saved to the log with the time Note was pressed', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+    await tester.tap(find.byKey(const Key('note')));
+    await tester.pump(_frame);
+    await tester.enterText(find.byKey(const Key('noteField')), 'Started compressions');
+    await tester.tap(find.byKey(const Key('saveNote')));
+    await tester.pump(_frame);
+    expect(find.textContaining(strings.logNote('Started compressions')), findsOneWidget);
+  });
+
+  testWidgets('new session clears the log', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+    await tester.tap(find.byKey(const Key('pause')));
+    await tester.pump(_frame);
+    expect(find.text(strings.logEmpty), findsNothing);
+    await tester.tap(find.byKey(const Key('reset')));
+    await tester.pump(_frame);
+    expect(find.text(strings.logEmpty), findsOneWidget);
+    expect(find.text(strings.paused), findsNothing);
+  });
+
+  testWidgets('the instructor panel mirrors the monitor', (tester) async {
+    await _pumpApp(tester);
+    await _openPanel(tester);
+    expect(find.byKey(const Key('miniMonitor')), findsOneWidget);
+    expect(_text(tester, 'mini.hr'), '75');
+    expect(_text(tester, 'mini.nibp'), '120/80');
+
+    await tester.tap(find.byKey(const Key('over.0')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('minus.spo2')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'mini.spo2'), '97');
+  });
+
+  testWidgets('launch screen offers both roles', (tester) async {
+    tester.view.physicalSize = const Size(1366, 1024);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ResQSimApp());
+    await tester.pump(_frame);
+    expect(find.text(strings.simulationLabel), findsOneWidget);
+    expect(find.text(strings.roleMonitor), findsOneWidget);
+    expect(find.text(strings.roleInstructor), findsOneWidget);
+    expect(find.text(strings.heartRate), findsNothing);
+  });
+
+  testWidgets('instructor tablet shows the monitor and the panel side by side', (tester) async {
+    await _pumpInstructor(tester);
+    expect(find.byKey(const Key('instructorPanel')), findsOneWidget);
+    expect(find.byKey(const Key('panelCorner')), findsNothing);
+    expect(find.byKey(const Key('miniMonitor')), findsNothing);
+    expect(find.text(strings.close), findsNothing);
+    expect(find.text(strings.simulationLabel), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('over.0')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('plus.respRate')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'current.respRate'), '15');
+    expect(find.text('15'), findsWidgets); // monitor number
+  });
+
+  testWidgets('Change role returns to the launch screen', (tester) async {
+    await _pumpInstructor(tester);
+    await tester.tap(find.byKey(const Key('changeRole')));
+    await tester.pump(_frame);
+    expect(find.text(strings.roleTitle), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('role.monitor')));
+    await tester.pump(_frame);
+    await _openPanel(tester);
+    await tester.tap(find.byKey(const Key('changeRole')));
+    await tester.pump(_frame);
+    expect(find.text(strings.roleTitle), findsOneWidget);
+  });
+}

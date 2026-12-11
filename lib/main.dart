@@ -1,259 +1,264 @@
-import 'dart:async';
-
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import 'engine/waveforms.dart';
 import 'l10n/strings.dart';
-import 'platform/browser.dart';
-import 'ui/sweep_trace.dart';
+import 'platform/platform.dart';
+import 'ui/controls.dart';
+import 'ui/instructor_panel.dart';
+import 'ui/monitor_feed.dart';
+import 'ui/monitor_screen.dart';
+import 'ui/patient_controller.dart';
+import 'ui/tap_counter.dart';
 
 void main() {
   runApp(const ResQSimApp());
 }
 
-const _bg = Color(0xFF000000);
-const _ecgColor = Color(0xFF3DDC84);
-const _plethColor = Color(0xFF4FC3F7);
-const _simColor = Color(0xFFFFA726);
-const _dim = Color(0xFF9E9E9E);
-
 class ResQSimApp extends StatelessWidget {
-  const ResQSimApp({super.key});
+  const ResQSimApp({super.key, this.browser, this.clock});
+
+  /// Browser features; tests pass a stub.
+  final Browser? browser;
+
+  /// Time source for the hidden-panel tap detection; tests pass a fake.
+  final Duration Function()? clock;
 
   @override
   Widget build(BuildContext context) {
     return WidgetsApp(
       title: 'ResQSim',
-      color: _bg,
+      color: bgColor,
       debugShowCheckedModeBanner: false,
       textStyle: const TextStyle(fontFamily: 'Roboto', color: Color(0xFFFFFFFF)),
-      builder: (context, _) => const MonitorScreen(),
+      // An Overlay is needed by text input (the note field); there is no
+      // Navigator because screens are switched by RoleHome.
+      builder: (context, _) => Overlay(
+        initialEntries: [OverlayEntry(builder: (_) => RoleHome(browser: browser, clock: clock))],
+      ),
     );
   }
 }
 
-/// Week 1: test monitor screen for checking Flutter Web on iPad.
-/// Sweeping ECG and SpO2, FPS counter, sound, wake lock, offline status.
-class MonitorScreen extends StatefulWidget {
-  const MonitorScreen({super.key});
+/// What this iPad is used as, chosen at launch.
+enum AppRole { monitor, instructor }
+
+/// Shows the role choice at launch, then the screen for that role.
+class RoleHome extends StatefulWidget {
+  const RoleHome({super.key, this.browser, this.clock});
+
+  final Browser? browser;
+  final Duration Function()? clock;
 
   @override
-  State<MonitorScreen> createState() => _MonitorScreenState();
+  State<RoleHome> createState() => _RoleHomeState();
 }
 
-class _MonitorScreenState extends State<MonitorScreen>
-    with SingleTickerProviderStateMixin {
-  static const _sampleRate = 250;
-  static const _sweepSeconds = 6;
+class _RoleHomeState extends State<RoleHome> {
+  AppRole? _role;
 
-  final _gen = VitalsGenerator(sampleRate: _sampleRate, heartRate: 75);
-  final _ecg = SweepBuffer(length: _sampleRate * _sweepSeconds, min: -0.6, max: 1.3);
-  final _pleth = SweepBuffer(length: _sampleRate * _sweepSeconds, min: -0.1, max: 1.4);
-  final _browser = Browser();
-  final _fps = ValueNotifier<int>(0);
-  final _beat = ValueNotifier<bool>(false);
-
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
-  double _carry = 0;
-  int _frames = 0;
-  Duration _fpsWindowStart = Duration.zero;
-  Timer? _statusTimer;
+  void _choose(AppRole? role) => setState(() => _role = role);
 
   @override
-  void initState() {
-    super.initState();
-    _gen.onBeat = () {
-      _beat.value = true;
-      _browser.beep();
-      Future.delayed(const Duration(milliseconds: 120), () => _beat.value = false);
+  Widget build(BuildContext context) {
+    return switch (_role) {
+      null => RoleSelectScreen(onSelected: _choose),
+      AppRole.monitor => OneIpadHome(
+          browser: widget.browser,
+          clock: widget.clock,
+          onChangeRole: () => _choose(null),
+        ),
+      AppRole.instructor => InstructorHome(
+          browser: widget.browser,
+          onChangeRole: () => _choose(null),
+        ),
     };
-    _ticker = createTicker(_onTick)..start();
-    // Offline status changes once the service worker takes control of the page.
-    _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => setState(() {}));
   }
+}
 
-  void _onTick(Duration elapsed) {
-    var dt = (elapsed - _last).inMicroseconds / 1e6;
-    _last = elapsed;
-    if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
+/// Launch screen: two large choices.
+class RoleSelectScreen extends StatelessWidget {
+  const RoleSelectScreen({super.key, required this.onSelected});
 
-    _carry += dt * _sampleRate;
-    final count = _carry.floor();
-    _carry -= count;
-    _gen.generate(count, (e, p) {
-      _ecg.push(e);
-      _pleth.push(p);
-    });
-    _ecg.commit();
-    _pleth.commit();
+  final ValueChanged<AppRole> onSelected;
 
-    _frames++;
-    if (elapsed - _fpsWindowStart >= const Duration(seconds: 1)) {
-      _fps.value = _frames;
-      _frames = 0;
-      _fpsWindowStart = elapsed;
-    }
+  @override
+  Widget build(BuildContext context) {
+    Widget choice(AppRole role, String title, String hint, Color color) => Expanded(
+          child: GestureDetector(
+            key: Key('role.${role.name}'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onSelected(role),
+            child: Container(
+              margin: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                border: Border.all(color: color, width: 2),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: TextStyle(color: color, fontSize: 36, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 12),
+                  Text(hint, style: const TextStyle(color: dimColor, fontSize: 18)),
+                ],
+              ),
+            ),
+          ),
+        );
+
+    return ColoredBox(
+      color: bgColor,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(strings.simulationLabel,
+                  style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 24),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(strings.roleTitle,
+                    style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
+              ),
+              Expanded(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    choice(AppRole.monitor, strings.roleMonitor, strings.roleMonitorHint, ecgColor),
+                    choice(AppRole.instructor, strings.roleInstructor, strings.roleInstructorHint,
+                        accentColor),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
+}
 
-  void _changeHr(double delta) => setState(() => _gen.heartRate += delta);
+/// Patient monitor role (one-iPad mode): the monitor fills the screen and the
+/// instructor panel is hidden. A triple tap in the top-right corner opens it.
+class OneIpadHome extends StatefulWidget {
+  const OneIpadHome({super.key, this.browser, this.clock, this.onChangeRole});
+
+  final Browser? browser;
+  final Duration Function()? clock;
+  final VoidCallback? onChangeRole;
+
+  /// Size of the invisible corner that opens the panel.
+  static const cornerSize = 88.0;
+
+  @override
+  State<OneIpadHome> createState() => _OneIpadHomeState();
+}
+
+class _OneIpadHomeState extends State<OneIpadHome> {
+  final _controller = PatientController();
+  final _feed = MonitorFeed();
+  final _taps = TapCounter();
+  final _stopwatch = Stopwatch()..start();
+  late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
+  bool _panelOpen = false;
 
   @override
   void dispose() {
-    _ticker.dispose();
-    _statusTimer?.cancel();
+    _controller.dispose();
+    _feed.dispose();
+    super.dispose();
+  }
+
+  void _cornerTap() {
+    if (_taps.tap(_now())) setState(() => _panelOpen = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        Positioned.fill(child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser)),
+        Positioned(
+          top: 0,
+          right: 0,
+          width: OneIpadHome.cornerSize,
+          height: OneIpadHome.cornerSize,
+          child: GestureDetector(
+            key: const Key('panelCorner'),
+            behavior: HitTestBehavior.translucent,
+            onTap: _cornerTap,
+          ),
+        ),
+        if (_panelOpen)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            width: 560,
+            child: SafeArea(
+              child: InstructorPanel(
+                controller: _controller,
+                feed: _feed,
+                onClose: () => setState(() => _panelOpen = false),
+                onChangeRole: widget.onChangeRole,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Instructor tablet role: the monitor and the instructor panel side by side,
+/// nothing hidden. Until the two-iPad link exists, the patient runs on this
+/// tablet.
+class InstructorHome extends StatefulWidget {
+  const InstructorHome({super.key, this.browser, this.onChangeRole});
+
+  final Browser? browser;
+  final VoidCallback? onChangeRole;
+
+  @override
+  State<InstructorHome> createState() => _InstructorHomeState();
+}
+
+class _InstructorHomeState extends State<InstructorHome> {
+  final _controller = PatientController();
+  final _feed = MonitorFeed();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _feed.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: _bg,
-      child: SafeArea(
-        child: Column(
-          children: [
-            _topBar(),
-            Expanded(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Expanded(child: SweepTrace(buffer: _ecg, color: _ecgColor, label: strings.ecgLead)),
-                        Expanded(child: SweepTrace(buffer: _pleth, color: _plethColor, label: strings.pleth)),
-                      ],
-                    ),
-                  ),
-                  SizedBox(width: 220, child: _numbers()),
-                ],
+      color: bgColor,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser)),
+          SizedBox(
+            width: 560,
+            child: SafeArea(
+              left: false,
+              child: InstructorPanel(
+                key: const Key('instructorPanel'),
+                controller: _controller,
+                feed: _feed,
+                showMirror: false,
+                onChangeRole: widget.onChangeRole,
               ),
             ),
-            _controls(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _topBar() {
-    final offline = _browser.offlineReady ? strings.offlineReady : strings.offlineNotReady;
-    final mode = _browser.standalone ? strings.modePwa : strings.modeBrowser;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      child: Row(
-        children: [
-          Text(strings.simulationLabel,
-              style: const TextStyle(color: _simColor, fontWeight: FontWeight.w700, fontSize: 16)),
-          const Spacer(),
-          ValueListenableBuilder<int>(
-            valueListenable: _fps,
-            builder: (_, fps, _) => Text(strings.fps(fps),
-                style: TextStyle(color: fps >= 55 ? _ecgColor : _simColor, fontSize: 14)),
-          ),
-          const SizedBox(width: 16),
-          Text('$mode · $offline', style: const TextStyle(color: _dim, fontSize: 14)),
-        ],
-      ),
-    );
-  }
-
-  Widget _numbers() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: _vital(strings.heartRate, '${_gen.heartRate.round()}', _ecgColor, heart: true),
-        ),
-        Expanded(child: _vital(strings.spo2, '98', _plethColor)),
-      ],
-    );
-  }
-
-  Widget _vital(String name, String value, Color color, {bool heart = false}) {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Text(name, style: TextStyle(color: color, fontSize: 16)),
-            if (heart)
-              ValueListenableBuilder<bool>(
-                valueListenable: _beat,
-                // Pulse indicator is drawn, not a glyph: ♥ is missing from the bundled
-                // font, and Flutter would fetch an emoji font from the internet.
-                builder: (_, on, _) => Container(
-                  margin: const EdgeInsets.only(left: 10),
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? color : const Color(0x00000000),
-                  ),
-                ),
-              ),
-          ]),
-          Expanded(
-            child: FittedBox(
-              alignment: Alignment.centerLeft,
-              child: Text(value,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 96)),
-            ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _controls() {
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: Row(
-        children: [
-          _Button(strings.hrMinus10, () => _changeHr(-10)),
-          _Button(strings.hrPlus10, () => _changeHr(10)),
-          const Spacer(),
-          _Button(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
-            setState(() => _browser.soundEnabled
-                ? _browser.disableSound()
-                : _browser.enableSound());
-          }),
-          _Button(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
-            final ok = await _browser.requestWakeLock();
-            if (mounted) setState(() {});
-            if (!ok) debugPrint('Wake Lock unavailable');
-          }),
-        ],
-      ),
-    );
-  }
-}
-
-/// Plain button without Material: large touch target for iPad.
-class _Button extends StatelessWidget {
-  const _Button(this.label, this.onTap);
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 48, minWidth: 120),
-          alignment: Alignment.center,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          decoration: BoxDecoration(
-            border: Border.all(color: const Color(0xFF616161)),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(label, style: const TextStyle(fontSize: 16)),
-        ),
       ),
     );
   }

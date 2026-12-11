@@ -29,4 +29,12 @@ void main() {
     b.commit();
     expect(calls, 1);
   });
+
+  test('values outside min..max are clamped to the edge', () {
+    final b = SweepBuffer(length: 4, min: 0, max: 60);
+    b.push(100);
+    b.push(-5);
+    expect(b.values[0], 60);
+    expect(b.values[1], 0);
+  });
 }

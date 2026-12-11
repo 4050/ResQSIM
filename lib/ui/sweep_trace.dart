@@ -17,8 +17,9 @@ class SweepBuffer extends ChangeNotifier {
 
   bool get filledOnce => _filledOnce;
 
+  /// Adds one sample. Values outside [min]..[max] are drawn at the edge.
   void push(double v) {
-    values[writeIndex] = v;
+    values[writeIndex] = v.clamp(min, max);
     writeIndex++;
     if (writeIndex >= length) {
       writeIndex = 0;
