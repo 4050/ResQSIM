@@ -1,7 +1,8 @@
 // PeerJS cloud relay over a browser WebSocket. Used only while pairing: the
 // two iPads swap their connection details through it, then it is closed.
 // Protocol: https://github.com/peers/peerjs-server (OPEN, ID-TAKEN, OFFER,
-// ANSWER, EXPIRE, HEARTBEAT; payload is passed through unchanged).
+// ANSWER, EXPIRE, HEARTBEAT). Offers and answers are wrapped PeerJS-style, see
+// lib/link/relay_payload.dart.
 
 import 'dart:async';
 import 'dart:convert';
@@ -11,6 +12,7 @@ import 'dart:math';
 import 'package:web/web.dart' as web;
 
 import '../link/code_pairing.dart';
+import '../link/relay_payload.dart';
 
 /// Relay address; can be replaced at build time with
 /// `--dart-define=RELAY_URL=wss://host:port/peerjs?key=...` (self-hosted
@@ -23,6 +25,9 @@ class PeerJsRelay implements RelayChannel {
   PeerJsRelay(this.baseUrl);
 
   final String baseUrl;
+
+  /// PeerJS-style connection id, one per pairing.
+  final String _connectionId = 'dc_${List.generate(10, (_) => Random.secure().nextInt(36).toRadixString(36)).join()}';
   web.WebSocket? _ws;
   Timer? _heartbeat;
   final _messages = StreamController<RelayMessage>.broadcast();
@@ -59,7 +64,7 @@ class PeerJsRelay implements RelayChannel {
           final payload = json['payload'];
           // After the connection is open, ERROR and the like also go to the
           // pairing so they show up in its log.
-          _messages.add(RelayMessage(type, src: json['src'] as String?, payload: payload is String ? payload : null));
+          _messages.add(RelayMessage(type, src: json['src'] as String?, payload: unwrapRelayPayload(payload)));
       }
     }).toJS;
     ws.onerror = ((web.Event _) {
@@ -85,7 +90,13 @@ class PeerJsRelay implements RelayChannel {
   void send(String dst, String type, String payload) {
     final ws = _ws;
     if (ws == null || ws.readyState != web.WebSocket.OPEN) return;
-    ws.send(jsonEncode({'type': type, 'dst': dst, 'payload': payload}).toJS);
+    final Object body;
+    try {
+      body = wrapRelayPayload(payload, _connectionId);
+    } on FormatException {
+      return; // only connection codes are sent through the relay
+    }
+    ws.send(jsonEncode({'type': type, 'dst': dst, 'payload': body}).toJS);
   }
 
   @override
