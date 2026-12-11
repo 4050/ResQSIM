@@ -1,4 +1,5 @@
-// Compact WebRTC signalling for QR codes. Pure Dart.
+// Compact WebRTC signalling (first made for QR codes, now sent through the
+// pairing relay). Pure Dart.
 //
 // Two iPads with no server swap connection details by showing and scanning
 // QR codes: the instructor shows an "offer", the joining device scans it and
@@ -38,7 +39,9 @@ class Signal {
   /// SHA-256 DTLS certificate fingerprint, 32 bytes.
   final List<int> fingerprint;
 
-  /// Host candidates as "address:port" (IPv4 or an mDNS .local name), UDP.
+  /// UDP candidates as "address:port" (IPv4, IPv6 or an mDNS .local name),
+  /// with "/s" for a server-reflexive (public, via STUN) and "/r" for a
+  /// relayed (TURN) address; plain means a local host address.
   final List<String> candidates;
 
   /// Extracts the fields from a complete SDP (after ICE gathering).
@@ -57,9 +60,14 @@ class Signal {
       if (line.startsWith('a=candidate:')) {
         // a=candidate:<foundation> <component> <transport> <priority> <address> <port> typ <type> ...
         final f = line.substring(12).split(' ');
-        if (f.length >= 8 && f[1] == '1' && f[2].toLowerCase() == 'udp' && f[7] != 'relay') {
-          final c = '${f[4]}:${f[5]}';
-          if (!f[4].contains(':') && !candidates.contains(c)) candidates.add(c); // IPv4 / mDNS only
+        if (f.length >= 8 && f[1] == '1' && f[2].toLowerCase() == 'udp') {
+          final suffix = switch (f[7]) {
+            'srflx' || 'prflx' => '/s',
+            'relay' => '/r',
+            _ => '',
+          };
+          final c = '${f[4]}:${f[5]}$suffix';
+          if (!candidates.contains(c)) candidates.add(c);
         }
       }
     }
@@ -107,10 +115,7 @@ class Signal {
       throw const FormatException('Incomplete connection code');
     }
     for (final c in candidates) {
-      final i = c.lastIndexOf(':');
-      if (i <= 0 || int.tryParse(c.substring(i + 1)) == null) {
-        throw FormatException('Bad candidate: $c');
-      }
+      if (_splitCandidate(c) == null) throw FormatException('Bad candidate: $c');
     }
     return Signal(type: type, role: role, ufrag: p[3], pwd: p[4], fingerprint: fp, candidates: candidates);
   }
@@ -141,12 +146,35 @@ class Signal {
     return '${lines.join('\r\n')}\r\n';
   }
 
+  /// (address, port, ICE type) of an encoded candidate, or null if broken.
+  static (String, int, String)? _splitCandidate(String c) {
+    var type = 'host';
+    var body = c;
+    if (c.endsWith('/s')) {
+      type = 'srflx';
+      body = c.substring(0, c.length - 2);
+    } else if (c.endsWith('/r')) {
+      type = 'relay';
+      body = c.substring(0, c.length - 2);
+    }
+    final at = body.lastIndexOf(':');
+    if (at <= 0) return null;
+    final port = int.tryParse(body.substring(at + 1));
+    if (port == null || port <= 0 || port > 65535) return null;
+    return (body.substring(0, at), port, type);
+  }
+
   static String _candidateLine(int i, String c) {
-    final at = c.lastIndexOf(':');
-    final address = c.substring(0, at);
-    final port = c.substring(at + 1);
-    // Host candidate, UDP, component 1; descending priorities keep the order.
-    final priority = 2122260223 - i;
-    return 'a=candidate:${i + 1} 1 udp $priority $address $port typ host generation 0';
+    final (address, port, type) = _splitCandidate(c)!;
+    // UDP, component 1. Type preference as RFC 8445 recommends (host 126,
+    // srflx 100, relay 0); within a type the original order is kept.
+    final typePref = switch (type) {
+      'host' => 126,
+      'srflx' => 100,
+      _ => 0,
+    };
+    final priority = (typePref << 24) + ((65535 - i) << 8) + 255;
+    final related = type == 'host' ? '' : ' raddr 0.0.0.0 rport 0';
+    return 'a=candidate:${i + 1} 1 udp $priority $address $port typ $type$related generation 0';
   }
 }
