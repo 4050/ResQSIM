@@ -66,12 +66,12 @@ class _PairingScreenState extends State<PairingScreen> {
   Widget build(BuildContext context) {
     final (String message, Widget? picture) = switch (_f.step) {
       PairingStep.starting => (strings.pairingStarting, null),
-      PairingStep.showingOffer => (strings.pairingShowOffer(_f.peerRole), QrView(_f.code!)),
+      PairingStep.showingOffer => (strings.pairingShowOffer, QrView(_f.code!)),
       PairingStep.scanning => (
-        _f.isInstructor ? strings.pairingScanAnswer(_f.peerRole) : strings.pairingScanOffer,
+        _f.isInstructor ? strings.pairingScanOffer(_f.peerRole) : strings.pairingScanAnswer,
         _Viewfinder(child: _f.camera.preview()),
       ),
-      PairingStep.showingAnswer => (strings.pairingShowAnswer, QrView(_f.code!)),
+      PairingStep.showingAnswer => (strings.pairingShowAnswer(_f.peerRole), QrView(_f.code!)),
       PairingStep.connecting => (strings.pairingConnecting, null),
       PairingStep.connected => (strings.pairingConnected, null),
       PairingStep.failed => (_problemText(_f.problem!), null),

@@ -56,11 +56,11 @@ abstract class AppStrings {
   String get controlledByInstructor;
   String get versionMismatch;
   String get pairingStarting;
-  String pairingShowOffer(LinkRole device);
+  String get pairingShowOffer;
   String get pairingScanAnswerButton;
-  String get pairingScanOffer;
-  String pairingScanAnswer(LinkRole device);
-  String get pairingShowAnswer;
+  String pairingScanOffer(LinkRole device);
+  String get pairingScanAnswer;
+  String pairingShowAnswer(LinkRole device);
   String get pairingConnecting;
   String get pairingConnected;
   String get pairingWrongCode;
@@ -135,11 +135,11 @@ abstract class AppStrings {
     'controlledByInstructor': controlledByInstructor,
     'versionMismatch': versionMismatch,
     'pairingStarting': pairingStarting,
-    'pairingShowOffer': pairingShowOffer(LinkRole.monitor),
+    'pairingShowOffer': pairingShowOffer,
     'pairingScanAnswerButton': pairingScanAnswerButton,
-    'pairingScanOffer': pairingScanOffer,
-    'pairingScanAnswer': pairingScanAnswer(LinkRole.monitor),
-    'pairingShowAnswer': pairingShowAnswer,
+    'pairingScanOffer': pairingScanOffer(LinkRole.monitor),
+    'pairingScanAnswer': pairingScanAnswer,
+    'pairingShowAnswer': pairingShowAnswer(LinkRole.monitor),
     'pairingConnecting': pairingConnecting,
     'pairingConnected': pairingConnected,
     'pairingWrongCode': pairingWrongCode,
@@ -260,18 +260,21 @@ class EnStrings extends AppStrings {
   @override
   String get pairingStarting => 'Allow the camera: it reads the code on the other iPad.';
   @override
-  String pairingShowOffer(LinkRole device) =>
-      'On the ${deviceName(device).toLowerCase()} iPad: open the instructor panel, '
-      'tap "$connectToInstructor" and point its camera at this code.';
+  String get pairingShowOffer =>
+      'On the instructor tablet tap "$connect" and point its camera at this code. '
+      'Then tap the button below.';
   @override
-  String get pairingScanAnswerButton => 'Next: scan its code';
+  String get pairingScanAnswerButton => 'Next: scan the instructor code';
   @override
-  String get pairingScanOffer => 'Point the camera at the code on the instructor tablet.';
+  String pairingScanOffer(LinkRole device) =>
+      'On the ${deviceName(device).toLowerCase()} iPad open the panel (triple tap top-right), '
+      'tap "$connectToInstructor" '
+      'and point this camera at the code it shows.';
   @override
-  String pairingScanAnswer(LinkRole device) =>
-      'Point the camera at the code on the ${deviceName(device).toLowerCase()} iPad.';
+  String get pairingScanAnswer => 'Point the camera at the code on the instructor tablet.';
   @override
-  String get pairingShowAnswer => 'Show this code to the instructor tablet camera.';
+  String pairingShowAnswer(LinkRole device) =>
+      'Now show this code to the ${deviceName(device).toLowerCase()} iPad camera.';
   @override
   String get pairingConnecting => 'Connecting...';
   @override

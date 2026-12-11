@@ -13,13 +13,13 @@ enum PairingStep {
   /// Waiting for camera permission and preparing the connection.
   starting,
 
-  /// Instructor: showing its code to the device.
+  /// Device: showing its code to the instructor tablet.
   showingOffer,
 
   /// Reading the other device's code with the camera.
   scanning,
 
-  /// Device: showing its answer code to the instructor.
+  /// Instructor: showing its reply code to the device.
   showingAnswer,
 
   /// Codes swapped, waiting for the channel to open.
@@ -32,8 +32,13 @@ enum PairingProblem { cameraDenied, wrongCode, timeout, unsupported }
 
 /// Drives one pairing:
 ///
-/// * instructor: start → showingOffer → (scanAnswer) scanning → connecting → connected
-/// * device: start → scanning → showingAnswer → connected
+/// * device (monitor, ventilator): start → showingOffer → (scanAnswer)
+///   scanning → connecting → connected
+/// * instructor: start → scanning → showingAnswer → connected
+///
+/// So the instructor tablet scans each device first. WebRTC without a server
+/// needs the reply to travel back too, so the device then scans the
+/// instructor's reply once.
 ///
 /// The connector, camera and QR decoder are injected, so the whole flow is
 /// tested with fakes.
@@ -105,7 +110,7 @@ class PairingFlow extends ChangeNotifier {
       _go(PairingStep.failed, problem: PairingProblem.cameraDenied);
       return;
     }
-    if (isInstructor) {
+    if (!isInstructor) {
       try {
         _code = await connector.createOffer(peerRole);
       } catch (_) {
@@ -118,9 +123,9 @@ class PairingFlow extends ChangeNotifier {
     }
   }
 
-  /// Instructor: the device shows its code; read it now.
+  /// Device: the instructor has read this code and shows its reply; read it now.
   void scanAnswer() {
-    if (isInstructor && _step == PairingStep.showingOffer) _startScanning();
+    if (!isInstructor && _step == PairingStep.showingOffer) _startScanning();
   }
 
   void _startScanning() {
@@ -143,8 +148,9 @@ class PairingFlow extends ChangeNotifier {
       _go(PairingStep.scanning, problem: PairingProblem.wrongCode);
       return;
     }
-    final expected = isInstructor ? SignalType.answer : SignalType.offer;
-    if (signal.type != expected || signal.role != peerRole) {
+    final expectedType = isInstructor ? SignalType.offer : SignalType.answer;
+    final expectedRole = isInstructor ? peerRole : LinkRole.instructor;
+    if (signal.type != expectedType || signal.role != expectedRole) {
       _go(PairingStep.scanning, problem: PairingProblem.wrongCode);
       return;
     }
@@ -152,11 +158,11 @@ class PairingFlow extends ChangeNotifier {
     _scanTimer?.cancel();
     try {
       if (isInstructor) {
+        _code = await connector.answerOffer(signal, LinkRole.instructor);
+        _go(PairingStep.showingAnswer);
+      } else {
         await connector.acceptAnswer(signal);
         _go(PairingStep.connecting);
-      } else {
-        _code = await connector.answerOffer(signal, peerRole);
-        _go(PairingStep.showingAnswer);
       }
       camera.stop();
       _waitForChannel();
