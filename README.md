@@ -1,6 +1,6 @@
 # ResQSim
 
-Training patient-monitor simulator for iPad. Flutter Web, installed as an offline PWA.
+Training patient-monitor simulator for iPad. Flutter: a native iPad app (iPads linked over Wi-Fi) and a web build installed as an offline PWA (one-iPad mode, QR linking).
 
 > **Not a medical device.** For training only. Every screen shows the "SIMULATION · TRAINING ONLY" label.
 
@@ -20,20 +20,39 @@ Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
 Target setup is three iPads: instructor tablet, patient monitor and ventilator (later). The instructor tablet links to each device separately (a star); the ventilator row is a placeholder for now.
 
-Linking is direct, over WebRTC, with no server and no internet. The iPads exchange connection details by QR codes:
+### Native app: Wi-Fi (main way)
+
+The instructor tablet runs a WebSocket server (port 47800) and announces itself by Bonjour (`_resqsim._tcp`). No internet and no QR codes:
+
+1. Instructor tablet: choose **Instructor tablet**. The panel shows "This tablet: <address>" and "Patient monitor: Waiting for the device".
+2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, tap the tablet in the list. If it is not listed, type the address shown on the instructor tablet.
+3. Done. If Wi-Fi drops or the instructor app restarts, the monitor reconnects by itself.
+
+On first launch iOS asks to allow **Local Network** access: allow it on every iPad.
+
+### Web build: QR codes over WebRTC
+
+Safari cannot run a server, so the web build pairs by QR codes:
 
 1. Instructor tablet: **Connect** next to "Patient monitor". It shows a QR code.
 2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, point the camera at the instructor's QR. The monitor now shows its own QR.
 3. Instructor tablet: **Next: scan its code**, point the camera at the monitor's QR. Both sides show "connected".
 
-Requirements and limits:
+The web build must be served over HTTPS (Netlify) and paired again after the link drops.
 
-- both iPads on the **same Wi-Fi** network (no internet needed);
-- the app must be served over **HTTPS** (camera and WebRTC need it), e.g. Cloudflare Pages; it does not work in a sandboxed preview;
-- the monitor does not keep its own patient: while linked it shows exactly what the instructor sets, waveforms are drawn locally from the numbers;
-- if the link drops, pair again with the QR codes.
+Both ways need the iPads on the **same Wi-Fi** network; while linked the monitor shows exactly what the instructor sets, waveforms are drawn locally from the numbers.
 
-Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); the compact QR code format is `lib/link/signal_codec.dart`.
+Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); Wi-Fi link in `lib/link/wifi.dart` and `lib/platform/wifi_io.dart`; the compact QR code format is `lib/link/signal_codec.dart`.
+
+## Native iPad build
+
+GitHub Actions compiles the iOS app on macOS (`flutter build ios --no-codesign`) on every push. Installing it on an iPad needs signing:
+
+- with a Mac: open `ios/Runner.xcworkspace` in Xcode, choose your Apple ID team, run on the iPad (a free Apple ID works, the app then expires after 7 days);
+- or an Apple Developer account ($99/year) for TestFlight.
+
+Not in the native app yet: QRS beep and keep-screen-on (they use browser APIs; native versions need a package).
+
 
 ## Running locally
 
@@ -106,10 +125,11 @@ lib/
   engine/link_protocol.dart  messages between iPads (pure Dart)
   link/       pairing flow, QR encode/decode, compact WebRTC codes, instructor/monitor link
   ui/         monitor screen, instructor panel, pairing screen, sweeping trace on CustomPainter
-  platform/   browser bridge (sound, Wake Lock, offline status, WebRTC, camera) and no-op stubs for tests
+  platform/   browser bridge (sound, Wake Lock, WebRTC, camera), native sockets and Bonjour, no-op stubs
   l10n/       user-facing strings (English now, Ukrainian later)
   main.dart   role choice at launch, one-iPad mode, instructor tablet with linked devices
 test/         unit and widget tests
+ios/          native iPad project (Xcode)
 web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ```
 

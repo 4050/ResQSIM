@@ -1,5 +1,5 @@
 name: resqsim
-description: "ResQSim: training patient-monitor simulator (Flutter Web PWA)."
+description: "ResQSim: training patient-monitor simulator (Flutter: native iPad app and web PWA)."
 publish_to: 'none'
 version: 0.1.0+1
 
@@ -8,6 +8,7 @@ environment:
 
 # Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
+  bonsoir: ^7.1.6
   flutter:
     sdk: flutter
   qr: ^4.0.1

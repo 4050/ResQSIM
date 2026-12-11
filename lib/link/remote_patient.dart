@@ -62,6 +62,9 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
     switch (msg) {
       case HelloMessage(:final isCompatible):
         _versionMismatch = !isCompatible;
+        // Our hello may have gone out before the instructor was listening
+        // (a server accepts first, then attaches the link): say it again.
+        _sayHello();
         notifyListeners();
       case StateMessage():
         // A new session on the instructor restarts numbering at 0.
