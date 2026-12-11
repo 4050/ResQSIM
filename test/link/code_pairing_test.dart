@@ -40,6 +40,7 @@ void main() {
     relay: hub.channel(),
     myRole: role,
     answerTimeout: answerTimeout ?? const Duration(seconds: 15),
+    retryDelay: const Duration(milliseconds: 10),
   );
 
   test('codes: six digits, spaces ignored', () {
@@ -83,13 +84,48 @@ void main() {
     d.dispose();
   });
 
-  test('a code nobody shows fails as not found', () async {
-    final d = device();
+  test('a code nobody shows is retried, then fails as not found', () async {
+    final d = device(answerTimeout: const Duration(milliseconds: 80));
     await d.start();
     await d.submit('000000');
     await _flush();
+    expect(d.step, CodeStep.connecting, reason: 'keeps trying while the instructor may be reconnecting');
+    await Future<void>.delayed(const Duration(milliseconds: 120));
     expect(d.step, CodeStep.failed);
     expect(d.problem, CodeProblem.codeNotFound);
+    final offers = (d.relay as FakeRelay).sent.where((m) => m.$2 == 'OFFER').length;
+    expect(offers, greaterThan(1));
+    expect(d.detail, contains('no instructor online'));
+    d.dispose();
+  });
+
+  test('the request is resent until the instructor is back on the relay', () async {
+    final i = CodePairing.instructor(
+      connector: instructorConn,
+      relay: hub.channel(),
+      device: LinkRole.monitor,
+      retryDelay: const Duration(milliseconds: 10),
+    );
+    await i.start();
+    final code = i.code!;
+    (i.relay as FakeRelay).drop();
+    await _flush();
+    expect(i.reconnecting, isTrue);
+
+    final d = device();
+    await d.start();
+    await d.submit(code);
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(i.reconnecting, isFalse);
+    expect(i.code, code, reason: 'the same code works after reconnecting');
+    expect((i.relay as FakeRelay).id, instructorRelayId(code));
+    expect(instructorConn.calls, ['answer:instructor']);
+    expect(deviceConn.calls, ['offer:monitor', 'accept:instructor']);
+    instructorConn.linkUp();
+    await _flush();
+    expect(i.step, CodeStep.connected);
+    expect(d.step, CodeStep.connected);
+    i.dispose();
     d.dispose();
   });
 
@@ -104,6 +140,7 @@ void main() {
     expect(instructorConn.calls, isEmpty, reason: 'offer from the wrong device role is ignored');
     expect(i.step, CodeStep.showingCode);
     expect(d.problem, CodeProblem.codeNotFound);
+    expect(d.detail, contains('did not answer'));
     i.dispose();
     d.dispose();
   });

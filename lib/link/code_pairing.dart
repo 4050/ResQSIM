@@ -19,8 +19,12 @@ import 'signal_codec.dart';
 class RelayMessage {
   const RelayMessage(this.type, {this.src, this.payload});
 
-  /// OFFER, ANSWER, EXPIRE (the other side never picked the message up).
+  /// OFFER, ANSWER, EXPIRE (the other side never picked the message up),
+  /// or [closed] when the connection to the relay itself dropped.
   final String type;
+
+  /// Local marker type: the relay connection was lost after it was open.
+  static const closed = 'CLOSED';
   final String? src;
   final String? payload;
 }
@@ -88,6 +92,7 @@ class CodePairing extends ChangeNotifier {
     Random? random,
     this.answerTimeout = const Duration(seconds: 15),
     this.connectTimeout = const Duration(seconds: 20),
+    this.retryDelay = const Duration(seconds: 2),
   }) : isInstructor = true,
        peerRole = device,
        _random = random ?? Random.secure();
@@ -99,6 +104,7 @@ class CodePairing extends ChangeNotifier {
     Random? random,
     this.answerTimeout = const Duration(seconds: 15),
     this.connectTimeout = const Duration(seconds: 20),
+    this.retryDelay = const Duration(seconds: 2),
   }) : isInstructor = false,
        peerRole = myRole,
        _random = random ?? Random.secure();
@@ -111,6 +117,11 @@ class CodePairing extends ChangeNotifier {
   final LinkRole peerRole;
   final Duration answerTimeout;
   final Duration connectTimeout;
+
+  /// Device: pause before sending the request again when the relay says the
+  /// instructor is not there. Instructor: pause before reconnecting to the
+  /// relay after the connection dropped.
+  final Duration retryDelay;
   final Random _random;
 
   static const codeLength = 6;
@@ -121,6 +132,10 @@ class CodePairing extends ChangeNotifier {
   StreamSubscription<RelayMessage>? _sub;
   StreamSubscription<bool>? _connSub;
   Timer? _timer;
+  Timer? _retry;
+  String? _offer;
+  int _expired = 0;
+  bool _reconnecting = false;
   bool _busy = false;
   bool _disposed = false;
 
@@ -130,6 +145,10 @@ class CodePairing extends ChangeNotifier {
   /// Technical reason of the last failure, shown small for bug reports.
   String? get detail => _detail;
   String? _detail;
+
+  /// Instructor: the relay connection dropped and is being restored. The
+  /// code stays the same; devices cannot reach it until this is false.
+  bool get reconnecting => _reconnecting;
 
   /// Instructor: the code to show.
   String? get code => _code;
@@ -143,6 +162,7 @@ class CodePairing extends ChangeNotifier {
     _problem = problem;
     if (step == CodeStep.failed || step == CodeStep.connected) {
       _timer?.cancel();
+      _retry?.cancel();
       _sub?.cancel();
       relay.close();
     }
@@ -204,15 +224,59 @@ class CodePairing extends ChangeNotifier {
       _go(CodeStep.failed, problem: CodeProblem.unsupported);
       return true;
     }
+    _offer = offer;
     relay.send(instructorRelayId(code), 'OFFER', offer);
-    _timer = Timer(answerTimeout, () => _go(CodeStep.failed, problem: CodeProblem.codeNotFound));
+    _timer = Timer(answerTimeout, () {
+      _detail = _expired > 0
+          ? 'relay: no instructor online with this code (tried ${_expired}x)'
+          : 'relay delivered the request, the instructor did not answer';
+      _go(CodeStep.failed, problem: CodeProblem.codeNotFound);
+    });
     return true;
+  }
+
+  /// Device: the relay could not deliver the request. The instructor may be
+  /// briefly reconnecting, so try again until [answerTimeout] runs out.
+  void _resendLater() {
+    _expired++;
+    _retry?.cancel();
+    _retry = Timer(retryDelay, () {
+      final offer = _offer;
+      final code = _code;
+      if (_disposed || _step != CodeStep.connecting || offer == null || code == null) return;
+      relay.send(instructorRelayId(code), 'OFFER', offer);
+    });
+  }
+
+  /// Instructor: the relay connection dropped (Wi-Fi switch, screen lock).
+  /// Reconnect under the same code so the device can still find it.
+  Future<void> _reconnect() async {
+    final code = _code;
+    if (code == null || _reconnecting) return;
+    _reconnecting = true;
+    notifyListeners();
+    while (!_disposed && _step == CodeStep.showingCode) {
+      await Future<void>.delayed(retryDelay);
+      if (_disposed || _step != CodeStep.showingCode) break;
+      try {
+        await relay.open(instructorRelayId(code));
+        break;
+      } catch (e) {
+        _detail = 'relay reconnect: $e';
+      }
+    }
+    _reconnecting = false;
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> _onRelay(RelayMessage msg) async {
     if (_busy || _disposed) return;
-    if (msg.type == 'EXPIRE' && !isInstructor && _step == CodeStep.connecting) {
-      _go(CodeStep.failed, problem: CodeProblem.codeNotFound);
+    if (msg.type == RelayMessage.closed) {
+      if (isInstructor && _step == CodeStep.showingCode) unawaited(_reconnect());
+      return;
+    }
+    if (msg.type == 'EXPIRE' && !isInstructor && _step == CodeStep.connecting && _timer != null) {
+      _resendLater();
       return;
     }
     final payload = msg.payload;
@@ -234,6 +298,7 @@ class CodePairing extends ChangeNotifier {
       } else if (!isInstructor && msg.type == 'ANSWER' && _step == CodeStep.connecting && _timer != null) {
         if (signal.type != SignalType.answer || signal.role != LinkRole.instructor) return;
         _timer?.cancel();
+        _retry?.cancel();
         await connector.acceptAnswer(signal);
         _waitForChannel();
       }
@@ -268,6 +333,7 @@ class CodePairing extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _retry?.cancel();
     _sub?.cancel();
     _connSub?.cancel();
     relay.close();

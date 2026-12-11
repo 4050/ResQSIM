@@ -67,6 +67,7 @@ abstract class AppStrings {
   String get pairingConnected;
   String get pairingNoInternet;
   String get pairingCodeNotFound;
+  String get pairingReconnecting;
   String get pairingTimeout;
   String errorDetail(String detail);
   String get pairingUnsupported;
@@ -168,6 +169,7 @@ abstract class AppStrings {
     'pairingConnected': pairingConnected,
     'pairingNoInternet': pairingNoInternet,
     'pairingCodeNotFound': pairingCodeNotFound,
+    'pairingReconnecting': pairingReconnecting,
     'pairingTimeout': pairingTimeout,
     'pairingUnsupported': pairingUnsupported,
     'errorDetail': errorDetail('StateError'),
@@ -319,6 +321,8 @@ class EnStrings extends AppStrings {
   String get pairingNoInternet => 'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
   @override
   String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the instructor tablet.';
+  @override
+  String get pairingReconnecting => 'Connection to the pairing service lost, reconnecting...';
   @override
   String get pairingTimeout => 'Could not connect. Both iPads must be on the same Wi-Fi.';
   @override

@@ -33,6 +33,7 @@ class PeerJsRelay implements RelayChannel {
   @override
   Future<void> open(String id) {
     final token = List.generate(12, (_) => Random.secure().nextInt(36).toRadixString(36)).join();
+    _heartbeat?.cancel();
     final ws = web.WebSocket('$baseUrl&id=${Uri.encodeQueryComponent(id)}&token=$token');
     _ws = ws;
     final opened = Completer<void>();
@@ -63,7 +64,14 @@ class PeerJsRelay implements RelayChannel {
       if (!opened.isCompleted) opened.completeError(StateError('relay unreachable'));
     }).toJS;
     ws.onclose = ((web.Event _) {
-      if (!opened.isCompleted) opened.completeError(StateError('relay closed'));
+      if (!opened.isCompleted) {
+        opened.completeError(StateError('relay closed'));
+      } else if (identical(_ws, ws)) {
+        // Dropped after it was open: let the pairing reconnect.
+        _heartbeat?.cancel();
+        _ws = null;
+        _messages.add(const RelayMessage(RelayMessage.closed));
+      }
     }).toJS;
     _heartbeat = Timer.periodic(const Duration(seconds: 5), (_) {
       if (ws.readyState == web.WebSocket.OPEN) ws.send(jsonEncode({'type': 'HEARTBEAT'}).toJS);

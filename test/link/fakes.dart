@@ -94,6 +94,12 @@ class FakeRelay implements RelayChannel {
     });
   }
 
+  /// The relay connection drops on its own (screen lock, Wi-Fi switch).
+  void drop() {
+    hub._peers.remove(id);
+    _messages.add(const RelayMessage(RelayMessage.closed));
+  }
+
   @override
   Future<void> close() async {
     closed = true;
