@@ -301,6 +301,82 @@ void main() {
     await _finish(tester);
   });
 
+  testWidgets('one instructor drives a monitor and a ventilator at the same time', (tester) async {
+    // Each pairing gets its own connection, like two real iPads.
+    final hub = FakeRelayHub();
+    final ends = <LinkRole, LoopbackTransport>{};
+    final connectors = <LinkRole, FakeConnector>{};
+    final peers = <LinkRole, LoopbackTransport>{};
+    var next = LinkRole.monitor;
+    final factories = LinkFactories(
+      connector: () {
+        final (a, b) = LoopbackTransport.pair();
+        ends[next] = a;
+        peers[next] = b;
+        return connectors[next] = FakeConnector(a);
+      },
+      relay: hub.channel,
+    );
+    _now = Duration.zero;
+    tester.view.physicalSize = const Size(1366, 1024);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ResQSimApp(clock: () => _now, link: factories));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('role.instructor')));
+    await tester.pump(_frame);
+
+    final received = <LinkRole, List<LinkMessage>>{LinkRole.monitor: [], LinkRole.ventilator: []};
+    Future<void> link(LinkRole role) async {
+      next = role;
+      await tester.tap(find.byKey(Key('connect.${role.name}')));
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      final code = CodePairing.normalize(_text(tester, 'pairingCode'))!;
+      final device = hub.channel();
+      await device.open('device-${role.name}');
+      device.send(instructorRelayId(code), 'OFFER', fakeCode(SignalType.offer, role));
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      peers[role]!.messages.listen((m) => received[role]!.add(LinkMessage.decode(m)));
+      connectors[role]!.linkUp();
+      await tester.pump(_frame);
+      peers[role]!.send(HelloMessage(role: role).encode());
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+    }
+
+    await link(LinkRole.monitor);
+    await link(LinkRole.ventilator);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkConnected);
+    expect(_text(tester, 'linkStatus.ventilator'), strings.linkConnected);
+    expect(received[LinkRole.monitor]!.whereType<StateMessage>(), isNotEmpty);
+    expect(received[LinkRole.ventilator]!.whereType<LungMessage>(), isNotEmpty);
+    expect(received[LinkRole.monitor]!.whereType<LungMessage>(), isEmpty);
+    expect(received[LinkRole.ventilator]!.whereType<StateMessage>(), isEmpty);
+
+    // Pause on the instructor reaches both devices.
+    await tester.tap(find.byKey(const Key('pause')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received[LinkRole.monitor]!.whereType<StateMessage>().last.paused, isTrue);
+    expect(received[LinkRole.ventilator]!.whereType<LungMessage>().last.paused, isTrue);
+
+    // Lung goes to the ventilator; the monitor stays linked.
+    await tester.tap(find.byKey(const Key('lung.plus.resistance')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received[LinkRole.ventilator]!.whereType<LungMessage>().last.lung.resistance, Lung.initial().resistance + 1);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkConnected);
+
+    // Losing one device does not touch the other.
+    ends[LinkRole.ventilator]!.setLinkUp(false);
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('reconnect.ventilator')), findsOneWidget);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkConnected);
+    await _finish(tester);
+  });
+
   testWidgets('ventilator links to the instructor and follows its lung and pause', (tester) async {
     final rig = _Rig();
     final instructorRelay = rig.hub.channel();
