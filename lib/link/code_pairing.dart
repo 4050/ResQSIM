@@ -1,0 +1,268 @@
+// Pairing by a short code. The instructor tablet shows a 6-digit code, the
+// device types it. The two exchange their WebRTC connection details through
+// a public relay (PeerJS cloud) once; after that the data goes directly
+// between the iPads over Wi-Fi and the relay is closed. So internet is
+// needed only while pairing.
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../engine/link_protocol.dart';
+import 'link_transport.dart';
+import 'peer_connector.dart';
+import 'signal_codec.dart';
+
+/// One message from the relay.
+@immutable
+class RelayMessage {
+  const RelayMessage(this.type, {this.src, this.payload});
+
+  /// OFFER, ANSWER, EXPIRE (the other side never picked the message up).
+  final String type;
+  final String? src;
+  final String? payload;
+}
+
+class RelayIdTaken implements Exception {}
+
+/// A connection to the relay under a chosen id.
+abstract class RelayChannel {
+  /// Connects as [id]. Throws [RelayIdTaken] when the id is in use, or
+  /// another error when the relay cannot be reached.
+  Future<void> open(String id);
+
+  Stream<RelayMessage> get messages;
+
+  void send(String dst, String type, String payload);
+
+  Future<void> close();
+}
+
+/// Relay ids of this app, versioned so other PeerJS users never collide.
+String instructorRelayId(String code) => 'resqsim-v1-$code';
+
+enum CodeStep {
+  /// Connecting to the relay.
+  starting,
+
+  /// Instructor: showing the code, waiting for a device.
+  showingCode,
+
+  /// Device: waiting for the user to type the code.
+  enteringCode,
+
+  /// Exchanging connection details and opening the direct channel.
+  connecting,
+  connected,
+  failed,
+}
+
+enum CodeProblem {
+  /// The relay cannot be reached (no internet).
+  noInternet,
+
+  /// Nobody answered for this code: wrong code or the instructor closed it.
+  codeNotFound,
+
+  /// Code accepted but the direct channel never opened (different Wi-Fi).
+  timeout,
+
+  /// This browser has no WebRTC.
+  unsupported,
+}
+
+/// Drives one pairing by code.
+///
+/// * instructor: start → showingCode → connecting → connected
+/// * device: start → enteringCode → (submit) connecting → connected
+///
+/// The device sends its offer to the instructor's code; the instructor
+/// answers. Relay, connector and timing are injected for tests.
+class CodePairing extends ChangeNotifier {
+  CodePairing.instructor({
+    required this.connector,
+    required this.relay,
+    required LinkRole device,
+    Random? random,
+    this.answerTimeout = const Duration(seconds: 15),
+    this.connectTimeout = const Duration(seconds: 20),
+  }) : isInstructor = true,
+       peerRole = device,
+       _random = random ?? Random.secure();
+
+  CodePairing.device({
+    required this.connector,
+    required this.relay,
+    required LinkRole myRole,
+    Random? random,
+    this.answerTimeout = const Duration(seconds: 15),
+    this.connectTimeout = const Duration(seconds: 20),
+  }) : isInstructor = false,
+       peerRole = myRole,
+       _random = random ?? Random.secure();
+
+  final PeerConnector connector;
+  final RelayChannel relay;
+  final bool isInstructor;
+
+  /// Instructor: the device being connected. Device: its own role.
+  final LinkRole peerRole;
+  final Duration answerTimeout;
+  final Duration connectTimeout;
+  final Random _random;
+
+  static const codeLength = 6;
+
+  CodeStep _step = CodeStep.starting;
+  CodeProblem? _problem;
+  String? _code;
+  StreamSubscription<RelayMessage>? _sub;
+  StreamSubscription<bool>? _connSub;
+  Timer? _timer;
+  bool _busy = false;
+  bool _disposed = false;
+
+  CodeStep get step => _step;
+  CodeProblem? get problem => _problem;
+
+  /// Instructor: the code to show.
+  String? get code => _code;
+
+  /// The open channel once [step] is [CodeStep.connected].
+  LinkTransport get transport => connector.transport;
+
+  void _go(CodeStep step, {CodeProblem? problem}) {
+    if (_disposed) return;
+    _step = step;
+    _problem = problem;
+    if (step == CodeStep.failed || step == CodeStep.connected) {
+      _timer?.cancel();
+      _sub?.cancel();
+      relay.close();
+    }
+    notifyListeners();
+  }
+
+  String _newCode() => List.generate(codeLength, (_) => _random.nextInt(10)).join();
+
+  /// Only digits, exactly [codeLength] of them (spaces are ignored).
+  static String? normalize(String text) {
+    final digits = text.replaceAll(RegExp(r'\s'), '');
+    return RegExp('^[0-9]{$codeLength}\$').hasMatch(digits) ? digits : null;
+  }
+
+  Future<void> start() async {
+    _go(CodeStep.starting);
+    _sub = relay.messages.listen(_onRelay);
+    if (!isInstructor) {
+      _go(CodeStep.enteringCode);
+      return;
+    }
+    for (var attempt = 0; attempt < 3; attempt++) {
+      final code = _newCode();
+      try {
+        await relay.open(instructorRelayId(code));
+        _code = code;
+        _go(CodeStep.showingCode);
+        return;
+      } on RelayIdTaken {
+        continue;
+      } catch (_) {
+        _go(CodeStep.failed, problem: CodeProblem.noInternet);
+        return;
+      }
+    }
+    _go(CodeStep.failed, problem: CodeProblem.noInternet);
+  }
+
+  /// Device: the user typed [text]. Returns false when it is not a code.
+  Future<bool> submit(String text) async {
+    if (isInstructor || _step != CodeStep.enteringCode) return false;
+    final code = normalize(text);
+    if (code == null) return false;
+    _code = code;
+    _go(CodeStep.connecting);
+    try {
+      await relay.open('resqsim-v1-device-${_newCode()}${_newCode()}');
+    } catch (_) {
+      _go(CodeStep.failed, problem: CodeProblem.noInternet);
+      return true;
+    }
+    final String offer;
+    try {
+      offer = await connector.createOffer(peerRole);
+    } catch (_) {
+      _go(CodeStep.failed, problem: CodeProblem.unsupported);
+      return true;
+    }
+    relay.send(instructorRelayId(code), 'OFFER', offer);
+    _timer = Timer(answerTimeout, () => _go(CodeStep.failed, problem: CodeProblem.codeNotFound));
+    return true;
+  }
+
+  Future<void> _onRelay(RelayMessage msg) async {
+    if (_busy || _disposed) return;
+    if (msg.type == 'EXPIRE' && !isInstructor && _step == CodeStep.connecting) {
+      _go(CodeStep.failed, problem: CodeProblem.codeNotFound);
+      return;
+    }
+    final payload = msg.payload;
+    if (payload == null) return;
+    final Signal signal;
+    try {
+      signal = Signal.decode(payload);
+    } on FormatException {
+      return; // not ours
+    }
+    _busy = true;
+    try {
+      if (isInstructor && msg.type == 'OFFER' && _step == CodeStep.showingCode && msg.src != null) {
+        if (signal.type != SignalType.offer || signal.role != peerRole) return;
+        _go(CodeStep.connecting);
+        final answer = await connector.answerOffer(signal, LinkRole.instructor);
+        relay.send(msg.src!, 'ANSWER', answer);
+        _waitForChannel();
+      } else if (!isInstructor && msg.type == 'ANSWER' && _step == CodeStep.connecting && _timer != null) {
+        if (signal.type != SignalType.answer || signal.role != LinkRole.instructor) return;
+        _timer?.cancel();
+        await connector.acceptAnswer(signal);
+        _waitForChannel();
+      }
+    } catch (_) {
+      _go(CodeStep.failed, problem: CodeProblem.unsupported);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void _waitForChannel() {
+    void done() {
+      _connSub?.cancel();
+      _go(CodeStep.connected);
+    }
+
+    if (transport.isConnected) return done();
+    _connSub = transport.connection.listen((up) {
+      if (up) done();
+    });
+    _timer?.cancel();
+    _timer = Timer(connectTimeout, () {
+      _connSub?.cancel();
+      _go(CodeStep.failed, problem: CodeProblem.timeout);
+    });
+  }
+
+  /// Stops timers and the relay. Does not close the direct connection: once
+  /// connected it is handed over to the link.
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    _sub?.cancel();
+    _connSub?.cancel();
+    relay.close();
+    super.dispose();
+  }
+}

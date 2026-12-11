@@ -1,13 +1,10 @@
-import 'dart:typed_data';
-
 import 'package:flutter/widgets.dart';
 
 import 'engine/link_protocol.dart';
 import 'l10n/strings.dart';
 import 'link/instructor_link.dart';
 import 'link/link_transport.dart';
-import 'link/pairing_flow.dart';
-import 'link/qr_codec.dart';
+import 'link/code_pairing.dart';
 import 'link/peer_connector.dart';
 import 'link/remote_patient.dart';
 import 'platform/link_platform.dart' as link_platform;
@@ -16,7 +13,7 @@ import 'ui/controls.dart';
 import 'ui/instructor_panel.dart';
 import 'ui/monitor_feed.dart';
 import 'ui/monitor_screen.dart';
-import 'ui/pairing_screen.dart';
+import 'ui/code_pairing_screen.dart';
 import 'ui/patient_controller.dart';
 import 'ui/tap_counter.dart';
 import 'ui/ventilator_screen.dart';
@@ -31,7 +28,7 @@ class ResQSimApp extends StatelessWidget {
   /// Browser features; tests pass a stub.
   final Browser? browser;
 
-  /// WebRTC and camera for linking devices; tests pass fakes.
+  /// WebRTC and the pairing relay for linking devices; tests pass fakes.
   final LinkFactories link;
 
   /// Time source for the hidden-panel tap detection; tests pass a fake.
@@ -57,34 +54,27 @@ class ResQSimApp extends StatelessWidget {
   }
 }
 
-/// Creates the WebRTC connector and the camera for pairing. Both return null
+/// Creates the WebRTC connector and the pairing relay. Both return null
 /// where linking is not available (outside the browser).
 class LinkFactories {
-  const LinkFactories({
-    this.connector = link_platform.createPeerConnector,
-    this.camera = link_platform.createQrCamera,
-    this.decode = decodeQr,
-  });
+  const LinkFactories({this.connector = link_platform.createPeerConnector, this.relay = link_platform.createRelay});
 
   final PeerConnector? Function() connector;
-  final QrCamera? Function() camera;
+  final RelayChannel? Function() relay;
 
-  /// Reads a QR code from a camera frame; replaced in tests.
-  final String? Function(int width, int height, Int32List argb) decode;
-
-  /// A pairing flow, or null when linking is not available.
-  PairingFlow? instructorFlow(LinkRole device) {
+  /// Instructor pairing for [device], or null when linking is not available.
+  CodePairing? instructorFlow(LinkRole device) {
     final c = connector();
-    final cam = camera();
-    if (c == null || cam == null) return null;
-    return PairingFlow.instructor(connector: c, camera: cam, device: device, decode: decode);
+    final r = relay();
+    if (c == null || r == null) return null;
+    return CodePairing.instructor(connector: c, relay: r, device: device);
   }
 
-  PairingFlow? deviceFlow(LinkRole myRole) {
+  CodePairing? deviceFlow(LinkRole myRole) {
     final c = connector();
-    final cam = camera();
-    if (c == null || cam == null) return null;
-    return PairingFlow.device(connector: c, camera: cam, myRole: myRole, decode: decode);
+    final r = relay();
+    if (c == null || r == null) return null;
+    return CodePairing.device(connector: c, relay: r, myRole: myRole);
   }
 }
 
@@ -227,7 +217,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   final _stopwatch = Stopwatch()..start();
   late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
-  PairingFlow? _pairing;
+  CodePairing? _pairing;
   bool _linkUnsupported = false;
 
   /// State from the instructor tablet once linked; null in one-iPad mode.
@@ -390,9 +380,9 @@ class _OneIpadHomeState extends State<OneIpadHome> {
           ),
         if (_pairing != null)
           Positioned.fill(
-            child: PairingScreen(
+            child: CodePairingScreen(
               key: ObjectKey(_pairing),
-              flow: _pairing!,
+              pairing: _pairing!,
               onConnected: _linked,
               onCancel: _stopPairing,
               onRetry: () {
@@ -423,7 +413,7 @@ class InstructorHome extends StatefulWidget {
 class _InstructorHomeState extends State<InstructorHome> {
   final _controller = PatientController();
   final _feed = MonitorFeed();
-  PairingFlow? _pairing;
+  CodePairing? _pairing;
   bool _linkUnsupported = false;
 
   /// Link to the patient monitor iPad, once paired.
@@ -541,9 +531,9 @@ class _InstructorHomeState extends State<InstructorHome> {
       children: [
         Positioned.fill(child: main),
         Positioned.fill(
-          child: PairingScreen(
+          child: CodePairingScreen(
             key: ObjectKey(_pairing),
-            flow: _pairing!,
+            pairing: _pairing!,
             onConnected: _linked,
             onCancel: _stopPairing,
             onRetry: () {

@@ -20,20 +20,28 @@ Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
 Target setup is three iPads: instructor tablet, patient monitor and ventilator (later). The instructor tablet links to each device separately (a star); the ventilator row is a placeholder for now.
 
-Linking is direct, over WebRTC, with no server and no internet. The iPads exchange connection details by QR codes:
+Linking is by a short code. Internet is needed only for the few seconds of pairing: the iPads swap their WebRTC connection details through the free PeerJS cloud relay (`0.peerjs.com`), then the data goes directly between them over Wi-Fi and the relay is closed.
 
-1. Instructor tablet: **Connect** next to "Patient monitor". It shows a QR code.
-2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, point the camera at the instructor's QR. The monitor now shows its own QR.
-3. Instructor tablet: **Next: scan its code**, point the camera at the monitor's QR. Both sides show "connected".
+1. Instructor tablet: **Connect** next to "Patient monitor". It shows a 6-digit code.
+2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, type the code, **Connect**.
+3. Both sides show "connected".
 
 Requirements and limits:
 
-- both iPads on the **same Wi-Fi** network (no internet needed);
-- the app must be served over **HTTPS** (camera and WebRTC need it), e.g. Cloudflare Pages; it does not work in a sandboxed preview;
+- both iPads on the **same Wi-Fi** network, with internet while pairing;
+- the app must be served over **HTTPS** (WebRTC needs it), e.g. Netlify;
 - the monitor does not keep its own patient: while linked it shows exactly what the instructor sets, waveforms are drawn locally from the numbers;
-- if the link drops, pair again with the QR codes.
+- if the link drops, pair again with a new code;
+- the public PeerJS relay has no uptime guarantee. A self-hosted PeerServer can be used instead: build with `--dart-define=RELAY_URL=wss://host/peerjs?key=...`.
 
-Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); the compact QR code format is `lib/link/signal_codec.dart`.
+End-to-end check in a real browser (local PeerServer, real WebRTC):
+
+```bash
+npx peerjs --port 9000 --host 127.0.0.1 --key peerjs
+flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peerjs?key=peerjs' test/browser/
+```
+
+Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); pairing by code in `lib/link/code_pairing.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
 
 ## Running locally
 
@@ -104,9 +112,9 @@ If the weakest training iPad stutters or does not start offline, we switch to th
 lib/
   engine/     pure Dart, no Flutter: patient state, session log, ECG/pleth/CO2 generators
   engine/link_protocol.dart  messages between iPads (pure Dart)
-  link/       pairing flow, QR encode/decode, compact WebRTC codes, instructor/monitor link
-  ui/         monitor screen, instructor panel, pairing screen, sweeping trace on CustomPainter
-  platform/   browser bridge (sound, Wake Lock, offline status, WebRTC, camera) and no-op stubs for tests
+  link/       pairing by code, compact WebRTC offer/answer, instructor/monitor link
+  ui/         monitor screen, instructor panel, code pairing screen, sweeping trace on CustomPainter
+  platform/   browser bridge (sound, Wake Lock, offline status, WebRTC, pairing relay) and no-op stubs for tests
   l10n/       user-facing strings (English now, Ukrainian later)
   main.dart   role choice at launch, one-iPad mode, instructor tablet with linked devices
 test/         unit and widget tests

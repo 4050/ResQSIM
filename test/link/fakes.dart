@@ -1,7 +1,7 @@
-import 'dart:typed_data';
+import 'dart:async';
 
-import 'package:flutter/widgets.dart';
 import 'package:resqsim/engine/link_protocol.dart';
+import 'package:resqsim/link/code_pairing.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/peer_connector.dart';
 import 'package:resqsim/link/signal_codec.dart';
@@ -52,24 +52,51 @@ class FakeConnector implements PeerConnector {
   Future<void> close() async => calls.add('close');
 }
 
-/// Camera that returns a dummy frame; tests choose what the decoder "sees".
-class FakeCamera implements QrCamera {
-  bool started = false;
-  bool stopped = false;
-  bool deny = false;
+/// In-memory PeerJS-like relay: ids register on the hub, messages to an id
+/// that is not there come back as EXPIRE.
+class FakeRelayHub {
+  final Map<String, FakeRelay> _peers = {};
+  bool reachable = true;
+
+  FakeRelay channel() => FakeRelay(this);
+}
+
+class FakeRelay implements RelayChannel {
+  FakeRelay(this.hub);
+
+  final FakeRelayHub hub;
+  final _messages = StreamController<RelayMessage>.broadcast();
+  String? id;
+  bool closed = false;
+  final List<(String, String, String)> sent = [];
 
   @override
-  Future<void> start() async {
-    if (deny) throw StateError('denied');
-    started = true;
+  Stream<RelayMessage> get messages => _messages.stream;
+
+  @override
+  Future<void> open(String id) async {
+    if (!hub.reachable) throw StateError('no internet');
+    if (hub._peers.containsKey(id)) throw RelayIdTaken();
+    this.id = id;
+    hub._peers[id] = this;
   }
 
   @override
-  (int, int, Int32List)? grabFrame() => started ? (1, 1, Int32List(1)) : null;
+  void send(String dst, String type, String payload) {
+    sent.add((dst, type, payload));
+    final target = hub._peers[dst];
+    scheduleMicrotask(() {
+      if (target != null) {
+        target._messages.add(RelayMessage(type, src: id, payload: payload));
+      } else {
+        _messages.add(RelayMessage('EXPIRE', src: dst));
+      }
+    });
+  }
 
   @override
-  Widget preview() => const SizedBox(key: Key('fakeCameraPreview'));
-
-  @override
-  void stop() => stopped = true;
+  Future<void> close() async {
+    closed = true;
+    hub._peers.remove(id);
+  }
 }
