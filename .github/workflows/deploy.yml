@@ -1,0 +1,52 @@
+name: Сборка и выкладка
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      # Пустая строка, если секрет не задан: тогда шаг выкладки пропускается.
+      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      # Всё (CanvasKit, шрифт) внутри сборки, чтобы работало без интернета.
+      - run: flutter build web --release --no-web-resources-cdn
+      # Устаревший service worker Flutter нам не нужен (см. web/flutter_bootstrap.js).
+      - run: rm -f build/web/flutter_service_worker.js
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npx --yes workbox-cli@7 generateSW workbox-config.cjs
+
+      - name: Размер сборки
+        run: |
+          du -sh build/web
+          echo "### Размер офлайн-кэша (то, что скачает iPad)" >> "$GITHUB_STEP_SUMMARY"
+          grep -o 'url:"[^"]*"' build/web/sw.js | sed 's/url:"//;s/"$//' \
+            | (cd build/web && xargs du -cb) | tail -1 | awk '{printf "%.1f МБ без сжатия\n", $1/1048576}' >> "$GITHUB_STEP_SUMMARY"
+
+      # Выкладка на Cloudflare Pages (бесплатно). Нужны секреты репозитория
+      # CLOUDFLARE_API_TOKEN и CLOUDFLARE_ACCOUNT_ID — см. README.
+      - name: Выкладка на Cloudflare Pages
+        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/web --project-name=resqsim --branch=main
