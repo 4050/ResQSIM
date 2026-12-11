@@ -19,5 +19,9 @@ abstract class PeerConnector {
   /// Opens once both sides are done.
   LinkTransport get transport;
 
+  /// Receives technical events (ICE and connection states) for the
+  /// on-screen pairing log. Set by the pairing; may be left unused.
+  set onLog(void Function(String message)? log);
+
   Future<void> close();
 }

@@ -73,6 +73,16 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
     CodeProblem.unsupported => strings.pairingUnsupported,
   };
 
+  /// Technical pairing log, small, for screenshots of failures on iPads.
+  Widget _logView() => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Text(
+      [strings.pairingLogTitle, ..._p.log].join('\n'),
+      key: const Key('pairingLog'),
+      style: const TextStyle(color: dimColor, fontSize: 12, height: 1.3),
+    ),
+  );
+
   /// "482913" shown as "482 913", easier to read across a room.
   static String spaced(String code) =>
       code.length == CodePairing.codeLength ? '${code.substring(0, 3)} ${code.substring(3)}' : code;
@@ -187,6 +197,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
               else
                 Expanded(child: Center(child: body ?? const SizedBox.shrink())),
               if (_p.step == CodeStep.enteringCode) const Spacer(),
+              if (_p.log.isNotEmpty) _logView(),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

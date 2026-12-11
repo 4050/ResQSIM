@@ -51,12 +51,14 @@ class PeerJsRelay implements RelayChannel {
       switch (type) {
         case 'OPEN':
           if (!opened.isCompleted) opened.complete();
-        case 'ID-TAKEN':
-          if (!opened.isCompleted) opened.completeError(RelayIdTaken());
-        case 'ERROR':
-          if (!opened.isCompleted) opened.completeError(StateError('relay error: ${json['payload']}'));
+        case 'ID-TAKEN' when !opened.isCompleted:
+          opened.completeError(RelayIdTaken());
+        case 'ERROR' when !opened.isCompleted:
+          opened.completeError(StateError('relay error: ${json['payload']}'));
         case String():
           final payload = json['payload'];
+          // After the connection is open, ERROR and the like also go to the
+          // pairing so they show up in its log.
           _messages.add(RelayMessage(type, src: json['src'] as String?, payload: payload is String ? payload : null));
       }
     }).toJS;

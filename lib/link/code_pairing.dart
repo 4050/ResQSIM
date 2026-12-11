@@ -142,6 +142,21 @@ class CodePairing extends ChangeNotifier {
   CodeStep get step => _step;
   CodeProblem? get problem => _problem;
 
+  /// Technical step-by-step log, shown small on the pairing screen so a
+  /// failure on real iPads can be reported from a screenshot.
+  List<String> get log => List.unmodifiable(_log);
+  final List<String> _log = [];
+  final Stopwatch _clock = Stopwatch()..start();
+  static const maxLogLines = 20;
+
+  void _note(String message) {
+    if (_disposed) return;
+    final t = (_clock.elapsedMilliseconds / 1000).toStringAsFixed(1);
+    _log.add('$t ${isInstructor ? 'I' : 'D'} $message');
+    if (_log.length > maxLogLines) _log.removeAt(0);
+    notifyListeners();
+  }
+
   /// Technical reason of the last failure, shown small for bug reports.
   String? get detail => _detail;
   String? _detail;
@@ -179,6 +194,7 @@ class CodePairing extends ChangeNotifier {
 
   Future<void> start() async {
     _go(CodeStep.starting);
+    connector.onLog = (m) => _note('webrtc: $m');
     _sub = relay.messages.listen(_onRelay);
     if (!isInstructor) {
       _go(CodeStep.enteringCode);
@@ -187,13 +203,17 @@ class CodePairing extends ChangeNotifier {
     for (var attempt = 0; attempt < 3; attempt++) {
       final code = _newCode();
       try {
+        _note('relay: connecting as ${instructorRelayId(code)}');
         await relay.open(instructorRelayId(code));
         _code = code;
+        _note('relay: online, waiting for a ${peerRole.name}');
         _go(CodeStep.showingCode);
         return;
       } on RelayIdTaken {
+        _note('relay: code taken, trying another');
         continue;
       } catch (e) {
+        _note('relay: failed: $e');
         _detail = '$e';
         _go(CodeStep.failed, problem: CodeProblem.noInternet);
         return;
@@ -209,24 +229,33 @@ class CodePairing extends ChangeNotifier {
     if (code == null) return false;
     _code = code;
     _go(CodeStep.connecting);
+    final myId = 'resqsim-v1-device-${_newCode()}${_newCode()}';
     try {
-      await relay.open('resqsim-v1-device-${_newCode()}${_newCode()}');
+      _note('relay: connecting as $myId');
+      await relay.open(myId);
+      _note('relay: online');
     } catch (e) {
+      _note('relay: failed: $e');
       _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.noInternet);
       return true;
     }
     final String offer;
     try {
+      _note('webrtc: creating offer');
       offer = await connector.createOffer(peerRole);
+      _note('offer: ${_describe(offer)}');
     } catch (e) {
+      _note('webrtc: offer failed: $e');
       _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.unsupported);
       return true;
     }
     _offer = offer;
+    _note('relay: OFFER -> ${instructorRelayId(code)}');
     relay.send(instructorRelayId(code), 'OFFER', offer);
     _timer = Timer(answerTimeout, () {
+      _note('no ANSWER in ${answerTimeout.inSeconds} s');
       _detail = _expired > 0
           ? 'relay: no instructor online with this code (tried ${_expired}x)'
           : 'relay delivered the request, the instructor did not answer';
@@ -244,6 +273,7 @@ class CodePairing extends ChangeNotifier {
       final offer = _offer;
       final code = _code;
       if (_disposed || _step != CodeStep.connecting || offer == null || code == null) return;
+      _note('relay: OFFER again');
       relay.send(instructorRelayId(code), 'OFFER', offer);
     });
   }
@@ -254,14 +284,16 @@ class CodePairing extends ChangeNotifier {
     final code = _code;
     if (code == null || _reconnecting) return;
     _reconnecting = true;
-    notifyListeners();
+    _note('relay: connection lost, reconnecting');
     while (!_disposed && _step == CodeStep.showingCode) {
       await Future<void>.delayed(retryDelay);
       if (_disposed || _step != CodeStep.showingCode) break;
       try {
         await relay.open(instructorRelayId(code));
+        _note('relay: back online');
         break;
       } catch (e) {
+        _note('relay: reconnect failed: $e');
         _detail = 'relay reconnect: $e';
       }
     }
@@ -270,7 +302,8 @@ class CodePairing extends ChangeNotifier {
   }
 
   Future<void> _onRelay(RelayMessage msg) async {
-    if (_busy || _disposed) return;
+    if (_disposed) return;
+    _note('relay: got ${msg.type}${msg.src == null ? '' : ' from ${msg.src}'}');
     if (msg.type == RelayMessage.closed) {
       if (isInstructor && _step == CodeStep.showingCode) unawaited(_reconnect());
       return;
@@ -279,30 +312,50 @@ class CodePairing extends ChangeNotifier {
       _resendLater();
       return;
     }
+    if (_busy) {
+      _note('ignored: busy with the previous message');
+      return;
+    }
     final payload = msg.payload;
     if (payload == null) return;
     final Signal signal;
     try {
       signal = Signal.decode(payload);
-    } on FormatException {
-      return; // not ours
+    } on FormatException catch (e) {
+      _note('ignored: not a ResQSim message (${e.message})');
+      return;
     }
     _busy = true;
     try {
       if (isInstructor && msg.type == 'OFFER' && _step == CodeStep.showingCode && msg.src != null) {
-        if (signal.type != SignalType.offer || signal.role != peerRole) return;
+        if (signal.type != SignalType.offer || signal.role != peerRole) {
+          _note('ignored: ${signal.role.name} ${signal.type.name}, waiting for a ${peerRole.name}');
+          return;
+        }
         _go(CodeStep.connecting);
+        _note('offer: ${_describe(payload)}');
+        _note('webrtc: creating answer');
         final answer = await connector.answerOffer(signal, LinkRole.instructor);
+        _note('answer: ${_describe(answer)}');
+        _note('relay: ANSWER -> ${msg.src}');
         relay.send(msg.src!, 'ANSWER', answer);
         _waitForChannel();
       } else if (!isInstructor && msg.type == 'ANSWER' && _step == CodeStep.connecting && _timer != null) {
-        if (signal.type != SignalType.answer || signal.role != LinkRole.instructor) return;
+        if (signal.type != SignalType.answer || signal.role != LinkRole.instructor) {
+          _note('ignored: ${signal.role.name} ${signal.type.name}');
+          return;
+        }
         _timer?.cancel();
         _retry?.cancel();
+        _note('answer: ${_describe(payload)}');
         await connector.acceptAnswer(signal);
+        _note('webrtc: answer accepted, opening the direct channel');
         _waitForChannel();
+      } else {
+        _note('ignored: ${msg.type} while ${_step.name}');
       }
     } catch (e) {
+      _note('failed: $e');
       _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.unsupported);
     } finally {
@@ -310,8 +363,18 @@ class CodePairing extends ChangeNotifier {
     }
   }
 
+  /// Candidate addresses of a connection code, for the log.
+  static String _describe(String code) {
+    try {
+      return 'candidates ${Signal.decode(code).candidates.join(', ')}';
+    } on FormatException {
+      return 'unreadable';
+    }
+  }
+
   void _waitForChannel() {
     void done() {
+      _note('direct channel open');
       _connSub?.cancel();
       _go(CodeStep.connected);
     }
@@ -322,6 +385,8 @@ class CodePairing extends ChangeNotifier {
     });
     _timer?.cancel();
     _timer = Timer(connectTimeout, () {
+      _note('direct channel did not open in ${connectTimeout.inSeconds} s');
+      _detail = 'WebRTC direct channel did not open (see log)';
       _connSub?.cancel();
       _go(CodeStep.failed, problem: CodeProblem.timeout);
     });
@@ -331,6 +396,7 @@ class CodePairing extends ChangeNotifier {
   /// connected it is handed over to the link.
   @override
   void dispose() {
+    connector.onLog = null;
     _disposed = true;
     _timer?.cancel();
     _retry?.cancel();
