@@ -1,5 +1,5 @@
-// Мостик к возможностям браузера: звук, «не гасить экран», офлайн-статус.
-// Проект собирается только под веб, поэтому package:web подключён напрямую.
+// Bridge to browser features: sound, keeping the screen awake, offline status.
+// The project targets the web only, so package:web is imported directly.
 
 import 'dart:js_interop';
 
@@ -12,8 +12,8 @@ class Browser {
   bool get soundEnabled => _audio != null;
   bool get wakeLockActive => _wakeLock != null && !_wakeLock!.released;
 
-  /// Safari разрешает звук только после касания экрана, поэтому
-  /// вызывать из обработчика нажатия кнопки.
+  /// Safari only allows audio after a user gesture, so call this
+  /// from a tap handler.
   void enableSound() {
     _audio ??= web.AudioContext();
     _audio!.resume();
@@ -24,7 +24,7 @@ class Browser {
     _audio = null;
   }
 
-  /// Короткий тон, например на каждый QRS.
+  /// Short tone, e.g. on every QRS.
   void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {
     final ctx = _audio;
     if (ctx == null) return;
@@ -39,8 +39,8 @@ class Browser {
     osc.stop(now + seconds);
   }
 
-  /// Не давать экрану гаснуть. Возвращает false, если браузер не позволил
-  /// (на iPad в установленной PWA нужна iPadOS 18.4 или новее).
+  /// Keeps the screen awake. Returns false if the browser refused
+  /// (an installed PWA on iPad needs iPadOS 18.4 or later).
   Future<bool> requestWakeLock() async {
     try {
       _wakeLock = await web.window.navigator.wakeLock.request('screen').toDart;
@@ -50,11 +50,11 @@ class Browser {
     }
   }
 
-  /// true, когда страницей управляет наш service worker, то есть
-  /// приложение уже закэшировано и откроется без интернета.
+  /// True once our service worker controls the page, i.e. the app is
+  /// cached and will start without internet.
   bool get offlineReady => web.window.navigator.serviceWorker.controller != null;
 
-  /// true, если запущено с экрана «Домой» как отдельное приложение.
+  /// True when launched from the Home Screen as a standalone app.
   bool get standalone =>
       web.window.matchMedia('(display-mode: standalone)').matches;
 }

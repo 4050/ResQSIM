@@ -1,36 +1,37 @@
 # ResQSim
 
-Учебный симулятор монитора пациента для iPad. Flutter Web, работает как PWA без интернета.
+Training patient-monitor simulator for iPad. Flutter Web, installed as an offline PWA.
 
-> **Не медицинское изделие.** Только для обучения. На экране всегда метка «УЧЕБНЫЙ РЕЖИМ · SIMULATION».
+> **Not a medical device.** For training only. Every screen shows the "УЧЕБНЫЙ РЕЖИМ · SIMULATION" label.
 
-## Что есть сейчас (неделя 1)
+## Current state (week 1)
 
-Тестовый экран, чтобы проверить Flutter Web на настоящем iPad:
+A test screen for checking Flutter Web on a real iPad:
 
-- бегущие ЭКГ (синусовый ритм) и пульсовая волна SpO2 со стирающей полосой;
-- кнопки ЧСС ±10, новая частота включается со следующего комплекса;
-- счётчик кадров в секунду (цель — стабильные 60);
-- звук на каждый QRS (включается кнопкой: Safari требует касания);
-- «Не гасить экран» (Wake Lock; в PWA на iPad нужна iPadOS 18.4+);
-- статус офлайн-кэша и режима запуска (браузер / PWA).
+- sweeping ECG (sinus rhythm) and SpO2 pleth wave with an erase gap;
+- heart rate ±10 buttons; the new rate applies from the next beat;
+- frames-per-second counter (target: steady 60);
+- beep on every QRS (enabled by a button, Safari requires a tap);
+- keep screen awake (Wake Lock; an installed PWA on iPad needs iPadOS 18.4+);
+- offline cache status and launch mode (browser / PWA).
 
-## Запуск на компьютере
+## Running locally
 
 ```bash
 flutter pub get
-flutter run -d chrome              # разработка с горячей перезагрузкой
-flutter test                       # тесты генераторов кривых
+flutter run -d chrome              # development with hot reload
+flutter test                       # unit tests
+flutter analyze
 ```
 
-Посмотреть на iPad в той же Wi‑Fi (без офлайна, т.к. service worker требует HTTPS):
+To look at it on an iPad on the same Wi-Fi (no offline mode, since service workers need HTTPS):
 
 ```bash
 flutter run -d web-server --web-hostname 0.0.0.0 --web-port 8080
-# на iPad открыть http://<IP компьютера>:8080
+# on the iPad open http://<computer IP>:8080
 ```
 
-## Сборка с офлайн-режимом
+## Offline build
 
 ```bash
 flutter build web --release --no-web-resources-cdn
@@ -38,51 +39,55 @@ rm -f build/web/flutter_service_worker.js
 npx workbox-cli@7 generateSW workbox-config.cjs
 ```
 
-- `--no-web-resources-cdn` кладёт движок CanvasKit внутрь сборки.
-- `web/flutter_bootstrap.js` всегда выбирает полный CanvasKit и не регистрирует устаревший service worker Flutter.
-- `workbox-config.cjs` кэширует только нужные файлы: около 9 МБ без сжатия, около 3,7 МБ по сети.
-- Шрифт Roboto (Apache 2.0) лежит в `assets/fonts`, чтобы Flutter не ходил за шрифтами в интернет. Не используйте в интерфейсе символы, которых нет в Roboto (эмодзи, ♥): за ними Flutter полезет в сеть.
+- `--no-web-resources-cdn` bundles the CanvasKit engine into the build.
+- `web/flutter_bootstrap.js` always selects the full CanvasKit and does not register Flutter's deprecated service worker.
+- `workbox-config.cjs` precaches only the files the app needs: about 9 MB uncompressed, about 3.5 MB over the network.
+- The Roboto font (Apache 2.0) lives in `assets/fonts` so Flutter never fetches fonts online. Do not use characters missing from Roboto (emoji, ♥) in the UI.
 
-## Выкладка на Cloudflare Pages (бесплатно)
+## Deploying to Cloudflare Pages (free)
 
-GitHub Actions (`.github/workflows/deploy.yml`) на каждый push в `main` запускает анализ, тесты, сборку и выкладку.
+GitHub Actions (`.github/workflows/deploy.yml`) runs analyze, tests and the build on every push and pull request, and deploys `main`.
 
-Один раз настроить:
+One-time setup:
 
-1. Зарегистрироваться на [dash.cloudflare.com](https://dash.cloudflare.com) (бесплатный план).
-2. Workers & Pages → Create → Pages → **Direct Upload**, имя проекта `resqsim`. Загрузить можно любой пустой файл, дальше выкладывает Actions.
-3. My Profile → API Tokens → Create Token → шаблон **Edit Cloudflare Workers** (или свой с правом *Cloudflare Pages: Edit*).
-4. В репозитории GitHub: Settings → Secrets and variables → Actions → добавить `CLOUDFLARE_API_TOKEN` и `CLOUDFLARE_ACCOUNT_ID` (ID аккаунта виден справа на главной Cloudflare).
+1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com) (free plan).
+2. Workers & Pages → Create → Pages → **Direct Upload**, project name `resqsim`. Upload any placeholder file; Actions deploys from then on.
+3. My Profile → API Tokens → Create Token → **Edit Cloudflare Workers** template (or a custom token with *Cloudflare Pages: Edit*).
+4. In GitHub: Settings → Secrets and variables → Actions → add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the account ID is shown on the Cloudflare dashboard).
 
-Без секретов сборка и тесты всё равно проходят, шаг выкладки просто пропускается.
+Without the secrets the build and tests still run; only the deploy step is skipped.
 
-## Установка на iPad
+## Installing on an iPad
 
-1. При наличии интернета открыть `https://resqsim.pages.dev` в Safari.
-2. «Поделиться» → «На экран Домой».
-3. Запустить с иконки, дождаться «офлайн: готово» в правом верхнем углу.
-4. Включить авиарежим и запустить снова — должно работать.
-5. Для занятий: «Гид-доступ» в настройках универсального доступа.
+1. With internet, open `https://resqsim.pages.dev` in Safari.
+2. Share → Add to Home Screen.
+3. Launch from the icon and wait for "офлайн: готово" in the top-right corner.
+4. Turn on Airplane Mode and launch again: it must still work.
+5. For classes: enable Guided Access in Accessibility settings.
 
-## Чек-лист проверки на iPad (неделя 1)
+## Week 1 iPad checklist
 
-- [ ] Время от касания иконки до кривых: ___ с
-- [ ] Кадры в секунду: ___ (цель 60)
-- [ ] Запуск в авиарежиме работает
-- [ ] Звук пищит на каждый QRS после «Звук: вкл»
-- [ ] «Не гасить экран» срабатывает в PWA
-- [ ] Модель iPad и версия iPadOS: ___
+- [ ] Time from tapping the icon to moving traces: ___ s
+- [ ] Frames per second: ___ (target 60)
+- [ ] Launch works in Airplane Mode
+- [ ] Beep on every QRS after "Звук: вкл"
+- [ ] "Не гасить экран" works in the PWA
+- [ ] iPad model and iPadOS version: ___
 
-Если на самом слабом учебном iPad тормозит или не стартует офлайн — переходим на план на TypeScript.
+If the weakest training iPad stutters or does not start offline, we switch to the TypeScript plan.
 
-## Структура
+## Project layout
 
 ```
 lib/
-  engine/     чистый Dart без Flutter: генераторы кривых, потом состояние пациента и сценарии
-  ui/         виджеты монитора (бегущая кривая на CustomPainter)
-  platform/   мостик к браузеру: звук, Wake Lock, офлайн-статус
-  main.dart   тестовый экран недели 1
-test/         unit-тесты движка
-web/          index.html, загрузчик, манифест PWA, заголовки Cloudflare
+  engine/     pure Dart, no Flutter: waveform generators, later patient state and scenarios
+  ui/         monitor widgets (sweeping trace on CustomPainter)
+  platform/   browser bridge: sound, Wake Lock, offline status
+  main.dart   week 1 test screen
+test/         unit tests
+web/          index.html, loader, PWA manifest, Cloudflare headers
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): English descriptions, one branch per feature, no merges to `main` without the owner's approval, tests for every change.

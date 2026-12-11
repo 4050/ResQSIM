@@ -1,12 +1,12 @@
 name: resqsim
-description: "ResQSim — учебный симулятор монитора пациента (Flutter Web PWA)."
+description: "ResQSim: training patient-monitor simulator (Flutter Web PWA)."
 publish_to: 'none'
 version: 0.1.0+1
 
 environment:
   sdk: ^3.14.3
 
-# Каждая новая зависимость — осознанное решение: следим за весом сборки.
+# Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
   flutter:
     sdk: flutter
@@ -18,7 +18,7 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 
 flutter:
-  # Material не используем: интерфейс монитора свой, так легче сборка.
+  # No Material: the monitor UI is custom, which keeps the build lighter.
   uses-material-design: false
   fonts:
     - family: Roboto

@@ -1,4 +1,4 @@
-# Cloudflare Pages: эти файлы всегда перепроверять, чтобы iPad получал обновления.
+# Cloudflare Pages: always revalidate these files so iPads pick up new deploys.
 /index.html
   Cache-Control: no-cache
 /flutter_bootstrap.js

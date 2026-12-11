@@ -1,11 +1,11 @@
-// Генерация service worker для офлайн-работы.
-// Flutter больше не создаёт его сам, поэтому кэш собираем Workbox.
-// Запуск после `flutter build web`: npx workbox-cli generateSW workbox-config.cjs
+// Service worker generation for offline use.
+// Flutter no longer generates one, so Workbox builds the cache.
+// Run after `flutter build web`: npx workbox-cli generateSW workbox-config.cjs
 module.exports = {
   globDirectory: 'build/web/',
-  // Только то, что реально грузит приложение. Варианты движка skwasm/chromium/
-  // webparagraph/wimp не нужны: web/flutter_bootstrap.js всегда выбирает
-  // полный CanvasKit. Иначе в кэш попало бы ~40 МБ вместо ~10.
+  // Only what the app actually loads. The skwasm/chromium/webparagraph/wimp
+  // engine variants are not needed: web/flutter_bootstrap.js always picks the
+  // full CanvasKit. Otherwise ~40 MB would be cached instead of ~9.
   globPatterns: [
     'index.html',
     'manifest.json',
@@ -19,9 +19,9 @@ module.exports = {
     'assets/**/*',
     'icons/*.png',
   ],
-  // Лицензии сторонних пакетов грузятся только по запросу, в кэш не кладём.
+  // Third-party licenses load only on demand; keep them out of the cache.
   globIgnores: ['assets/NOTICES'],
-  // CanvasKit весит около 7 МБ без сжатия — поднимаем лимит, иначе он не попадёт в кэш.
+  // CanvasKit is ~7 MB uncompressed; raise the limit so it gets cached.
   maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
   swDest: 'build/web/sw.js',
   navigateFallback: 'index.html',

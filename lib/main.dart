@@ -32,8 +32,8 @@ class ResQSimApp extends StatelessWidget {
   }
 }
 
-/// Неделя 1: тестовый экран монитора для проверки Flutter Web на iPad.
-/// Бегущие ЭКГ и SpO2, счётчик кадров, звук, «не гасить экран», офлайн-статус.
+/// Week 1: test monitor screen for checking Flutter Web on iPad.
+/// Sweeping ECG and SpO2, FPS counter, sound, wake lock, offline status.
 class MonitorScreen extends StatefulWidget {
   const MonitorScreen({super.key});
 
@@ -69,14 +69,14 @@ class _MonitorScreenState extends State<MonitorScreen>
       Future.delayed(const Duration(milliseconds: 120), () => _beat.value = false);
     };
     _ticker = createTicker(_onTick)..start();
-    // Офлайн-статус меняется, когда service worker берёт страницу под контроль.
+    // Offline status changes once the service worker takes control of the page.
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => setState(() {}));
   }
 
   void _onTick(Duration elapsed) {
     var dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
-    if (dt > 0.1) dt = 0.1; // после сворачивания вкладки не догоняем секунды
+    if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
 
     _carry += dt * _sampleRate;
     final count = _carry.floor();
@@ -180,8 +180,8 @@ class _MonitorScreenState extends State<MonitorScreen>
             if (heart)
               ValueListenableBuilder<bool>(
                 valueListenable: _beat,
-                // Индикатор пульса рисуем сами: символ ♥ отсутствует в шрифте,
-                // и Flutter полез бы за эмодзи-шрифтом в интернет.
+                // Pulse indicator is drawn, not a glyph: ♥ is missing from the bundled
+                // font, and Flutter would fetch an emoji font from the internet.
                 builder: (_, on, _) => Container(
                   margin: const EdgeInsets.only(left: 10),
                   width: 12,
@@ -221,7 +221,7 @@ class _MonitorScreenState extends State<MonitorScreen>
           _Button(_browser.wakeLockActive ? 'Экран не гаснет' : 'Не гасить экран', () async {
             final ok = await _browser.requestWakeLock();
             if (mounted) setState(() {});
-            if (!ok) debugPrint('Wake Lock недоступен');
+            if (!ok) debugPrint('Wake Lock unavailable');
           }),
         ],
       ),
@@ -229,7 +229,7 @@ class _MonitorScreenState extends State<MonitorScreen>
   }
 }
 
-/// Простая кнопка без Material: крупная зона касания для iPad.
+/// Plain button without Material: large touch target for iPad.
 class _Button extends StatelessWidget {
   const _Button(this.label, this.onTap);
 

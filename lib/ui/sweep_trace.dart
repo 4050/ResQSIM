@@ -2,8 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
-/// Кольцевой буфер «бегущей» кривой: новые отсчёты пишутся поверх старых
-/// слева направо, перед пером идёт стирающая полоса — как на мониторе.
+/// Ring buffer for a sweeping trace: new samples overwrite old ones left to
+/// right, with an erase gap ahead of the pen, like a real monitor.
 class SweepBuffer extends ChangeNotifier {
   SweepBuffer({required this.length, this.min = -1, this.max = 1})
       : values = Float32List(length);
@@ -26,7 +26,7 @@ class SweepBuffer extends ChangeNotifier {
     }
   }
 
-  /// Сообщить художнику, что пора перерисовать (раз за кадр).
+  /// Tells the painter to repaint (once per frame).
   void commit() => notifyListeners();
 }
 
@@ -53,14 +53,14 @@ class SweepPainter extends CustomPainter {
       ..strokeWidth = 2
       ..strokeJoin = StrokeJoin.round;
 
-    // Свежая часть: от 0 до пера.
+    // Fresh part: from 0 to the pen.
     final fresh = Path();
     for (var i = 0; i < b.writeIndex; i++) {
       i == 0 ? fresh.moveTo(0, y(0)) : fresh.lineTo(i * dx, y(i));
     }
     canvas.drawPath(fresh, paint);
 
-    // Старая часть: от конца стирающей полосы до правого края.
+    // Old part: from the end of the erase gap to the right edge.
     if (b.filledOnce) {
       final start = b.writeIndex + gap;
       if (start < n) {
@@ -78,7 +78,7 @@ class SweepPainter extends CustomPainter {
       old.buffer != buffer || old.color != color;
 }
 
-/// Готовый виджет кривой с подписью канала.
+/// Trace widget with a channel label.
 class SweepTrace extends StatelessWidget {
   const SweepTrace({
     super.key,
