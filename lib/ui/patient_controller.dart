@@ -1,24 +1,29 @@
 import 'package:flutter/foundation.dart';
 
 import '../engine/patient.dart';
+import 'patient_source.dart';
 
 /// Wraps the engine's [Patient] for the UI: notifies listeners after every
 /// instructor action at once, and while time runs at most every
 /// [refreshInterval], so numbers update a few times a second instead of
 /// rebuilding widgets on every frame.
-class PatientController extends ChangeNotifier {
+class PatientController extends ChangeNotifier implements PatientSource {
   PatientController({Patient? patient, this.refreshInterval = const Duration(milliseconds: 250)})
-      : patient = patient ?? Patient();
+    : patient = patient ?? Patient();
 
   final Patient patient;
   final Duration refreshInterval;
   Duration _sinceNotify = Duration.zero;
 
+  @override
   VitalSigns get vitals => patient.vitals;
+  @override
   bool get paused => patient.paused;
+  @override
   Duration get elapsed => patient.elapsed;
 
   /// Called once per frame by the monitor.
+  @override
   void advance(Duration dt) {
     if (patient.paused) return;
     patient.advance(dt);

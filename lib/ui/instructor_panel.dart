@@ -30,12 +30,14 @@ class InstructorPanel extends StatefulWidget {
     this.onClose,
     this.onChangeRole,
     this.showMirror = true,
+    this.devices,
   });
 
   final PatientController controller;
 
   /// The students' waveforms, mirrored at the top of the panel.
   final MonitorFeed feed;
+
   /// Hides the panel; null when the panel is always shown.
   final VoidCallback? onClose;
 
@@ -45,6 +47,9 @@ class InstructorPanel extends StatefulWidget {
   /// Whether to show the small copy of the monitor at the top. Not needed
   /// when the full monitor is already next to the panel.
   final bool showMirror;
+
+  /// Linked devices and their Connect buttons, shown under the header.
+  final Widget? devices;
 
   @override
   State<InstructorPanel> createState() => _InstructorPanelState();
@@ -80,8 +85,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
     }
   }
 
-  bool get _hasChanges =>
-      Vital.values.any((v) => _pending[v] != _c.patient.targetOf(v).roundToDouble());
+  bool get _hasChanges => Vital.values.any((v) => _pending[v] != _c.patient.targetOf(v).roundToDouble());
 
   void _setPending(Vital vital, double value) {
     setState(() {
@@ -130,18 +134,20 @@ class _InstructorPanelState extends State<InstructorPanel> {
           children: [
             _header(),
             const SizedBox(height: 6),
-            if (widget.showMirror) ...[
-              MiniMonitor(controller: _c, feed: widget.feed),
-              const SizedBox(height: 6),
-            ],
+            if (widget.showMirror) ...[MiniMonitor(controller: _c, feed: widget.feed), const SizedBox(height: 6)],
+            if (widget.devices != null) ...[widget.devices!, const SizedBox(height: 6)],
             for (final v in Vital.values) _vitalRow(v),
             const SizedBox(height: 4),
             _transitionRow(),
             Row(
               children: [
                 Expanded(
-                  child: AppButton(strings.apply, _hasChanges ? _apply : null,
-                      key: const Key('apply'), selected: _hasChanges),
+                  child: AppButton(
+                    strings.apply,
+                    _hasChanges ? _apply : null,
+                    key: const Key('apply'),
+                    selected: _hasChanges,
+                  ),
                 ),
               ],
             ),
@@ -159,12 +165,13 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _header() {
     return Row(
       children: [
-        Text(strings.instructorTitle,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        Text(strings.instructorTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(width: 12),
-        Text(formatClock(_c.elapsed),
-            key: const Key('clock'),
-            style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor)),
+        Text(
+          formatClock(_c.elapsed),
+          key: const Key('clock'),
+          style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor),
+        ),
         const Spacer(),
         if (widget.onClose != null) AppButton(strings.close, widget.onClose, minWidth: 90),
       ],
@@ -177,38 +184,39 @@ class _InstructorPanelState extends State<InstructorPanel> {
     final changed = pending != _c.patient.targetOf(vital).roundToDouble();
     return Row(
       children: [
-        SizedBox(
-          width: 110,
-          child: Text(strings.vitalName(vital), style: const TextStyle(fontSize: 14)),
-        ),
+        SizedBox(width: 110, child: Text(strings.vitalName(vital), style: const TextStyle(fontSize: 14))),
         SizedBox(
           width: 40,
-          child: Text('$current',
-              key: Key('current.${vital.name}'),
-              textAlign: TextAlign.right,
-              style: const TextStyle(fontSize: 14, color: dimColor)),
-        ),
-        AppButton('−', () => _setPending(vital, _pending[vital]! - vital.step),
-            key: Key('minus.${vital.name}'), minWidth: 44),
-        Expanded(
-          child: ValueSlider(
-            value: pending,
-            min: vital.min,
-            max: vital.max,
-            onChanged: (x) => _setPending(vital, x),
+          child: Text(
+            '$current',
+            key: Key('current.${vital.name}'),
+            textAlign: TextAlign.right,
+            style: const TextStyle(fontSize: 14, color: dimColor),
           ),
         ),
-        AppButton('+', () => _setPending(vital, _pending[vital]! + vital.step),
-            key: Key('plus.${vital.name}'), minWidth: 44),
+        AppButton(
+          '−',
+          () => _setPending(vital, _pending[vital]! - vital.step),
+          key: Key('minus.${vital.name}'),
+          minWidth: 44,
+        ),
+        Expanded(
+          child: ValueSlider(value: pending, min: vital.min, max: vital.max, onChanged: (x) => _setPending(vital, x)),
+        ),
+        AppButton(
+          '+',
+          () => _setPending(vital, _pending[vital]! + vital.step),
+          key: Key('plus.${vital.name}'),
+          minWidth: 44,
+        ),
         SizedBox(
           width: 44,
-          child: Text('${pending.round()}',
-              key: Key('pending.${vital.name}'),
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: changed ? accentColor : null)),
+          child: Text(
+            '${pending.round()}',
+            key: Key('pending.${vital.name}'),
+            textAlign: TextAlign.right,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: changed ? accentColor : null),
+          ),
         ),
       ],
     );
@@ -220,8 +228,13 @@ class _InstructorPanelState extends State<InstructorPanel> {
         SizedBox(width: 110, child: Text(strings.transition, style: const TextStyle(fontSize: 14))),
         for (final d in transitionChoices)
           Expanded(
-            child: AppButton(strings.duration(d), () => setState(() => _over = d),
-                key: Key('over.${d.inSeconds}'), selected: d == _over, minWidth: 0),
+            child: AppButton(
+              strings.duration(d),
+              () => setState(() => _over = d),
+              key: Key('over.${d.inSeconds}'),
+              selected: d == _over,
+              minWidth: 0,
+            ),
           ),
       ],
     );
@@ -231,17 +244,19 @@ class _InstructorPanelState extends State<InstructorPanel> {
     return Row(
       children: [
         Expanded(
-          child: AppButton(_c.paused ? strings.resume : strings.pause, _c.togglePause,
-              key: const Key('pause'), selected: _c.paused, minWidth: 0),
+          child: AppButton(
+            _c.paused ? strings.resume : strings.pause,
+            _c.togglePause,
+            key: const Key('pause'),
+            selected: _c.paused,
+            minWidth: 0,
+          ),
         ),
         Expanded(child: AppButton(strings.note, _startNote, key: const Key('note'), minWidth: 0)),
-        Expanded(
-          child: AppButton(strings.resetSession, _newSession, key: const Key('reset'), minWidth: 0),
-        ),
+        Expanded(child: AppButton(strings.resetSession, _newSession, key: const Key('reset'), minWidth: 0)),
         if (widget.onChangeRole != null)
           Expanded(
-            child: AppButton(strings.changeRole, widget.onChangeRole,
-                key: const Key('changeRole'), minWidth: 0),
+            child: AppButton(strings.changeRole, widget.onChangeRole, key: const Key('changeRole'), minWidth: 0),
           ),
       ],
     );
@@ -267,8 +282,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
                     ListenableBuilder(
                       listenable: _noteText,
                       builder: (_, _) => _noteText.text.isEmpty
-                          ? Text(strings.notePlaceholder,
-                              style: const TextStyle(color: dimColor, fontSize: 16))
+                          ? Text(strings.notePlaceholder, style: const TextStyle(color: dimColor, fontSize: 16))
                           : const SizedBox.shrink(),
                     ),
                     EditableText(
@@ -289,12 +303,21 @@ class _InstructorPanelState extends State<InstructorPanel> {
         Row(
           children: [
             Expanded(
-              child: AppButton(strings.saveNote, () => _finishNote(save: true),
-                  key: const Key('saveNote'), selected: true, minWidth: 0),
+              child: AppButton(
+                strings.saveNote,
+                () => _finishNote(save: true),
+                key: const Key('saveNote'),
+                selected: true,
+                minWidth: 0,
+              ),
             ),
             Expanded(
-              child: AppButton(strings.cancel, () => _finishNote(save: false),
-                  key: const Key('cancelNote'), minWidth: 0),
+              child: AppButton(
+                strings.cancel,
+                () => _finishNote(save: false),
+                key: const Key('cancelNote'),
+                minWidth: 0,
+              ),
             ),
           ],
         ),
@@ -334,17 +357,19 @@ class MiniMonitor extends StatelessWidget {
     final v = controller.vitals;
     String r(Vital x) => v[x].round().toString();
     Widget number(String label, String value, Color color, String key) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(label, style: TextStyle(color: color, fontSize: 12)),
-              Text(value,
-                  key: Key(key),
-                  style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w700)),
-            ],
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(color: color, fontSize: 12)),
+          Text(
+            value,
+            key: Key(key),
+            style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w700),
           ),
-        );
+        ],
+      ),
+    );
     return Container(
       key: const Key('miniMonitor'),
       height: 150,
@@ -361,9 +386,15 @@ class MiniMonitor extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Expanded(child: SweepTrace(buffer: feed.ecg, color: ecgColor, label: strings.ecgLead)),
-                    Expanded(child: SweepTrace(buffer: feed.pleth, color: plethColor, label: strings.pleth)),
-                    Expanded(child: SweepTrace(buffer: feed.co2, color: co2Color, label: strings.co2Trace)),
+                    Expanded(
+                      child: SweepTrace(buffer: feed.ecg, color: ecgColor, label: strings.ecgLead),
+                    ),
+                    Expanded(
+                      child: SweepTrace(buffer: feed.pleth, color: plethColor, label: strings.pleth),
+                    ),
+                    Expanded(
+                      child: SweepTrace(buffer: feed.co2, color: co2Color, label: strings.co2Trace),
+                    ),
                   ],
                 ),
               ),
@@ -383,8 +414,10 @@ class MiniMonitor extends StatelessWidget {
           ),
           if (controller.paused)
             Center(
-              child: Text(strings.paused,
-                  style: const TextStyle(color: simColor, fontSize: 24, fontWeight: FontWeight.w700)),
+              child: Text(
+                strings.paused,
+                style: const TextStyle(color: simColor, fontSize: 24, fontWeight: FontWeight.w700),
+              ),
             ),
         ],
       ),
@@ -394,8 +427,8 @@ class MiniMonitor extends StatelessWidget {
 
 /// Human-readable text of a log entry, in the current UI language.
 String logText(LogEntry e) => switch (e.kind) {
-      LogKind.vitalChange => strings.logVitalChange(e.vital!, '${e.value!.round()}', e.over!),
-      LogKind.paused => strings.logPaused,
-      LogKind.resumed => strings.logResumed,
-      LogKind.note => strings.logNote(e.text!),
-    };
+  LogKind.vitalChange => strings.logVitalChange(e.vital!, '${e.value!.round()}', e.over!),
+  LogKind.paused => strings.logPaused,
+  LogKind.resumed => strings.logResumed,
+  LogKind.note => strings.logNote(e.text!),
+};

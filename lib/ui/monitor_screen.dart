@@ -8,16 +8,19 @@ import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import 'controls.dart';
 import 'monitor_feed.dart';
-import 'patient_controller.dart';
+import 'patient_source.dart';
 import 'sweep_trace.dart';
 
 /// Patient monitor: ECG, pleth and CO2 traces plus HR, SpO2, NIBP, RR and
 /// EtCO2 numbers. Values come from [controller]; while the session is
 /// paused the traces stop and "PAUSED" is shown.
 class MonitorScreen extends StatefulWidget {
-  const MonitorScreen({super.key, required this.controller, required this.feed, this.browser});
+  const MonitorScreen({super.key, required this.controller, required this.feed, this.browser, this.badge});
 
-  final PatientController controller;
+  /// Small status shown next to the simulation label (e.g. link state).
+  final Widget? badge;
+
+  final PatientSource controller;
 
   /// Waveform buffers; the instructor's mirror paints the same ones.
   final MonitorFeed feed;
@@ -41,7 +44,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   Timer? _statusTimer;
   Timer? _beatTimer;
 
-  PatientController get _c => widget.controller;
+  PatientSource get _c => widget.controller;
 
   @override
   void initState() {
@@ -100,9 +103,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                       Expanded(
                         child: Column(
                           children: [
-                            Expanded(child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead)),
-                            Expanded(child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth)),
-                            Expanded(child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace)),
+                            Expanded(
+                              child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead),
+                            ),
+                            Expanded(
+                              child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth),
+                            ),
+                            Expanded(
+                              child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace),
+                            ),
                           ],
                         ),
                       ),
@@ -133,22 +142,27 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          Text(strings.simulationLabel,
-              style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16)),
+          Text(
+            strings.simulationLabel,
+            style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+          ),
           const SizedBox(width: 16),
+          if (widget.badge != null) widget.badge!,
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: _fps,
-            builder: (_, fps, _) => Text(strings.fps(fps),
-                style: TextStyle(color: fps >= 55 ? ecgColor : simColor, fontSize: 14)),
+            builder: (_, fps, _) =>
+                Text(strings.fps(fps), style: TextStyle(color: fps >= 55 ? ecgColor : simColor, fontSize: 14)),
           ),
           const SizedBox(width: 16),
           Flexible(
-            child: Text('$mode · $offline',
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.fade,
-                style: const TextStyle(color: dimColor, fontSize: 14)),
+            child: Text(
+              '$mode · $offline',
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.fade,
+              style: const TextStyle(color: dimColor, fontSize: 14),
+            ),
           ),
         ],
       ),
@@ -163,10 +177,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       children: [
         Expanded(flex: 3, child: _vital(strings.heartRate, r(Vital.heartRate), ecgColor, heart: true)),
         Expanded(flex: 3, child: _vital(strings.spo2, r(Vital.spo2), plethColor)),
-        Expanded(
-          flex: 2,
-          child: _vital(strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor),
-        ),
+        Expanded(flex: 2, child: _vital(strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor)),
         Expanded(
           flex: 2,
           child: Row(
@@ -186,33 +197,38 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(children: [
-            Flexible(
-              child: Text(name,
-                  maxLines: 1, softWrap: false, overflow: TextOverflow.fade,
-                  style: TextStyle(color: color, fontSize: 14)),
-            ),
-            if (heart)
-              ValueListenableBuilder<bool>(
-                valueListenable: _beat,
-                // Pulse indicator is drawn, not a glyph: a heart symbol is missing
-                // from the bundled font, and Flutter would fetch an emoji font online.
-                builder: (_, on, _) => Container(
-                  margin: const EdgeInsets.only(left: 10),
-                  width: 12,
-                  height: 12,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: on ? color : const Color(0x00000000),
-                  ),
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: TextStyle(color: color, fontSize: 14),
                 ),
               ),
-          ]),
+              if (heart)
+                ValueListenableBuilder<bool>(
+                  valueListenable: _beat,
+                  // Pulse indicator is drawn, not a glyph: a heart symbol is missing
+                  // from the bundled font, and Flutter would fetch an emoji font online.
+                  builder: (_, on, _) => Container(
+                    margin: const EdgeInsets.only(left: 10),
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: on ? color : const Color(0x00000000)),
+                  ),
+                ),
+            ],
+          ),
           Expanded(
             child: FittedBox(
               alignment: Alignment.centerLeft,
-              child: Text(value,
-                  style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 96)),
+              child: Text(
+                value,
+                style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 96),
+              ),
             ),
           ),
         ],
@@ -253,8 +269,10 @@ class _PausedBanner extends StatelessWidget {
           border: Border.all(color: simColor, width: 2),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Text(strings.paused,
-            style: const TextStyle(color: simColor, fontSize: 48, fontWeight: FontWeight.w700)),
+        child: Text(
+          strings.paused,
+          style: const TextStyle(color: simColor, fontSize: 48, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

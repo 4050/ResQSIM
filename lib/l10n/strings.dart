@@ -4,6 +4,7 @@
 // English is the only language for now; Ukrainian will be added as another
 // implementation of [AppStrings] (no extra packages, to keep the build small).
 
+import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
 
 abstract class AppStrings {
@@ -42,6 +43,32 @@ abstract class AppStrings {
   String get roleInstructorHint;
   String get changeRole;
 
+  // Linking devices.
+  String get devicesTitle;
+  String deviceName(LinkRole role);
+  String get comingLater;
+  String get connect;
+  String get linkConnected;
+  String get linkNotConnected;
+  String get linkLost;
+  String get connectToInstructor;
+  String get disconnect;
+  String get controlledByInstructor;
+  String get versionMismatch;
+  String get pairingStarting;
+  String pairingShowOffer(LinkRole device);
+  String get pairingScanAnswerButton;
+  String get pairingScanOffer;
+  String pairingScanAnswer(LinkRole device);
+  String get pairingShowAnswer;
+  String get pairingConnecting;
+  String get pairingConnected;
+  String get pairingWrongCode;
+  String get pairingCameraDenied;
+  String get pairingTimeout;
+  String get pairingUnsupported;
+  String get retry;
+
   // Instructor panel.
   String get instructorTitle;
   String get close;
@@ -71,54 +98,78 @@ abstract class AppStrings {
 
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
-        'simulationLabel': simulationLabel,
-        'heartRate': heartRate,
-        'spo2': spo2,
-        'nibp': nibp,
-        'respRate': respRate,
-        'etco2': etco2,
-        'ecgLead': ecgLead,
-        'pleth': pleth,
-        'co2Trace': co2Trace,
-        'paused': paused,
-        'fps': fps(60),
-        'offlineReady': offlineReady,
-        'offlineNotReady': offlineNotReady,
-        'modePwa': modePwa,
-        'modeBrowser': modeBrowser,
-        'soundOn': soundOn,
-        'soundOff': soundOff,
-        'keepScreenOn': keepScreenOn,
-        'screenKeptOn': screenKeptOn,
-        'roleTitle': roleTitle,
-        'roleMonitor': roleMonitor,
-        'roleMonitorHint': roleMonitorHint,
-        'roleInstructor': roleInstructor,
-        'roleInstructorHint': roleInstructorHint,
-        'changeRole': changeRole,
-        'instructorTitle': instructorTitle,
-        'close': close,
-        'apply': apply,
-        'pause': pause,
-        'resume': resume,
-        'resetSession': resetSession,
-        'note': note,
-        'saveNote': saveNote,
-        'cancel': cancel,
-        'notePlaceholder': notePlaceholder,
-        'transition': transition,
-        'sessionLog': sessionLog,
-        'logEmpty': logEmpty,
-        for (final v in Vital.values) 'vitalName.${v.name}': vitalName(v),
-        'duration.zero': duration(Duration.zero),
-        'duration.30s': duration(const Duration(seconds: 30)),
-        'duration.2min': duration(const Duration(minutes: 2)),
-        'logVitalChange': logVitalChange(Vital.heartRate, '120', const Duration(seconds: 30)),
-        'logVitalChange.now': logVitalChange(Vital.spo2, '90', Duration.zero),
-        'logPaused': logPaused,
-        'logResumed': logResumed,
-        'logNote': logNote('text'),
-      };
+    'simulationLabel': simulationLabel,
+    'heartRate': heartRate,
+    'spo2': spo2,
+    'nibp': nibp,
+    'respRate': respRate,
+    'etco2': etco2,
+    'ecgLead': ecgLead,
+    'pleth': pleth,
+    'co2Trace': co2Trace,
+    'paused': paused,
+    'fps': fps(60),
+    'offlineReady': offlineReady,
+    'offlineNotReady': offlineNotReady,
+    'modePwa': modePwa,
+    'modeBrowser': modeBrowser,
+    'soundOn': soundOn,
+    'soundOff': soundOff,
+    'keepScreenOn': keepScreenOn,
+    'screenKeptOn': screenKeptOn,
+    'roleTitle': roleTitle,
+    'roleMonitor': roleMonitor,
+    'roleMonitorHint': roleMonitorHint,
+    'roleInstructor': roleInstructor,
+    'roleInstructorHint': roleInstructorHint,
+    'changeRole': changeRole,
+    'devicesTitle': devicesTitle,
+    for (final r in LinkRole.values) 'deviceName.${r.name}': deviceName(r),
+    'comingLater': comingLater,
+    'connect': connect,
+    'linkConnected': linkConnected,
+    'linkNotConnected': linkNotConnected,
+    'linkLost': linkLost,
+    'connectToInstructor': connectToInstructor,
+    'disconnect': disconnect,
+    'controlledByInstructor': controlledByInstructor,
+    'versionMismatch': versionMismatch,
+    'pairingStarting': pairingStarting,
+    'pairingShowOffer': pairingShowOffer(LinkRole.monitor),
+    'pairingScanAnswerButton': pairingScanAnswerButton,
+    'pairingScanOffer': pairingScanOffer,
+    'pairingScanAnswer': pairingScanAnswer(LinkRole.monitor),
+    'pairingShowAnswer': pairingShowAnswer,
+    'pairingConnecting': pairingConnecting,
+    'pairingConnected': pairingConnected,
+    'pairingWrongCode': pairingWrongCode,
+    'pairingCameraDenied': pairingCameraDenied,
+    'pairingTimeout': pairingTimeout,
+    'pairingUnsupported': pairingUnsupported,
+    'retry': retry,
+    'instructorTitle': instructorTitle,
+    'close': close,
+    'apply': apply,
+    'pause': pause,
+    'resume': resume,
+    'resetSession': resetSession,
+    'note': note,
+    'saveNote': saveNote,
+    'cancel': cancel,
+    'notePlaceholder': notePlaceholder,
+    'transition': transition,
+    'sessionLog': sessionLog,
+    'logEmpty': logEmpty,
+    for (final v in Vital.values) 'vitalName.${v.name}': vitalName(v),
+    'duration.zero': duration(Duration.zero),
+    'duration.30s': duration(const Duration(seconds: 30)),
+    'duration.2min': duration(const Duration(minutes: 2)),
+    'logVitalChange': logVitalChange(Vital.heartRate, '120', const Duration(seconds: 30)),
+    'logVitalChange.now': logVitalChange(Vital.spo2, '90', Duration.zero),
+    'logPaused': logPaused,
+    'logResumed': logResumed,
+    'logNote': logNote('text'),
+  };
 }
 
 class EnStrings extends AppStrings {
@@ -181,6 +232,62 @@ class EnStrings extends AppStrings {
   String get changeRole => 'Change role';
 
   @override
+  String get devicesTitle => 'Devices';
+  @override
+  String deviceName(LinkRole role) => switch (role) {
+    LinkRole.instructor => 'Instructor tablet',
+    LinkRole.monitor => 'Patient monitor',
+    LinkRole.ventilator => 'Ventilator',
+  };
+  @override
+  String get comingLater => 'coming later';
+  @override
+  String get connect => 'Connect';
+  @override
+  String get linkConnected => 'connected';
+  @override
+  String get linkNotConnected => 'not connected';
+  @override
+  String get linkLost => 'link lost';
+  @override
+  String get connectToInstructor => 'Connect to instructor';
+  @override
+  String get disconnect => 'Disconnect';
+  @override
+  String get controlledByInstructor => 'Controlled by the instructor tablet';
+  @override
+  String get versionMismatch => 'Different app versions: update both iPads.';
+  @override
+  String get pairingStarting => 'Allow the camera: it reads the code on the other iPad.';
+  @override
+  String pairingShowOffer(LinkRole device) =>
+      'On the ${deviceName(device).toLowerCase()} iPad: open the instructor panel, '
+      'tap "$connectToInstructor" and point its camera at this code.';
+  @override
+  String get pairingScanAnswerButton => 'Next: scan its code';
+  @override
+  String get pairingScanOffer => 'Point the camera at the code on the instructor tablet.';
+  @override
+  String pairingScanAnswer(LinkRole device) =>
+      'Point the camera at the code on the ${deviceName(device).toLowerCase()} iPad.';
+  @override
+  String get pairingShowAnswer => 'Show this code to the instructor tablet camera.';
+  @override
+  String get pairingConnecting => 'Connecting...';
+  @override
+  String get pairingConnected => 'Connected';
+  @override
+  String get pairingWrongCode => 'That is not the right code.';
+  @override
+  String get pairingCameraDenied => 'No camera access. Allow it in Settings, Safari, Camera.';
+  @override
+  String get pairingTimeout => 'Could not connect. Both iPads must be on the same Wi-Fi.';
+  @override
+  String get pairingUnsupported => 'This browser cannot link devices.';
+  @override
+  String get retry => 'Try again';
+
+  @override
   String get instructorTitle => 'Instructor';
   @override
   String get close => 'Close';
@@ -209,13 +316,13 @@ class EnStrings extends AppStrings {
 
   @override
   String vitalName(Vital vital) => switch (vital) {
-        Vital.heartRate => 'HR /min',
-        Vital.spo2 => 'SpO2 %',
-        Vital.systolic => 'NIBP sys',
-        Vital.diastolic => 'NIBP dia',
-        Vital.respRate => 'RR /min',
-        Vital.etco2 => 'EtCO2 mmHg',
-      };
+    Vital.heartRate => 'HR /min',
+    Vital.spo2 => 'SpO2 %',
+    Vital.systolic => 'NIBP sys',
+    Vital.diastolic => 'NIBP dia',
+    Vital.respRate => 'RR /min',
+    Vital.etco2 => 'EtCO2 mmHg',
+  };
 
   @override
   String duration(Duration d) {
@@ -226,10 +333,9 @@ class EnStrings extends AppStrings {
   }
 
   @override
-  String logVitalChange(Vital vital, String value, Duration over) =>
-      over <= Duration.zero
-          ? '${vitalName(vital)} set to $value'
-          : '${vitalName(vital)} to $value over ${duration(over)}';
+  String logVitalChange(Vital vital, String value, Duration over) => over <= Duration.zero
+      ? '${vitalName(vital)} set to $value'
+      : '${vitalName(vital)} to $value over ${duration(over)}';
   @override
   String get logPaused => 'Paused';
   @override

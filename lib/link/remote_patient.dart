@@ -1,0 +1,84 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../engine/link_protocol.dart';
+import '../engine/patient.dart';
+import '../ui/patient_source.dart';
+import 'link_transport.dart';
+
+/// Monitor side of the link: shows the patient state sent by the instructor
+/// tablet. Until the first state arrives it shows the default patient.
+class RemotePatient extends ChangeNotifier implements PatientSource {
+  RemotePatient(this.transport) {
+    _subs = [
+      transport.messages.listen(_onMessage),
+      transport.connection.listen((up) {
+        if (up) _sayHello();
+        notifyListeners();
+      }),
+    ];
+    if (transport.isConnected) _sayHello();
+  }
+
+  final LinkTransport transport;
+  late final List<StreamSubscription<Object?>> _subs;
+
+  VitalSigns _vitals = VitalSigns.initial();
+  bool _paused = false;
+  Duration _elapsed = Duration.zero;
+  int _lastSeq = -1;
+  bool _versionMismatch = false;
+
+  @override
+  VitalSigns get vitals => _vitals;
+  @override
+  bool get paused => _paused;
+  @override
+  Duration get elapsed => _elapsed;
+
+  bool get isConnected => transport.isConnected;
+
+  /// True once any state arrived from the instructor.
+  bool get hasState => _lastSeq >= 0;
+
+  /// The instructor runs an incompatible app version.
+  bool get versionMismatch => _versionMismatch;
+
+  /// Time runs on the instructor tablet; nothing to do here.
+  @override
+  void advance(Duration dt) {}
+
+  void _sayHello() => transport.send(const HelloMessage(role: LinkRole.monitor).encode());
+
+  void _onMessage(String text) {
+    final LinkMessage msg;
+    try {
+      msg = LinkMessage.decode(text);
+    } on FormatException catch (e) {
+      debugPrint('Ignoring bad link message: ${e.message}');
+      return;
+    }
+    switch (msg) {
+      case HelloMessage(:final isCompatible):
+        _versionMismatch = !isCompatible;
+        notifyListeners();
+      case StateMessage():
+        // A new session on the instructor restarts numbering at 0.
+        if (msg.seq <= _lastSeq && msg.seq != 0) return;
+        _lastSeq = msg.seq;
+        _vitals = msg.vitals;
+        _paused = msg.paused;
+        _elapsed = msg.elapsed;
+        notifyListeners();
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final s in _subs) {
+      s.cancel();
+    }
+    super.dispose();
+  }
+}
