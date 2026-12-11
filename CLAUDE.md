@@ -1,20 +1,28 @@
-# ResQSim — правила проекта
+# ResQSim: project rules for AI assistants
 
-Учебный симулятор монитора пациента/дефибриллятора (позже ИВЛ) для iPad. Flutter Web PWA, офлайн. Разработчик один, бюджет 0. Общение и комментарии в коде — на русском.
+Training patient monitor / defibrillator simulator (ventilator later) for iPad. Flutter Web PWA, works offline. One developer, zero budget. Talk to the owner in Russian; everything written into the repository is in English (see `CONTRIBUTING.md`).
 
-## Главные правила
+## Git workflow (mandatory)
 
-- **Вес сборки.** Не добавлять пакеты без явного согласия. Material не подключён (`uses-material-design: false`), UI на `package:flutter/widgets.dart`.
-- **Офлайн.** Никаких запросов в интернет во время работы. Только шрифт Roboto из `assets/fonts`; не использовать символы вне Roboto (эмодзи, ♥ и т.п.). После изменений проверять сборку в офлайне.
-- **Движок отдельно.** `lib/engine/` — чистый Dart, без импорта Flutter и `package:web`. Всё, что считает физиологию, ритмы и сценарии, живёт там и покрыто тестами.
-- **Браузер только через `lib/platform/`.**
-- **Кривые** рисуются своими `CustomPainter` в `RepaintBoundary`, без библиотек графиков. Цель — 60 кадров/с на iPad.
-- **Товарные знаки.** Никаких названий, логотипов, цветовых схем, раскладок экранов и звуков corpuls, Hamilton, SkillQube и др. Свой дизайн.
-- **Метка «УЧЕБНЫЙ РЕЖИМ · SIMULATION»** на каждом экране.
-- **Медицинские значения** (формы волн, нормы, сценарии) не придумывать: помечать источник (ERC/AHA) или TODO для проверки врачом.
-- Лицензии зависимостей: только MIT / BSD / Apache.
+- Read and follow `CONTRIBUTING.md`.
+- Every new feature on its own branch (`feature/…`, `fix/…`, `docs/…`, `chore/…`) and a pull request.
+- **Never push or merge to `main` without explicit approval from the owner (@4050).**
+- Commit messages, PR titles and descriptions, code comments and docs in English. UI language is English for now (Ukrainian later): all user-facing strings go through `lib/l10n/strings.dart`, never inline.
+- Every change is covered by tests in the same PR. Run `flutter analyze` and `flutter test` before each commit.
 
-## Команды
+## Engineering rules
 
-- `flutter analyze` и `flutter test` перед каждым коммитом.
-- Сборка с офлайном — см. README, раздел «Сборка с офлайн-режимом».
+- **Build size.** Do not add packages without the owner's approval. Material is not included (`uses-material-design: false`); UI uses `package:flutter/widgets.dart`.
+- **Offline.** No network requests at runtime. Only the bundled Roboto font in `assets/fonts`; do not use characters missing from Roboto (emoji, ♥ etc.), or Flutter will fetch fallback fonts online. Check that the release build still works offline after changes.
+- **Engine is separate.** `lib/engine/` is pure Dart, with no imports of Flutter or `package:web`. Physiology, rhythms and scenarios live there and are unit-tested.
+- **Browser access only through `lib/platform/`.**
+- **Waveforms** are drawn with our own `CustomPainter` inside a `RepaintBoundary`, no charting libraries. Target 60 fps on iPad.
+- **Trademarks.** No names, logos, colour schemes, screen layouts or sounds of corpuls, Hamilton, SkillQube or other vendors. Own design only.
+- **"SIMULATION · TRAINING ONLY" label** (`strings.simulationLabel`) on every screen.
+- **Medical values** (waveform shapes, normal ranges, scenarios) are never invented: cite the source (ERC/AHA) or add a TODO for review by a clinician.
+- Dependency licences: MIT / BSD / Apache only.
+
+## Commands
+
+- `flutter analyze` and `flutter test` before every commit.
+- Offline release build: see README, "Offline build".

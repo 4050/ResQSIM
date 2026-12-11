@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'engine/waveforms.dart';
+import 'l10n/strings.dart';
 import 'platform/browser.dart';
 import 'ui/sweep_trace.dart';
 
@@ -32,8 +33,8 @@ class ResQSimApp extends StatelessWidget {
   }
 }
 
-/// Неделя 1: тестовый экран монитора для проверки Flutter Web на iPad.
-/// Бегущие ЭКГ и SpO2, счётчик кадров, звук, «не гасить экран», офлайн-статус.
+/// Week 1: test monitor screen for checking Flutter Web on iPad.
+/// Sweeping ECG and SpO2, FPS counter, sound, wake lock, offline status.
 class MonitorScreen extends StatefulWidget {
   const MonitorScreen({super.key});
 
@@ -69,14 +70,14 @@ class _MonitorScreenState extends State<MonitorScreen>
       Future.delayed(const Duration(milliseconds: 120), () => _beat.value = false);
     };
     _ticker = createTicker(_onTick)..start();
-    // Офлайн-статус меняется, когда service worker берёт страницу под контроль.
+    // Offline status changes once the service worker takes control of the page.
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) => setState(() {}));
   }
 
   void _onTick(Duration elapsed) {
     var dt = (elapsed - _last).inMicroseconds / 1e6;
     _last = elapsed;
-    if (dt > 0.1) dt = 0.1; // после сворачивания вкладки не догоняем секунды
+    if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
 
     _carry += dt * _sampleRate;
     final count = _carry.floor();
@@ -119,8 +120,8 @@ class _MonitorScreenState extends State<MonitorScreen>
                   Expanded(
                     child: Column(
                       children: [
-                        Expanded(child: SweepTrace(buffer: _ecg, color: _ecgColor, label: 'II')),
-                        Expanded(child: SweepTrace(buffer: _pleth, color: _plethColor, label: 'Pleth')),
+                        Expanded(child: SweepTrace(buffer: _ecg, color: _ecgColor, label: strings.ecgLead)),
+                        Expanded(child: SweepTrace(buffer: _pleth, color: _plethColor, label: strings.pleth)),
                       ],
                     ),
                   ),
@@ -136,18 +137,18 @@ class _MonitorScreenState extends State<MonitorScreen>
   }
 
   Widget _topBar() {
-    final offline = _browser.offlineReady ? 'офлайн: готово' : 'офлайн: нет';
-    final mode = _browser.standalone ? 'PWA' : 'браузер';
+    final offline = _browser.offlineReady ? strings.offlineReady : strings.offlineNotReady;
+    final mode = _browser.standalone ? strings.modePwa : strings.modeBrowser;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          const Text('УЧЕБНЫЙ РЕЖИМ · SIMULATION',
-              style: TextStyle(color: _simColor, fontWeight: FontWeight.w700, fontSize: 16)),
+          Text(strings.simulationLabel,
+              style: const TextStyle(color: _simColor, fontWeight: FontWeight.w700, fontSize: 16)),
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: _fps,
-            builder: (_, fps, _) => Text('$fps кадр/с',
+            builder: (_, fps, _) => Text(strings.fps(fps),
                 style: TextStyle(color: fps >= 55 ? _ecgColor : _simColor, fontSize: 14)),
           ),
           const SizedBox(width: 16),
@@ -162,9 +163,9 @@ class _MonitorScreenState extends State<MonitorScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: _vital('ЧСС', '${_gen.heartRate.round()}', _ecgColor, heart: true),
+          child: _vital(strings.heartRate, '${_gen.heartRate.round()}', _ecgColor, heart: true),
         ),
-        Expanded(child: _vital('SpO2 %', '98', _plethColor)),
+        Expanded(child: _vital(strings.spo2, '98', _plethColor)),
       ],
     );
   }
@@ -180,8 +181,8 @@ class _MonitorScreenState extends State<MonitorScreen>
             if (heart)
               ValueListenableBuilder<bool>(
                 valueListenable: _beat,
-                // Индикатор пульса рисуем сами: символ ♥ отсутствует в шрифте,
-                // и Flutter полез бы за эмодзи-шрифтом в интернет.
+                // Pulse indicator is drawn, not a glyph: ♥ is missing from the bundled
+                // font, and Flutter would fetch an emoji font from the internet.
                 builder: (_, on, _) => Container(
                   margin: const EdgeInsets.only(left: 10),
                   width: 12,
@@ -210,18 +211,18 @@ class _MonitorScreenState extends State<MonitorScreen>
       padding: const EdgeInsets.all(8),
       child: Row(
         children: [
-          _Button('ЧСС −10', () => _changeHr(-10)),
-          _Button('ЧСС +10', () => _changeHr(10)),
+          _Button(strings.hrMinus10, () => _changeHr(-10)),
+          _Button(strings.hrPlus10, () => _changeHr(10)),
           const Spacer(),
-          _Button(_browser.soundEnabled ? 'Звук: вкл' : 'Звук: выкл', () {
+          _Button(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
             setState(() => _browser.soundEnabled
                 ? _browser.disableSound()
                 : _browser.enableSound());
           }),
-          _Button(_browser.wakeLockActive ? 'Экран не гаснет' : 'Не гасить экран', () async {
+          _Button(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
             final ok = await _browser.requestWakeLock();
             if (mounted) setState(() {});
-            if (!ok) debugPrint('Wake Lock недоступен');
+            if (!ok) debugPrint('Wake Lock unavailable');
           }),
         ],
       ),
@@ -229,7 +230,7 @@ class _MonitorScreenState extends State<MonitorScreen>
   }
 }
 
-/// Простая кнопка без Material: крупная зона касания для iPad.
+/// Plain button without Material: large touch target for iPad.
 class _Button extends StatelessWidget {
   const _Button(this.label, this.onTap);
 

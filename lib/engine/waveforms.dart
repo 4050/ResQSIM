@@ -1,9 +1,9 @@
-// Генераторы кривых монитора. Чистый Dart: без Flutter и без браузера,
-// поэтому их можно тестировать обычными unit-тестами и переносить куда угодно.
+// Monitor waveform generators. Pure Dart: no Flutter, no browser,
+// so they are unit-testable and portable.
 
 import 'dart:math' as math;
 
-/// Одна гауссова волна: амплитуда, центр и ширина в секундах.
+/// One Gaussian wave: amplitude, center and width in seconds.
 class _Wave {
   const _Wave(this.amp, this.center, this.width);
   final double amp;
@@ -16,12 +16,12 @@ class _Wave {
   }
 }
 
-/// Форма одного синусового комплекса P-QRS-T.
+/// Shape of one sinus P-QRS-T complex.
 ///
-/// [t] — время от начала кардиоцикла, [rr] — длительность цикла (с).
-/// QRS не зависит от частоты, интервал QT растёт с RR (по Базетту),
-/// поэтому на тахикардии T подтягивается к QRS, как на настоящей ЭКГ.
-/// Значение в милливольтах, R ≈ 1 мВ.
+/// [t] is time since the start of the cycle, [rr] the cycle length (s).
+/// QRS width is rate-independent; QT scales with RR (Bazett), so in
+/// tachycardia T moves closer to QRS, as on a real ECG.
+/// Value in millivolts, R ≈ 1 mV.
 double sinusBeat(double t, double rr) {
   final qtScale = math.sqrt(rr.clamp(0.25, 2.0));
   final waves = <_Wave>[
@@ -38,24 +38,23 @@ double sinusBeat(double t, double rr) {
   return v;
 }
 
-/// Время от начала цикла до пика R (с). Нужно для синхронизации
-/// пульсовой волны и звукового сигнала с QRS.
+/// Time from cycle start to the R peak (s). Used to sync the pleth
+/// wave and the beep with QRS.
 const double rPeakTime = 0.21;
 
-/// Пульсовая волна SpO2 (плетизмограмма) через [t] секунд после пика R.
-/// Значение 0…1.
+/// SpO2 pleth wave [t] seconds after the R peak. Value roughly 0..1.
 double plethPulse(double t) {
-  const delay = 0.20; // волна доходит до пальца позже, чем R на ЭКГ
+  const delay = 0.20; // pulse reaches the finger later than R on the ECG
   final s = t - delay;
-  if (s < -0.2) return 0; // хвост гауссианы здесь уже ничтожен, без ступеньки
+  if (s < -0.2) return 0; // Gaussian tail is negligible here, so no visible step
   final systolic = math.exp(-0.5 * math.pow((s - 0.12) / 0.07, 2));
   final dicrotic = 0.35 * math.exp(-0.5 * math.pow((s - 0.36) / 0.08, 2));
   return systolic + dicrotic;
 }
 
-/// Потоковый генератор ЭКГ и пульсовой волны с заданной частотой отсчётов.
+/// Streaming ECG and pleth generator at a fixed sample rate.
 ///
-/// Новая ЧСС применяется со следующего комплекса, без рывков на экране.
+/// A new heart rate takes effect from the next beat, without visual jumps.
 class VitalsGenerator {
   VitalsGenerator({this.sampleRate = 250, double heartRate = 75}) {
     this.heartRate = heartRate;
@@ -69,13 +68,13 @@ class VitalsGenerator {
   double? _sinceLastR;
   double? _sinceBeforeLastR;
 
-  /// Вызывается на каждом пике R (для звука и мигания сердечка).
+  /// Called on every R peak (for the beep and pulse indicator).
   void Function()? onBeat;
 
   double get heartRate => _heartRate;
   set heartRate(double bpm) => _heartRate = bpm.clamp(20, 250);
 
-  /// Генерирует [count] отсчётов и вызывает [emit](ecg, pleth) для каждого.
+  /// Generates [count] samples and calls [emit](ecg, pleth) for each.
   void generate(int count, void Function(double ecg, double pleth) emit) {
     final dt = 1 / sampleRate;
     for (var i = 0; i < count; i++) {

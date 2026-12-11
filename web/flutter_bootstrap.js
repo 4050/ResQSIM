@@ -1,11 +1,11 @@
 {{flutter_js}}
 {{flutter_build_config}}
 
-// Свой загрузчик:
-// - без serviceWorkerSettings: устаревший service worker Flutter не регистрируем,
-//   офлайн обеспечивает наш sw.js (Workbox), его регистрирует index.html;
-// - canvasKitVariant "full": все браузеры грузят один и тот же CanvasKit,
-//   поэтому в офлайн-кэш нужно положить только его, а не все варианты движка.
+// Custom loader:
+// - no serviceWorkerSettings: Flutter's deprecated service worker is not
+//   registered; offline is handled by our sw.js (Workbox), registered in index.html;
+// - canvasKitVariant "full": every browser loads the same CanvasKit, so only
+//   that one engine variant has to be in the offline cache.
 _flutter.loader.load({
   config: {
     canvasKitVariant: "full",
