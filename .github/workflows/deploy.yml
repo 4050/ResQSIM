@@ -10,8 +10,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Empty when the secret is not set; the deploy step is then skipped.
-      CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Empty when the secrets are not set; the deploy step is then skipped.
+      NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      NETLIFY_SITE_ID: ${{ secrets.NETLIFY_SITE_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,12 +42,23 @@ jobs:
           grep -o 'url:"[^"]*"' build/web/sw.js | sed 's/url:"//;s/"$//' \
             | (cd build/web && xargs du -cb) | tail -1 | awk '{printf "%.1f MB uncompressed\n", $1/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
-      # Deploy to Cloudflare Pages (free). Needs repository secrets
-      # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID, see README.
-      - name: Deploy to Cloudflare Pages
-        if: github.ref == 'refs/heads/main' && env.CF_TOKEN != ''
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy build/web --project-name=resqsim --branch=main
+      # Deploy to Netlify (free). Needs repository secrets NETLIFY_AUTH_TOKEN
+      # and NETLIFY_SITE_ID, see README. main goes to the production URL; a
+      # pull request gets its own preview URL, so it can be tried on iPads
+      # before merging.
+      - name: Deploy to Netlify
+        if: >-
+          env.NETLIFY_AUTH_TOKEN != '' && env.NETLIFY_SITE_ID != '' &&
+          (github.ref == 'refs/heads/main' || github.event_name == 'pull_request')
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            args="--alias pr-${{ github.event.number }}"
+            field=deploy_url
+          else
+            args="--prod"
+            field=url
+          fi
+          npx --yes netlify-cli@27 deploy --dir build/web --no-build $args --json > deploy.json
+          url=$(jq -r ".$field" deploy.json)
+          echo "Deployed to $url"
+          echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"

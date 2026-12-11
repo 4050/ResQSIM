@@ -64,22 +64,24 @@ npx workbox-cli@7 generateSW workbox-config.cjs
 - `workbox-config.cjs` precaches only the files the app needs: about 9 MB uncompressed, about 3.5 MB over the network.
 - The Roboto font (Apache 2.0) lives in `assets/fonts` so Flutter never fetches fonts online. Do not use characters missing from Roboto (emoji, ♥) in the UI.
 
-## Deploying to Cloudflare Pages (free)
+## Deploying to Netlify (free)
 
-GitHub Actions (`.github/workflows/deploy.yml`) runs analyze, tests and the build on every push and pull request, and deploys `main`.
+GitHub Actions (`.github/workflows/deploy.yml`) runs analyze, tests and the offline build on every push and pull request. `main` is deployed to the production URL; each pull request gets a preview URL (`https://pr-<number>--<site>.netlify.app`, shown in the job summary) so it can be tried on iPads before merging.
+
+Netlify does not build the app itself (its build image has no Flutter): `netlify.toml` skips Netlify's own Git builds.
 
 One-time setup:
 
-1. Sign up at [dash.cloudflare.com](https://dash.cloudflare.com) (free plan).
-2. Workers & Pages → Create → Pages → **Direct Upload**, project name `resqsim`. Upload any placeholder file; Actions deploys from then on.
-3. My Profile → API Tokens → Create Token → **Edit Cloudflare Workers** template (or a custom token with *Cloudflare Pages: Edit*).
-4. In GitHub: Settings → Secrets and variables → Actions → add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (the account ID is shown on the Cloudflare dashboard).
+1. In Netlify open the site (or Add new site → Deploy manually and drop any placeholder folder). Copy **Site configuration → General → Site details → Project ID**: this is `NETLIFY_SITE_ID`.
+2. User settings → Applications → Personal access tokens → **New access token**: this is `NETLIFY_AUTH_TOKEN`.
+3. In GitHub: Settings → Secrets and variables → Actions → **New repository secret**, add both.
+4. Re-run the workflow (Actions → Build and deploy → Run workflow) or push to `main`.
 
 Without the secrets the build and tests still run; only the deploy step is skipped.
 
 ## Installing on an iPad
 
-1. With internet, open `https://resqsim.pages.dev` in Safari.
+1. With internet, open the Netlify URL (`https://<site>.netlify.app`) in Safari.
 2. Share → Add to Home Screen.
 3. Launch from the icon and wait for "offline: ready" in the top-right corner.
 4. Turn on Airplane Mode and launch again: it must still work.
@@ -108,7 +110,7 @@ lib/
   l10n/       user-facing strings (English now, Ukrainian later)
   main.dart   role choice at launch, one-iPad mode, instructor tablet with linked devices
 test/         unit and widget tests
-web/          index.html, loader, PWA manifest, Cloudflare headers
+web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ```
 
 ## Contributing
