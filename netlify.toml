@@ -1,0 +1,6 @@
+# The app is built and deployed by GitHub Actions (.github/workflows/deploy.yml),
+# because Netlify's build image has no Flutter. Skip Netlify's own Git builds.
+[build]
+  publish = "build/web"
+  command = "echo 'Built and deployed by GitHub Actions'"
+  ignore = "exit 0"
