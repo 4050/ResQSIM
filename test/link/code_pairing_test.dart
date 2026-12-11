@@ -122,6 +122,7 @@ void main() {
     final i = instructor();
     await i.start();
     expect(i.problem, CodeProblem.noInternet);
+    expect(i.detail, contains('no internet'));
     final d = device();
     await d.start();
     await d.submit('123456');
@@ -166,6 +167,7 @@ void main() {
     await d.start();
     await d.submit(i.code!);
     expect(d.problem, CodeProblem.unsupported);
+    expect(d.detail, contains('no WebRTC'));
     i.dispose();
     d.dispose();
   });

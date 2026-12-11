@@ -108,6 +108,7 @@ void main() {
     await tester.pump(_frame);
     await tester.pump(_frame);
     expect(_text(tester, 'pairingMessage'), strings.pairingNoInternet);
+    expect(_text(tester, 'pairingDetail'), strings.errorDetail('Bad state: no internet'));
     expect(find.byKey(const Key('retryPairing')), findsOneWidget);
     await tester.tap(find.byKey(const Key('cancelPairing')));
     await tester.pump(_frame);
@@ -136,8 +137,8 @@ void main() {
     await tester.pump(_frame);
     expect(find.text(strings.pairingCodeInvalid), findsOneWidget);
 
+    // Six digits start the connection without tapping Connect.
     await tester.enterText(find.byKey(const Key('codeField')), '482 913');
-    await tester.tap(find.byKey(const Key('submitCode')));
     await tester.pump(_frame);
     await tester.pump(_frame);
     expect(rig.connector.calls, ['offer:monitor', 'accept:instructor']);

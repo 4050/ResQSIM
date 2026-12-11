@@ -68,6 +68,7 @@ abstract class AppStrings {
   String get pairingNoInternet;
   String get pairingCodeNotFound;
   String get pairingTimeout;
+  String errorDetail(String detail);
   String get pairingUnsupported;
   String get retry;
 
@@ -169,6 +170,7 @@ abstract class AppStrings {
     'pairingCodeNotFound': pairingCodeNotFound,
     'pairingTimeout': pairingTimeout,
     'pairingUnsupported': pairingUnsupported,
+    'errorDetail': errorDetail('StateError'),
     'retry': retry,
     'instructorTitle': instructorTitle,
     'close': close,
@@ -314,14 +316,15 @@ class EnStrings extends AppStrings {
   @override
   String get pairingConnected => 'Connected';
   @override
-  String get pairingNoInternet =>
-      'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
+  String get pairingNoInternet => 'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
   @override
   String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the instructor tablet.';
   @override
   String get pairingTimeout => 'Could not connect. Both iPads must be on the same Wi-Fi.';
   @override
   String get pairingUnsupported => 'This browser cannot link devices.';
+  @override
+  String errorDetail(String detail) => 'Details: $detail';
   @override
   String get retry => 'Try again';
 
@@ -408,8 +411,7 @@ class EnStrings extends AppStrings {
     VentReading.fio2 => 'FiO2 %',
   };
   @override
-  String ventReadingValue(VentReading reading, String value) =>
-      reading == VentReading.ieRatio ? '1:$value' : value;
+  String ventReadingValue(VentReading reading, String value) => reading == VentReading.ieRatio ? '1:$value' : value;
   @override
   String lungParamName(LungParam param) => switch (param) {
     LungParam.compliance => 'Compliance mL/cmH2O',
