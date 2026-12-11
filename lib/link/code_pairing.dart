@@ -127,6 +127,10 @@ class CodePairing extends ChangeNotifier {
   CodeStep get step => _step;
   CodeProblem? get problem => _problem;
 
+  /// Technical reason of the last failure, shown small for bug reports.
+  String? get detail => _detail;
+  String? _detail;
+
   /// Instructor: the code to show.
   String? get code => _code;
 
@@ -169,7 +173,8 @@ class CodePairing extends ChangeNotifier {
         return;
       } on RelayIdTaken {
         continue;
-      } catch (_) {
+      } catch (e) {
+        _detail = '$e';
         _go(CodeStep.failed, problem: CodeProblem.noInternet);
         return;
       }
@@ -186,14 +191,16 @@ class CodePairing extends ChangeNotifier {
     _go(CodeStep.connecting);
     try {
       await relay.open('resqsim-v1-device-${_newCode()}${_newCode()}');
-    } catch (_) {
+    } catch (e) {
+      _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.noInternet);
       return true;
     }
     final String offer;
     try {
       offer = await connector.createOffer(peerRole);
-    } catch (_) {
+    } catch (e) {
+      _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.unsupported);
       return true;
     }
@@ -230,7 +237,8 @@ class CodePairing extends ChangeNotifier {
         await connector.acceptAnswer(signal);
         _waitForChannel();
       }
-    } catch (_) {
+    } catch (e) {
+      _detail = '$e';
       _go(CodeStep.failed, problem: CodeProblem.unsupported);
     } finally {
       _busy = false;

@@ -1,5 +1,5 @@
-// WebRTC data channel between iPads. No STUN or TURN: the iPads must share
-// a Wi-Fi network (or one iPad's hotspot). The offer and answer travel once
+// WebRTC data channel between iPads. No TURN: the iPads must share a Wi-Fi
+// network (or one iPad's hotspot); STUN only helps them find each other. The offer and answer travel once
 // through the pairing relay (relay_web.dart).
 
 import 'dart:async';
@@ -16,6 +16,11 @@ export 'relay_web.dart' show createRelay;
 
 PeerConnector? createPeerConnector() => _WebPeerConnector();
 
+/// Public STUN server, used only while pairing (internet is there anyway).
+/// Safari without camera permission hides local addresses; the address seen
+/// from outside still lets two iPads behind the same router find each other.
+const _stun = 'stun:stun.l.google.com:19302';
+
 class _WebPeerConnector implements PeerConnector {
   _WebPeerConnector() {
     // Negotiated channel with a fixed id: both sides open it themselves, so
@@ -24,7 +29,9 @@ class _WebPeerConnector implements PeerConnector {
     _transport = _DataChannelTransport(_pc, _channel);
   }
 
-  final web.RTCPeerConnection _pc = web.RTCPeerConnection(web.RTCConfiguration(iceServers: <web.RTCIceServer>[].toJS));
+  final web.RTCPeerConnection _pc = web.RTCPeerConnection(
+    web.RTCConfiguration(iceServers: <web.RTCIceServer>[web.RTCIceServer(urls: _stun.toJS)].toJS),
+  );
   late final web.RTCDataChannel _channel;
   late final _DataChannelTransport _transport;
 

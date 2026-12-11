@@ -61,6 +61,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
   }
 
   Future<void> _submit() async {
+    if (_p.step != CodeStep.enteringCode) return;
     final ok = await _p.submit(_code.text);
     if (mounted) setState(() => _invalid = !ok);
   }
@@ -101,8 +102,11 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
               cursorColor: const Color(0xFFFFFFFF),
               backgroundCursorColor: dimColor,
               keyboardType: TextInputType.number,
-              onChanged: (_) {
+              onChanged: (text) {
                 if (_invalid) setState(() => _invalid = false);
+                // The iPad number pad has no Done key and can cover the
+                // Connect button: go as soon as the code is complete.
+                if (CodePairing.normalize(text) != null) _submit();
               },
               onSubmitted: (_) => _submit(),
             ),
@@ -156,8 +160,23 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(fontSize: 22),
               ),
+              if (_p.step == CodeStep.failed && _p.detail != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    strings.errorDetail(_p.detail!),
+                    key: const Key('pairingDetail'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: dimColor, fontSize: 14),
+                  ),
+                ),
               const SizedBox(height: 16),
-              Expanded(child: Center(child: body ?? const SizedBox.shrink())),
+              // The code field stays near the top, above the on-screen keyboard.
+              if (_p.step == CodeStep.enteringCode)
+                Align(alignment: Alignment.topCenter, child: body)
+              else
+                Expanded(child: Center(child: body ?? const SizedBox.shrink())),
+              if (_p.step == CodeStep.enteringCode) const Spacer(),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
