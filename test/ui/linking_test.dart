@@ -7,6 +7,7 @@ import 'package:resqsim/link/code_pairing.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/signal_codec.dart';
 import 'package:resqsim/main.dart';
+import 'package:resqsim/ui/code_pairing_screen.dart';
 
 import '../link/fakes.dart';
 
@@ -98,6 +99,21 @@ void main() {
     expect(_text(tester, 'linkStatus.monitor'), strings.linkConnected);
     expect(received.whereType<StateMessage>(), isNotEmpty);
     expect(rig.appRelay!.closed, isTrue);
+
+    // The link drops: the instructor can pair again with the same code.
+    rig.myEnd.setLinkUp(false);
+    await tester.pump(_frame);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkLost);
+    await tester.tap(find.byKey(const Key('reconnect.monitor')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(_text(tester, 'linkStatus.monitor'), strings.reconnectWaiting(spacedCode(code)));
+    expect(rig.appRelay!.id, instructorRelayId(code));
+    expect(rig.appRelay!.closed, isFalse);
+    await tester.tap(find.byKey(const Key('cancelReconnect.monitor')));
+    await tester.pump(_frame);
+    expect(rig.appRelay!.closed, isTrue);
+    expect(find.byKey(const Key('reconnect.monitor')), findsOneWidget);
     await _finish(tester);
   });
 
@@ -168,6 +184,24 @@ void main() {
 
     await _openPanel(tester);
     expect(find.byKey(const Key('controlledByInstructor')), findsOneWidget);
+    expect(find.byKey(const Key('reconnect')), findsNothing, reason: 'only after the link drops');
+
+    // The link drops: Reconnect sends the request to the same code again.
+    rig.peerEnd.setLinkUp(false);
+    await tester.pump(_frame);
+    expect(_text(tester, 'remoteStatus'), contains(strings.linkLost));
+    expect(find.text('140'), findsWidgets, reason: 'the last state stays on screen');
+    final firstRelay = rig.appRelay;
+    await tester.tap(find.byKey(const Key('reconnect')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(_text(tester, 'remoteStatus'), contains(strings.reconnecting));
+    expect(rig.appRelay, isNot(same(firstRelay)), reason: 'a fresh relay connection');
+    expect(rig.appRelay!.sent.first.$1, instructorRelayId('482913'));
+    await tester.tap(find.byKey(const Key('cancelReconnect')));
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('reconnect')), findsOneWidget);
+
     await tester.tap(find.byKey(const Key('disconnect')));
     await tester.pump(_frame);
     expect(find.byKey(const Key('controlledByInstructor')), findsNothing);

@@ -105,4 +105,45 @@ void main() {
     remote.advance(const Duration(seconds: 10));
     expect(remote.elapsed, Duration.zero);
   });
+
+  test('after reconnecting both sides keep going on the new connection', () async {
+    controller.applyTargets({Vital.heartRate: 120}, Duration.zero);
+    await _flush();
+    instructorEnd.setLinkUp(false);
+    await _flush();
+    expect(link.monitorConnected, isFalse);
+    expect(remote.isConnected, isFalse);
+    expect(remote.vitals[Vital.heartRate], 120, reason: 'the last state stays on screen');
+
+    final (newInstructor, newMonitor) = LoopbackTransport.pair();
+    link.attach(newInstructor);
+    remote.attach(newMonitor);
+    await _flush();
+    await _flush();
+    expect(link.transport, same(newInstructor));
+    expect(link.monitorConnected, isTrue, reason: 'the monitor said hello again');
+    expect(remote.isConnected, isTrue);
+
+    controller.applyTargets({Vital.heartRate: 90}, Duration.zero);
+    await _flush();
+    expect(remote.vitals[Vital.heartRate], 90);
+
+    // The old connection no longer matters.
+    oldEndsIgnored(instructorEnd, monitorEnd);
+    await _flush();
+    expect(remote.vitals[Vital.heartRate], 90);
+  });
+}
+
+/// Messages on the old ends after reconnecting must not reach anyone.
+void oldEndsIgnored(LoopbackTransport a, LoopbackTransport b) {
+  a.setLinkUp(true);
+  a.send(
+    StateMessage(
+      seq: 999,
+      vitals: VitalSigns.initial().copyWith(Vital.heartRate, 30),
+      paused: false,
+      elapsed: Duration.zero,
+    ).encode(),
+  );
 }

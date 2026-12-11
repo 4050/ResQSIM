@@ -31,7 +31,7 @@ Requirements and limits:
 - both iPads on the **same Wi-Fi** network, with internet while pairing;
 - the app must be served over **HTTPS** (WebRTC needs it), e.g. Netlify;
 - the monitor does not keep its own patient: while linked it shows exactly what the instructor sets, waveforms are drawn locally from the numbers;
-- if the link drops, pair again with a new code;
+- if the link drops, press **Reconnect** on both sides (instructor: in the device row; monitor: in the hidden panel). They pair again with the same code, nothing to type; the monitor keeps the last values on screen meanwhile. The device keeps resending for 15 s, so the order of the presses does not matter much;
 - the public PeerJS relay has no uptime guarantee. A self-hosted PeerServer can be used instead: build with `--dart-define=RELAY_URL=wss://host/peerjs?key=...`.
 
 End-to-end check in a real browser (local PeerServer, real WebRTC):
@@ -41,7 +41,7 @@ npx peerjs --port 9000 --host 127.0.0.1 --key peerjs
 flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peerjs?key=peerjs' test/browser/
 ```
 
-Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); pairing by code in `lib/link/code_pairing.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
+Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state` messages); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
 
 ## Running locally
 
