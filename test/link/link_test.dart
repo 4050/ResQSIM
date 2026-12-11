@@ -87,6 +87,8 @@ void main() {
   });
 
   test('an incompatible monitor version is reported', () async {
+    await _flush(); // let the normal handshake finish first
+    await _flush();
     monitorEnd.send('{"type":"hello","version":99,"role":"monitor"}');
     await _flush();
     expect(link.versionMismatch, isTrue);
@@ -104,5 +106,13 @@ void main() {
     await _flush();
     remote.advance(const Duration(seconds: 10));
     expect(remote.elapsed, Duration.zero);
+  });
+
+  test('monitor says hello again when the instructor greets it', () async {
+    await _flush();
+    await _flush();
+    final hellos = monitorEnd.sent.where((m) => LinkMessage.decode(m) is HelloMessage).length;
+    expect(hellos, greaterThanOrEqualTo(2));
+    expect(link.monitorConnected, isTrue);
   });
 }

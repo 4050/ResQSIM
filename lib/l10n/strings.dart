@@ -68,6 +68,16 @@ abstract class AppStrings {
   String get pairingTimeout;
   String get pairingUnsupported;
   String get retry;
+  String thisTablet(String address);
+  String get linkWaiting;
+  String get linkReconnecting;
+  String get wifiServerFailed;
+  String get wifiNoAddress;
+  String get wifiTabletName;
+  String get wifiFoundTitle;
+  String get wifiNoneFound;
+  String get wifiAddressHint;
+  String get wifiBadAddress;
 
   // Instructor panel.
   String get instructorTitle;
@@ -147,6 +157,16 @@ abstract class AppStrings {
     'pairingTimeout': pairingTimeout,
     'pairingUnsupported': pairingUnsupported,
     'retry': retry,
+    'thisTablet': thisTablet('192.168.1.20'),
+    'linkWaiting': linkWaiting,
+    'linkReconnecting': linkReconnecting,
+    'wifiServerFailed': wifiServerFailed,
+    'wifiNoAddress': wifiNoAddress,
+    'wifiTabletName': wifiTabletName,
+    'wifiFoundTitle': wifiFoundTitle,
+    'wifiNoneFound': wifiNoneFound,
+    'wifiAddressHint': wifiAddressHint,
+    'wifiBadAddress': wifiBadAddress,
     'instructorTitle': instructorTitle,
     'close': close,
     'apply': apply,
@@ -286,6 +306,28 @@ class EnStrings extends AppStrings {
   String get pairingUnsupported => 'This browser cannot link devices.';
   @override
   String get retry => 'Try again';
+  @override
+  String thisTablet(String address) => 'This tablet: $address';
+  @override
+  String get linkWaiting => 'Waiting for the device';
+  @override
+  String get linkReconnecting => 'Reconnecting...';
+  @override
+  String get wifiServerFailed => 'Could not start the link. Restart the app.';
+  @override
+  String get wifiNoAddress => 'This tablet: no Wi-Fi';
+  @override
+  String get wifiTabletName => 'ResQSim instructor';
+  @override
+  String get wifiFoundTitle => 'Instructor tablets on this Wi-Fi';
+  @override
+  String get wifiNoneFound =>
+      'Looking... Both iPads must be on the same Wi-Fi. '
+      'You can also type the address shown on the instructor tablet.';
+  @override
+  String get wifiAddressHint => 'Instructor address, e.g. 192.168.1.20';
+  @override
+  String get wifiBadAddress => 'Not a valid address.';
 
   @override
   String get instructorTitle => 'Instructor';

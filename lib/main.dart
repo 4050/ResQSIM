@@ -10,8 +10,10 @@ import 'link/pairing_flow.dart';
 import 'link/qr_codec.dart';
 import 'link/peer_connector.dart';
 import 'link/remote_patient.dart';
+import 'link/wifi.dart';
 import 'platform/link_platform.dart' as link_platform;
 import 'platform/platform.dart';
+import 'platform/wifi_platform.dart' as wifi_platform;
 import 'ui/controls.dart';
 import 'ui/instructor_panel.dart';
 import 'ui/monitor_feed.dart';
@@ -19,6 +21,7 @@ import 'ui/monitor_screen.dart';
 import 'ui/pairing_screen.dart';
 import 'ui/patient_controller.dart';
 import 'ui/tap_counter.dart';
+import 'ui/wifi_connect_screen.dart';
 
 void main() {
   runApp(const ResQSimApp());
@@ -56,14 +59,21 @@ class ResQSimApp extends StatelessWidget {
   }
 }
 
-/// Creates the WebRTC connector and the camera for pairing. Both return null
-/// where linking is not available (outside the browser).
+/// How iPads link. The native app uses Wi-Fi: a server on the instructor
+/// tablet that devices find by Bonjour ([wifi], [discovery]). The web build
+/// has no sockets and pairs by QR codes over WebRTC ([connector], [camera]).
+/// Every factory returns null where its way is not available.
 class LinkFactories {
   const LinkFactories({
     this.connector = link_platform.createPeerConnector,
     this.camera = link_platform.createQrCamera,
     this.decode = decodeQr,
+    this.wifi = wifi_platform.createWifiNet,
+    this.discovery = wifi_platform.createDiscovery,
   });
+
+  final WifiNet? Function() wifi;
+  final Discovery? Function() discovery;
 
   final PeerConnector? Function() connector;
   final QrCamera? Function() camera;
@@ -223,6 +233,12 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   PairingFlow? _pairing;
   bool _linkUnsupported = false;
 
+  /// Native app: sockets for the Wi-Fi link; null on the web.
+  late final WifiNet? _wifi = widget.link.wifi();
+
+  /// Native app: the "find the instructor" screen is open.
+  bool _choosingInstructor = false;
+
   /// State from the instructor tablet once linked; null in one-iPad mode.
   RemotePatient? _remote;
 
@@ -249,6 +265,10 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _startPairing() {
+    if (_wifi != null) {
+      setState(() => _choosingInstructor = true);
+      return;
+    }
     _pairing?.dispose();
     final flow = widget.link.deviceFlow(LinkRole.monitor);
     setState(() {
@@ -275,6 +295,16 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _disconnect() => setState(_disposeRemote);
+
+  /// Native app: connect to the chosen instructor; reconnects by itself.
+  void _connectWifi(Endpoint endpoint) {
+    _disposeRemote();
+    setState(() {
+      _choosingInstructor = false;
+      _remote = RemotePatient(ReconnectingTransport(_wifi!, endpoint));
+      _panelOpen = false;
+    });
+  }
 
   Widget _linkBadge(RemotePatient remote) => ListenableBuilder(
     listenable: remote,
@@ -324,7 +354,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             remote.versionMismatch
                 ? strings.versionMismatch
                 : '${strings.deviceName(LinkRole.instructor)}: '
-                      '${remote.isConnected ? strings.linkConnected : strings.linkLost}',
+                      '${remote.isConnected ? strings.linkConnected : (_wifi != null ? strings.linkReconnecting : strings.linkLost)}',
             style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
           ),
           const SizedBox(height: 12),
@@ -394,6 +424,14 @@ class _OneIpadHomeState extends State<OneIpadHome> {
               },
             ),
           ),
+        if (_choosingInstructor)
+          Positioned.fill(
+            child: WifiConnectScreen(
+              discovery: widget.link.discovery(),
+              onConnect: _connectWifi,
+              onCancel: () => setState(() => _choosingInstructor = false),
+            ),
+          ),
       ],
     );
   }
@@ -419,11 +457,52 @@ class _InstructorHomeState extends State<InstructorHome> {
   PairingFlow? _pairing;
   bool _linkUnsupported = false;
 
-  /// Link to the patient monitor iPad, once paired.
+  /// Link to the patient monitor iPad, once paired (web, QR).
   InstructorLink? _monitorLink;
+
+  /// Native app: the server devices connect to over Wi-Fi.
+  late final WifiNet? _wifi = widget.link.wifi();
+  InstructorHub? _hub;
+  Discovery? _discovery;
+  List<String> _addresses = const [];
+  bool _serverFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_wifi != null) _startServer(_wifi);
+  }
+
+  Future<void> _startServer(WifiNet wifi) async {
+    try {
+      final server = await wifi.serve();
+      final addresses = await wifi.localAddresses();
+      if (!mounted) {
+        await server.close();
+        return;
+      }
+      setState(() {
+        _hub = InstructorHub(_controller, server);
+        _addresses = addresses;
+      });
+    } catch (e) {
+      debugPrint('Link server failed: $e');
+      if (mounted) setState(() => _serverFailed = true);
+      return;
+    }
+    try {
+      _discovery = widget.link.discovery();
+      await _discovery?.advertise(strings.wifiTabletName, _hub!.server.port);
+    } catch (e) {
+      // Devices can still connect by typing the address.
+      debugPrint('Bonjour advertising failed: $e');
+    }
+  }
 
   @override
   void dispose() {
+    _hub?.dispose();
+    _discovery?.stop();
     _pairing?.dispose();
     _disposeLink();
     _controller.dispose();
@@ -493,14 +572,63 @@ class _InstructorHomeState extends State<InstructorHome> {
     );
   }
 
-  Widget _devices() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(strings.devicesTitle, style: const TextStyle(color: dimColor, fontSize: 14)),
-      _deviceRow(LinkRole.monitor, available: true),
-      _deviceRow(LinkRole.ventilator, available: false),
-    ],
-  );
+  /// Native app: devices connect by themselves; show this tablet's address
+  /// and who is connected.
+  Widget _wifiDevices() {
+    Widget row(LinkRole role, String status, Color color) => Row(
+      children: [
+        SizedBox(width: 140, child: Text(strings.deviceName(role), style: const TextStyle(fontSize: 14))),
+        Expanded(
+          child: Text(
+            status,
+            key: Key('linkStatus.${role.name}'),
+            style: TextStyle(fontSize: 14, color: color),
+          ),
+        ),
+      ],
+    );
+    final hub = _hub;
+    final address = _serverFailed
+        ? strings.wifiServerFailed
+        : _addresses.isEmpty
+        ? strings.wifiNoAddress
+        : strings.thisTablet(_addresses.join(', '));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(strings.devicesTitle, style: const TextStyle(color: dimColor, fontSize: 14)),
+        Text(
+          address,
+          key: const Key('thisTablet'),
+          style: TextStyle(fontSize: 16, color: _serverFailed ? simColor : const Color(0xFFFFFFFF)),
+        ),
+        if (hub == null)
+          row(LinkRole.monitor, strings.linkNotConnected, dimColor)
+        else
+          ListenableBuilder(
+            listenable: hub,
+            builder: (_, _) {
+              if (hub.versionMismatch) return row(LinkRole.monitor, strings.versionMismatch, simColor);
+              return hub.monitorConnected
+                  ? row(LinkRole.monitor, strings.linkConnected, ecgColor)
+                  : row(LinkRole.monitor, strings.linkWaiting, dimColor);
+            },
+          ),
+        row(LinkRole.ventilator, strings.comingLater, dimColor),
+      ],
+    );
+  }
+
+  Widget _devices() => _wifi != null
+      ? _wifiDevices()
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(strings.devicesTitle, style: const TextStyle(color: dimColor, fontSize: 14)),
+            _deviceRow(LinkRole.monitor, available: true),
+            _deviceRow(LinkRole.ventilator, available: false),
+          ],
+        );
 
   @override
   Widget build(BuildContext context) {

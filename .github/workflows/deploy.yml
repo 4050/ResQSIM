@@ -62,3 +62,22 @@ jobs:
           url=$(jq -r ".$field" deploy.json)
           echo "Deployed to $url"
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
+
+  # Native iPad app (Wi-Fi link with a server on the instructor tablet).
+  # Compiles without signing; installing on an iPad needs an Apple signing
+  # setup, see README.
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+
+      - name: App size
+        run: du -sh build/ios/iphoneos/Runner.app
