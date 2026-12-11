@@ -26,7 +26,7 @@ jobs:
       - run: flutter test
 
       # Bundle everything (CanvasKit, font) so the app works offline.
-      - run: flutter build web --release --no-web-resources-cdn
+      - run: flutter build web --release --no-web-resources-cdn --dart-define=APP_VERSION=${GITHUB_SHA::7}
       # We don't use Flutter's deprecated service worker (see web/flutter_bootstrap.js).
       - run: rm -f build/web/flutter_service_worker.js
 
