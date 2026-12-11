@@ -7,7 +7,7 @@ Training patient monitor / defibrillator simulator (ventilator later) for iPad. 
 - Read and follow `CONTRIBUTING.md`.
 - Every new feature on its own branch (`feature/…`, `fix/…`, `docs/…`, `chore/…`) and a pull request.
 - **Never push or merge to `main` without explicit approval from the owner (@4050).**
-- Commit messages, PR titles and descriptions, code comments and docs in English. UI strings stay in Russian.
+- Commit messages, PR titles and descriptions, code comments and docs in English. UI language is English for now (Ukrainian later): all user-facing strings go through `lib/l10n/strings.dart`, never inline.
 - Every change is covered by tests in the same PR. Run `flutter analyze` and `flutter test` before each commit.
 
 ## Engineering rules
@@ -18,7 +18,7 @@ Training patient monitor / defibrillator simulator (ventilator later) for iPad. 
 - **Browser access only through `lib/platform/`.**
 - **Waveforms** are drawn with our own `CustomPainter` inside a `RepaintBoundary`, no charting libraries. Target 60 fps on iPad.
 - **Trademarks.** No names, logos, colour schemes, screen layouts or sounds of corpuls, Hamilton, SkillQube or other vendors. Own design only.
-- **"УЧЕБНЫЙ РЕЖИМ · SIMULATION" label** on every screen.
+- **"SIMULATION · TRAINING ONLY" label** (`strings.simulationLabel`) on every screen.
 - **Medical values** (waveform shapes, normal ranges, scenarios) are never invented: cite the source (ERC/AHA) or add a TODO for review by a clinician.
 - Dependency licences: MIT / BSD / Apache only.
 

@@ -5,7 +5,7 @@ These rules apply to everyone, human or AI assistant.
 ## Language
 
 - **Everything developer-facing is in English:** commit messages, branch names, pull request titles and descriptions, code comments, documentation, test names.
-- **User-facing UI text is Russian** (the app's audience). Keep UI strings out of the engine code.
+- **UI text is English for now; Ukrainian will be added later.** Every user-facing string lives in `lib/l10n/strings.dart` (`AppStrings`), never inline in widgets or in engine code, so a new language is one more `AppStrings` implementation.
 
 ## Branches
 

@@ -5,7 +5,7 @@
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "description": "Учебный симулятор монитора пациента. Не медицинское изделие.",
+  "description": "Training patient monitor simulator. Not a medical device.",
   "orientation": "landscape",
   "prefer_related_applications": false,
   "icons": [

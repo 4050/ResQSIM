@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import 'engine/waveforms.dart';
+import 'l10n/strings.dart';
 import 'platform/browser.dart';
 import 'ui/sweep_trace.dart';
 
@@ -119,8 +120,8 @@ class _MonitorScreenState extends State<MonitorScreen>
                   Expanded(
                     child: Column(
                       children: [
-                        Expanded(child: SweepTrace(buffer: _ecg, color: _ecgColor, label: 'II')),
-                        Expanded(child: SweepTrace(buffer: _pleth, color: _plethColor, label: 'Pleth')),
+                        Expanded(child: SweepTrace(buffer: _ecg, color: _ecgColor, label: strings.ecgLead)),
+                        Expanded(child: SweepTrace(buffer: _pleth, color: _plethColor, label: strings.pleth)),
                       ],
                     ),
                   ),
@@ -136,18 +137,18 @@ class _MonitorScreenState extends State<MonitorScreen>
   }
 
   Widget _topBar() {
-    final offline = _browser.offlineReady ? 'офлайн: готово' : 'офлайн: нет';
-    final mode = _browser.standalone ? 'PWA' : 'браузер';
+    final offline = _browser.offlineReady ? strings.offlineReady : strings.offlineNotReady;
+    final mode = _browser.standalone ? strings.modePwa : strings.modeBrowser;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          const Text('УЧЕБНЫЙ РЕЖИМ · SIMULATION',
-              style: TextStyle(color: _simColor, fontWeight: FontWeight.w700, fontSize: 16)),
+          Text(strings.simulationLabel,
+              style: const TextStyle(color: _simColor, fontWeight: FontWeight.w700, fontSize: 16)),
           const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: _fps,
-            builder: (_, fps, _) => Text('$fps кадр/с',
+            builder: (_, fps, _) => Text(strings.fps(fps),
                 style: TextStyle(color: fps >= 55 ? _ecgColor : _simColor, fontSize: 14)),
           ),
           const SizedBox(width: 16),
@@ -162,9 +163,9 @@ class _MonitorScreenState extends State<MonitorScreen>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
-          child: _vital('ЧСС', '${_gen.heartRate.round()}', _ecgColor, heart: true),
+          child: _vital(strings.heartRate, '${_gen.heartRate.round()}', _ecgColor, heart: true),
         ),
-        Expanded(child: _vital('SpO2 %', '98', _plethColor)),
+        Expanded(child: _vital(strings.spo2, '98', _plethColor)),
       ],
     );
   }
@@ -210,15 +211,15 @@ class _MonitorScreenState extends State<MonitorScreen>
       padding: const EdgeInsets.all(8),
       child: Row(
         children: [
-          _Button('ЧСС −10', () => _changeHr(-10)),
-          _Button('ЧСС +10', () => _changeHr(10)),
+          _Button(strings.hrMinus10, () => _changeHr(-10)),
+          _Button(strings.hrPlus10, () => _changeHr(10)),
           const Spacer(),
-          _Button(_browser.soundEnabled ? 'Звук: вкл' : 'Звук: выкл', () {
+          _Button(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
             setState(() => _browser.soundEnabled
                 ? _browser.disableSound()
                 : _browser.enableSound());
           }),
-          _Button(_browser.wakeLockActive ? 'Экран не гаснет' : 'Не гасить экран', () async {
+          _Button(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
             final ok = await _browser.requestWakeLock();
             if (mounted) setState(() {});
             if (!ok) debugPrint('Wake Lock unavailable');

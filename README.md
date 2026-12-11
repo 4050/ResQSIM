@@ -2,7 +2,7 @@
 
 Training patient-monitor simulator for iPad. Flutter Web, installed as an offline PWA.
 
-> **Not a medical device.** For training only. Every screen shows the "УЧЕБНЫЙ РЕЖИМ · SIMULATION" label.
+> **Not a medical device.** For training only. Every screen shows the "SIMULATION · TRAINING ONLY" label.
 
 ## Current state (week 1)
 
@@ -61,7 +61,7 @@ Without the secrets the build and tests still run; only the deploy step is skipp
 
 1. With internet, open `https://resqsim.pages.dev` in Safari.
 2. Share → Add to Home Screen.
-3. Launch from the icon and wait for "офлайн: готово" in the top-right corner.
+3. Launch from the icon and wait for "offline: ready" in the top-right corner.
 4. Turn on Airplane Mode and launch again: it must still work.
 5. For classes: enable Guided Access in Accessibility settings.
 
@@ -70,8 +70,8 @@ Without the secrets the build and tests still run; only the deploy step is skipp
 - [ ] Time from tapping the icon to moving traces: ___ s
 - [ ] Frames per second: ___ (target 60)
 - [ ] Launch works in Airplane Mode
-- [ ] Beep on every QRS after "Звук: вкл"
-- [ ] "Не гасить экран" works in the PWA
+- [ ] Beep on every QRS after "Sound: on"
+- [ ] "Keep screen on" works in the PWA
 - [ ] iPad model and iPadOS version: ___
 
 If the weakest training iPad stutters or does not start offline, we switch to the TypeScript plan.
@@ -83,6 +83,7 @@ lib/
   engine/     pure Dart, no Flutter: waveform generators, later patient state and scenarios
   ui/         monitor widgets (sweeping trace on CustomPainter)
   platform/   browser bridge: sound, Wake Lock, offline status
+  l10n/       user-facing strings (English now, Ukrainian later)
   main.dart   week 1 test screen
 test/         unit tests
 web/          index.html, loader, PWA manifest, Cloudflare headers
