@@ -76,6 +76,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _subs = [
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
+        if (!up) _status = null;
         if (up) _greet();
         notifyListeners();
       }),
@@ -92,6 +93,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     }
     _transport = transport;
     _seen = false;
+    _status = null;
     _lastStatusSeq = -1;
     _listen();
     notifyListeners();

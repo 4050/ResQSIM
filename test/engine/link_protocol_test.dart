@@ -6,6 +6,21 @@ import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/engine/ventilator.dart';
 
 void main() {
+  test('Probe validation rejects unrelated versions, invalid routes and replayable zero sequences', () {
+    final probe = ProbeMessage('ping', 'a' * 32, 1);
+    expect(LinkMessage.decode(probe.encode()), isA<ProbeMessage>());
+    for (final change in [
+      {'version': 0},
+      {'kind': 'unknown'},
+      {'route': '123456'},
+      {'seq': 0},
+      {'seq': 1.5},
+      {'kind': 'leave'},
+    ]) {
+      expect(() => LinkMessage.decode(jsonEncode({...probe.toJson(), ...change})), throwsFormatException);
+    }
+  });
+
   test('hello round-trips and checks the version', () {
     const hello = HelloMessage(role: LinkRole.monitor);
     final back = LinkMessage.decode(hello.encode()) as HelloMessage;

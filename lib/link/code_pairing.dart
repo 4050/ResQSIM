@@ -199,7 +199,13 @@ class CodePairing extends ChangeNotifier {
     return RegExp('^[0-9]{$codeLength}\$').hasMatch(digits) ? digits : null;
   }
 
-  Future<void> start() async {
+  String? _recoveryRoute;
+
+  String _destination(String code) =>
+      _recoveryRoute == null ? instructorRelayId(code) : 'resqsim-rejoin-$_recoveryRoute';
+
+  Future<void> start({String? recoveryRoute}) async {
+    _recoveryRoute = recoveryRoute;
     _go(CodeStep.starting);
     connector.onLog = (m) => _note('webrtc: $m');
     _note('app build $appVersion');
@@ -211,8 +217,8 @@ class CodePairing extends ChangeNotifier {
     for (var attempt = 0; attempt < 3; attempt++) {
       final code = fixedCode ?? _newCode();
       try {
-        _note('relay: connecting as ${instructorRelayId(code)}');
-        await relay.open(instructorRelayId(code));
+        _note(_recoveryRoute == null ? 'relay: connecting as ${instructorRelayId(code)}' : 'relay: rejoining');
+        await relay.open(_destination(code));
         _code = code;
         _note('relay: online, waiting for a ${peerRole.name}');
         _go(CodeStep.showingCode);
@@ -266,8 +272,9 @@ class CodePairing extends ChangeNotifier {
       return true;
     }
     _offer = offer;
-    _note('relay: OFFER -> ${instructorRelayId(code)}');
-    relay.send(instructorRelayId(code), 'OFFER', offer);
+    if (_disposed) return true;
+    _note(_recoveryRoute == null ? 'relay: OFFER -> ${instructorRelayId(code)}' : 'relay: rejoin offer');
+    relay.send(_destination(code), 'OFFER', offer);
     _timer = Timer(answerTimeout, () {
       _note('no ANSWER in ${answerTimeout.inSeconds} s');
       _detail = _expired > 0
@@ -288,7 +295,7 @@ class CodePairing extends ChangeNotifier {
       final code = _code;
       if (_disposed || _step != CodeStep.connecting || offer == null || code == null) return;
       _note('relay: OFFER again');
-      relay.send(instructorRelayId(code), 'OFFER', offer);
+      relay.send(_destination(code), 'OFFER', offer);
     });
   }
 
@@ -303,7 +310,7 @@ class CodePairing extends ChangeNotifier {
       await Future<void>.delayed(retryDelay);
       if (_disposed || _step != CodeStep.showingCode) break;
       try {
-        await relay.open(instructorRelayId(code));
+        await relay.open(_destination(code));
         _note('relay: back online');
         break;
       } catch (e) {
@@ -387,6 +394,7 @@ class CodePairing extends ChangeNotifier {
   }
 
   void _waitForChannel() {
+    if (_disposed) return;
     void done() {
       _note('direct channel open');
       _connSub?.cancel();

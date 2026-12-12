@@ -43,6 +43,7 @@ sealed class LinkMessage {
       throw const FormatException('Link message is not an object');
     }
     return switch (json['type']) {
+      'probe' => ProbeMessage._fromJson(json),
       'hello' => HelloMessage._fromJson(json),
       'state' => StateMessage._fromJson(json),
       'lung' => LungMessage._fromJson(json),
@@ -231,4 +232,39 @@ int _int(Map<String, Object?> j, String key) {
   final x = j[key];
   if (x is! int) throw FormatException('$key missing');
   return x;
+}
+
+/// Optional direct-channel liveness extension. The route is scoped to one pairing.
+class ProbeMessage extends LinkMessage {
+  const ProbeMessage(this.kind, this.route, this.seq);
+  final String kind;
+  final String route;
+  final int seq;
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'probe',
+    'version': linkProtocolVersion,
+    'kind': kind,
+    'route': route,
+    'seq': seq,
+  };
+
+  factory ProbeMessage._fromJson(Map<String, Object?> json) {
+    final kind = json['kind'];
+    final route = json['route'];
+    final seq = json['seq'];
+    if (json['version'] != linkProtocolVersion ||
+        kind is! String ||
+        !const {'ping', 'pong', 'leave'}.contains(kind) ||
+        route is! String ||
+        !RegExp(r'^[0-9a-f]{32}$').hasMatch(route) ||
+        seq is! int ||
+        seq < 0 ||
+        seq > 0x7fffffff ||
+        (kind == 'leave') != (seq == 0)) {
+      throw const FormatException('Invalid link probe');
+    }
+    return ProbeMessage(kind, route, seq);
+  }
 }

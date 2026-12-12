@@ -149,4 +149,41 @@ void main() {
     expect(k.reconnecting, isFalse);
     k.dispose();
   });
+  testWidgets('Recover both ends without exposing the original code on the relay', (tester) async {
+    final (a, b) = LoopbackTransport.pair();
+    device.watch(b);
+    instructor.watch(a);
+    await tester.pump();
+    a.setLinkUp(false);
+    await tester.pump();
+    expect(instructor.recovering, isTrue);
+    expect(device.recovering, isTrue);
+    expect((instructor.pairing!.relay as FakeRelay).id, startsWith('resqsim-rejoin-'));
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(channels.device.single.calls, contains('accept:instructor'));
+    channels.instructor.single.linkUp();
+    await tester.pump();
+    expect(instructorLinked.single.isConnected, isTrue);
+    expect(deviceLinked.single.isConnected, isTrue);
+    await instructorLinked.single.close();
+    await tester.pump();
+    instructor.cancel();
+    device.cancel();
+  });
+
+  testWidgets('Cancel stops recovery during backoff', (tester) async {
+    final (a, b) = LoopbackTransport.pair();
+    device.watch(b);
+    instructor.watch(a);
+    await tester.pump();
+    hub.reachable = false;
+    a.setLinkUp(false);
+    await tester.pump();
+    expect(instructor.recovering, isTrue);
+    instructor.cancel();
+    device.cancel();
+    await tester.pump(const Duration(seconds: 10));
+    expect(channels.instructor, hasLength(1));
+    expect(channels.device, hasLength(1));
+  });
 }
