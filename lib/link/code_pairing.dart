@@ -95,7 +95,9 @@ class CodePairing extends ChangeNotifier {
     this.connectTimeout = const Duration(seconds: 20),
     this.retryDelay = const Duration(seconds: 2),
     this.fixedCode,
+    this.reverse = false,
   }) : isInstructor = true,
+       allowedDevices = const {},
        peerRole = device,
        _random = random ?? Random.secure();
 
@@ -103,6 +105,8 @@ class CodePairing extends ChangeNotifier {
     required this.connector,
     required this.relay,
     required LinkRole myRole,
+    this.reverse = false,
+    this.allowedDevices = const {},
     Random? random,
     this.answerTimeout = const Duration(seconds: 15),
     this.connectTimeout = const Duration(seconds: 20),
@@ -112,6 +116,12 @@ class CodePairing extends ChangeNotifier {
        peerRole = myRole,
        _random = random ?? Random.secure();
 
+  // isInstructor denotes the code publisher in the original protocol.
+  // In reverse mode the station publishes and the instructor initiates.
+  final bool reverse;
+  final Set<LinkRole> allowedDevices;
+  LinkRole? matchedRole;
+  LinkRole? scannedRole;
   final PeerConnector connector;
   final RelayChannel relay;
   final bool isInstructor;
@@ -201,8 +211,9 @@ class CodePairing extends ChangeNotifier {
 
   String? _recoveryRoute;
 
-  String _destination(String code) =>
-      _recoveryRoute == null ? instructorRelayId(code) : 'resqsim-rejoin-$_recoveryRoute';
+  String _destination(String code) => _recoveryRoute == null
+      ? (reverse ? "resqsim-station-v1-$code" : instructorRelayId(code))
+      : 'resqsim-rejoin-$_recoveryRoute';
 
   Future<void> start({String? recoveryRoute}) async {
     _recoveryRoute = recoveryRoute;
@@ -217,7 +228,7 @@ class CodePairing extends ChangeNotifier {
     for (var attempt = 0; attempt < 3; attempt++) {
       final code = fixedCode ?? _newCode();
       try {
-        _note(_recoveryRoute == null ? 'relay: connecting as ${instructorRelayId(code)}' : 'relay: rejoining');
+        _note(_recoveryRoute == null ? 'relay: connecting as ${_destination(code)}' : 'relay: rejoining');
         await relay.open(_destination(code));
         _code = code;
         _note('relay: online, waiting for a ${peerRole.name}');
@@ -349,26 +360,31 @@ class CodePairing extends ChangeNotifier {
     _busy = true;
     try {
       if (isInstructor && msg.type == 'OFFER' && _step == CodeStep.showingCode && msg.src != null) {
-        if (signal.type != SignalType.offer || signal.role != peerRole) {
+        if (signal.type != SignalType.offer || signal.role != (reverse ? LinkRole.instructor : peerRole)) {
           _note('ignored: ${signal.role.name} ${signal.type.name}, waiting for a ${peerRole.name}');
           return;
         }
         _go(CodeStep.connecting);
         _note('offer: ${_describe(payload)}');
         _note('webrtc: creating answer');
-        final answer = await connector.answerOffer(signal, LinkRole.instructor);
+        final answer = await connector.answerOffer(signal, reverse ? peerRole : LinkRole.instructor);
         if (_disposed) return;
         _note('answer: ${_describe(answer)}');
         _note('relay: ANSWER -> ${msg.src}');
         relay.send(msg.src!, 'ANSWER', answer);
         _waitForChannel();
       } else if (!isInstructor && msg.type == 'ANSWER' && _step == CodeStep.connecting && _timer != null) {
-        if (signal.type != SignalType.answer || signal.role != LinkRole.instructor) {
+        if (reverse && msg.src != _destination(_code!)) return;
+        final validRole = reverse
+            ? allowedDevices.contains(signal.role) && (scannedRole == null || signal.role == scannedRole)
+            : signal.role == LinkRole.instructor;
+        if (signal.type != SignalType.answer || !validRole) {
           _note('ignored: ${signal.role.name} ${signal.type.name}');
           return;
         }
         _timer?.cancel();
         _retry?.cancel();
+        if (reverse) matchedRole = signal.role;
         _note('answer: ${_describe(payload)}');
         await connector.acceptAnswer(signal);
         _note('webrtc: answer accepted, opening the direct channel');
