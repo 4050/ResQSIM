@@ -132,3 +132,15 @@ web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): English descriptions, one branch per feature, no merges to `main` without the owner's approval, tests for every change.
+
+### Pair stationary displays from the instructor tablet
+
+On the web, select Monitor or Ventilator and leave the device QR displayed.
+On the instructor tablet, choose **Scan device** for each display. If camera
+access is unavailable, enter the six digits under the device name. The
+station supplies its role. Both devices need internet for signaling and
+should share Wi-Fi. Only share the code with the intended instructor.
+
+**Start standalone** skips pairing. **Show QR** in the device panel opens
+a fresh invitation. **Connect to instructor** still supports the original
+room code and offline QR exchange.

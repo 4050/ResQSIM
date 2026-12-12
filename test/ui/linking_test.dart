@@ -63,6 +63,58 @@ Future<void> _finish(WidgetTester tester) async {
 }
 
 void main() {
+  for (final role in ['monitor', 'ventilator']) {
+    testWidgets('$role can wait for the instructor then start standalone', (tester) async {
+      final rig = _Rig();
+      tester.view.physicalSize = const Size(1024, 768);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final factories = LinkFactories(
+        stationOnLaunch: true,
+        connector: () => rig.connector,
+        relay: () => rig.appRelay = rig.hub.channel(),
+      );
+      await tester.pumpWidget(ResQSimApp(clock: () => _now, link: factories));
+      await tester.tap(find.byKey(Key('role.$role')));
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+      expect(find.textContaining(strings.stationHint), findsOneWidget);
+      expect(rig.appRelay!.id, startsWith('resqsim-station-v1-'));
+      await tester.tap(find.text(strings.standalone));
+      await tester.pump(_frame);
+      expect(rig.appRelay!.closed, isTrue);
+      expect(find.textContaining(strings.stationHint), findsNothing);
+      await _finish(tester);
+    });
+  }
+
+  testWidgets('instructor can type a device code after scanner cancellation', (tester) async {
+    final rig = _Rig();
+    await _start(tester, rig, 'instructor');
+    final station = rig.hub.channel();
+    await station.open('resqsim-station-v1-001234');
+    station.messages.listen((m) {
+      if (m.type == 'OFFER') station.send(m.src!, 'ANSWER', fakeCode(SignalType.answer, LinkRole.ventilator));
+    });
+    await tester.tap(find.byKey(const Key('scanDevice')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(find.text(strings.manualDevice), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('codeField')), '001234');
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(rig.connector.calls, ['offer:instructor', 'accept:ventilator']);
+    rig.connector.linkUp();
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    rig.peerEnd.send(const HelloMessage(role: LinkRole.ventilator).encode());
+    await tester.pump(_frame);
+    expect(_text(tester, 'linkStatus.ventilator'), strings.linkConnected);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkNotConnected);
+    station.close();
+    await _finish(tester);
+  });
+
   testWidgets('Stop pairing keeps the joined monitor and the instructor controls active', (tester) async {
     final hub = FakeRelayHub();
     final peers = <FakeConnector>[];

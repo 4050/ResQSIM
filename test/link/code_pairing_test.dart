@@ -6,6 +6,8 @@ import 'package:resqsim/link/code_pairing.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/signal_codec.dart';
 
+import 'package:resqsim/link/qr_payload.dart';
+
 import 'fakes.dart';
 
 Future<void> _flush() async {
@@ -42,6 +44,57 @@ void main() {
     answerTimeout: answerTimeout ?? const Duration(seconds: 15),
     retryDelay: const Duration(milliseconds: 10),
   );
+
+  test('device QR rejects room invites, short codes and instructor roles', () {
+    expect(readDeviceInvitation(deviceInvitation(LinkRole.monitor, '001234')), (LinkRole.monitor, '001234'));
+    for (final raw in [
+      'RQS-DEVICE1:instructor:123456',
+      'RQS-DEVICE1:monitor:12345',
+      'https://example.org/#room=123456',
+    ]) {
+      expect(readDeviceInvitation(raw), isNull);
+    }
+  });
+
+  test('instructor pairs both stations in sequence without replacing the first', () async {
+    final vacant = {LinkRole.monitor, LinkRole.ventilator};
+    final active = <CodePairing>[];
+    for (final role in [...vacant]) {
+      final (a, b) = LoopbackTransport.pair();
+      final local = FakeConnector(a);
+      final station = CodePairing.instructor(
+        connector: FakeConnector(b),
+        relay: hub.channel(),
+        device: role,
+        reverse: true,
+      );
+      final scanner = CodePairing.device(
+        connector: local,
+        relay: hub.channel(),
+        myRole: LinkRole.instructor,
+        reverse: true,
+        allowedDevices: vacant,
+      );
+      await station.start();
+      await scanner.start();
+      if (role == LinkRole.monitor) scanner.scannedRole = role;
+      await scanner.submit(station.code!);
+      await _flush();
+      expect(scanner.matchedRole, role);
+      expect(local.calls, ['offer:instructor', 'accept:${role.name}']);
+      local.linkUp();
+      await _flush();
+      vacant.remove(role);
+      active.addAll([scanner, station]);
+      for (final pairing in active) {
+        expect(pairing.step, CodeStep.connected);
+        expect(pairing.transport.isConnected, isTrue);
+      }
+    }
+    for (final pairing in active) {
+      pairing.dispose();
+    }
+  });
 
   test('codes: six digits, spaces ignored', () {
     expect(CodePairing.normalize(' 482 913 '), '482913');

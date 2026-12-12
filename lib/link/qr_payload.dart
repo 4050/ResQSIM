@@ -56,3 +56,11 @@ String offlinePayload(String challenge, String signal) => 'RQS-QR1:$challenge:$s
   }
   return (challenge: parts[1]!, signal: signal);
 }
+
+String deviceInvitation(LinkRole role, String code) => 'RQS-DEVICE1:${role.name}:$code';
+
+(LinkRole, String)? readDeviceInvitation(String raw) {
+  final match = RegExp(r'^RQS-DEVICE1:(monitor|ventilator):([0-9]{6})$').firstMatch(raw);
+  if (match == null || match.end != raw.length) return null;
+  return (LinkRole.values.byName(match[1]!), match[2]!);
+}
