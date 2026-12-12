@@ -230,14 +230,24 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _header() {
     return Row(
       children: [
-        Text(strings.instructorTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        Text(
-          formatClock(_c.elapsed),
-          key: const Key('clock'),
-          style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor),
+        Expanded(
+          child: FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(strings.instructorTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 12),
+                Text(
+                  formatClock(_c.elapsed),
+                  key: const Key('clock'),
+                  style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor),
+                ),
+              ],
+            ),
+          ),
         ),
-        const Spacer(),
         AppButton(
           _c.paused ? strings.resume : strings.pause,
           _c.togglePause,
