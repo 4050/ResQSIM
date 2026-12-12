@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../l10n/strings.dart';
 import '../link/code_pairing.dart';
 import '../link/link_transport.dart';
+import '../platform/qr.dart';
+import '../link/qr_payload.dart';
+import 'qr_pairing.dart';
 import 'controls.dart';
 
 /// Full-screen pairing by code: the instructor sees the code, the device
@@ -23,12 +28,14 @@ class CodePairingScreen extends StatefulWidget {
   const CodePairingScreen({
     super.key,
     required this.pairing,
+    this.initialCode,
     required this.onConnected,
     required this.onCancel,
     required this.onRetry,
   });
 
   final CodePairing pairing;
+  final String? initialCode;
   final ValueChanged<LinkTransport> onConnected;
   final VoidCallback onCancel;
   final VoidCallback onRetry;
@@ -42,16 +49,42 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
   final _code = TextEditingController();
   final _focus = FocusNode();
   bool _invalid = false;
+  bool _direct = false;
+  bool _scanning = false;
+  String? _scanError;
+
+  Future<void> _scan() async {
+    if (_scanning) return;
+    _focus.unfocus();
+    _scanning = true;
+    try {
+      final raw = await scanQr(strings.cancel, strings.scanHint);
+      if (!mounted || raw.isEmpty || _p.step != CodeStep.enteringCode) return;
+      final code = readInvitation(Uri.base, raw);
+      if (code == null) {
+        setState(() => _scanError = raw == '!camera' ? strings.cameraError : strings.qrError);
+        return;
+      }
+      _code.text = code;
+      await _submit();
+    } catch (_) {
+      if (mounted) setState(() => _scanError = strings.cameraError);
+    } finally {
+      _scanning = false;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _p.addListener(_changed);
-    _p.start();
+    if (widget.initialCode != null) _code.text = widget.initialCode!;
+    unawaited(_p.start());
   }
 
   @override
   void dispose() {
+    if (_scanning) stopScan();
     _p.removeListener(_changed);
     _code.dispose();
     _focus.dispose();
@@ -68,7 +101,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
       });
     } else if (mounted) {
       setState(() {});
-      if (_p.step == CodeStep.enteringCode) _focus.requestFocus();
+      if (_p.step == CodeStep.enteringCode && widget.initialCode == null) _focus.requestFocus();
     }
   }
 
@@ -136,6 +169,17 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_direct) {
+      return DirectPairing(
+        role: _p.peerRole,
+        instructor: false,
+        onCancel: () => setState(() => _direct = false),
+        onConnected: (transport) {
+          unawaited(_p.connector.close());
+          widget.onConnected(transport);
+        },
+      );
+    }
     final (String message, Widget? body) = switch (_p.step) {
       CodeStep.starting => (strings.pairingStarting, null),
       CodeStep.showingCode => (
@@ -197,8 +241,27 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
                 Align(alignment: Alignment.topCenter, child: body)
               else
                 Expanded(child: Center(child: body ?? const SizedBox.shrink())),
-              if (_p.step == CodeStep.enteringCode) const Spacer(),
-              if (_p.log.isNotEmpty) _logView(),
+              if (_p.step == CodeStep.enteringCode) ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    AppButton(strings.scanQr, _scan, key: const Key('scanRoom')),
+                    AppButton(strings.directQr, () {
+                      _focus.unfocus();
+                      setState(() => _direct = true);
+                    }, key: const Key('directDevice')),
+                  ],
+                ),
+                if (_scanError != null)
+                  Text(
+                    _scanError!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: simColor),
+                  ),
+                const Spacer(),
+              ],
+              if (_p.log.isNotEmpty && _p.step != CodeStep.enteringCode)
+                Flexible(child: SingleChildScrollView(child: _logView())),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

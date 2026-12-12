@@ -16,13 +16,18 @@ export 'relay_web.dart' show createRelay;
 
 PeerConnector? createPeerConnector() => _WebPeerConnector();
 
+PeerConnector? createOfflineConnector() => _WebPeerConnector(offline: true);
+
 /// Public STUN server, used only while pairing (internet is there anyway).
 /// Safari without camera permission hides local addresses; the address seen
 /// from outside still lets two iPads behind the same router find each other.
 const _stun = 'stun:stun.l.google.com:19302';
 
 class _WebPeerConnector implements PeerConnector {
-  _WebPeerConnector() {
+  _WebPeerConnector({bool offline = false})
+    : _pc = web.RTCPeerConnection(
+        web.RTCConfiguration(iceServers: <web.RTCIceServer>[if (!offline) web.RTCIceServer(urls: _stun.toJS)].toJS),
+      ) {
     // Negotiated channel with a fixed id: both sides open it themselves, so
     // nothing depends on "datachannel" events.
     _channel = _pc.createDataChannel('resqsim', web.RTCDataChannelInit(negotiated: true, id: 0));
@@ -36,9 +41,7 @@ class _WebPeerConnector implements PeerConnector {
   @override
   set onLog(void Function(String message)? log) => _log = log;
 
-  final web.RTCPeerConnection _pc = web.RTCPeerConnection(
-    web.RTCConfiguration(iceServers: <web.RTCIceServer>[web.RTCIceServer(urls: _stun.toJS)].toJS),
-  );
+  final web.RTCPeerConnection _pc;
   late final web.RTCDataChannel _channel;
   late final _DataChannelTransport _transport;
 

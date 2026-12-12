@@ -14,6 +14,20 @@ abstract class AppStrings {
   /// Language code, e.g. 'en' or 'uk'.
   String get code;
 
+  String get showQr;
+  String get scanQr;
+  String get directQr;
+  String get qrError;
+  String get cameraError;
+  String get qrUnavailable;
+  String get scanHint;
+  String get directHint;
+  String get offerHint;
+  String get replyHint;
+  String get scanReply;
+  String get qrRoomHint;
+  String get directError;
+  String get joinRoom;
   String get simulationLabel;
 
   // Monitor.
@@ -139,6 +153,20 @@ abstract class AppStrings {
 
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
+    'showQr': showQr,
+    'scanQr': scanQr,
+    'directQr': directQr,
+    'qrError': qrError,
+    'cameraError': cameraError,
+    'qrUnavailable': qrUnavailable,
+    'scanHint': scanHint,
+    'directHint': directHint,
+    'offerHint': offerHint,
+    'replyHint': replyHint,
+    'scanReply': scanReply,
+    'qrRoomHint': qrRoomHint,
+    'directError': directError,
+    'joinRoom': joinRoom,
     'simulationLabel': simulationLabel,
     'heartRate': heartRate,
     'spo2': spo2,
@@ -250,6 +278,34 @@ class EnStrings extends AppStrings {
 
   @override
   String get code => 'en';
+  @override
+  String get showQr => 'Show QR';
+  @override
+  String get scanQr => 'Scan QR';
+  @override
+  String get directQr => 'Offline QR';
+  @override
+  String get qrError => 'Wrong or expired QR. Check the role and try again.';
+  @override
+  String get cameraError => 'Camera unavailable. Check permission or enter the room code.';
+  @override
+  String get qrUnavailable => 'QR unavailable. Use the six-digit code.';
+  @override
+  String get scanHint => 'Center the ResQSim QR in the camera view';
+  @override
+  String get directHint => 'Same Wi-Fi required. Scan the instructor QR, then show your reply.';
+  @override
+  String get offerHint => 'Scan this on the other iPad, then scan its reply here.';
+  @override
+  String get replyHint => 'Show this reply to the instructor. Keep this screen open.';
+  @override
+  String get scanReply => 'Scan reply';
+  @override
+  String get qrRoomHint => 'Choose a device role on the other iPad to join this room.';
+  @override
+  String get directError => 'Could not connect directly. Check Wi-Fi and start a new QR exchange.';
+  @override
+  String get joinRoom => 'Join room';
   @override
   String get simulationLabel => 'SIMULATION · TRAINING ONLY';
   @override

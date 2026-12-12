@@ -19,11 +19,19 @@ import 'ventilator_controller.dart';
 /// Ventilator role: the ventilator fills the screen and the instructor's
 /// lung panel is hidden. A triple tap in the top-right corner opens it.
 class VentilatorHome extends StatefulWidget {
-  const VentilatorHome({super.key, this.browser, this.clock, this.onChangeRole, this.link = const LinkFactories()});
+  const VentilatorHome({
+    super.key,
+    this.initialCode,
+    this.browser,
+    this.clock,
+    this.onChangeRole,
+    this.link = const LinkFactories(),
+  });
 
   /// Pairing with the instructor tablet.
   final LinkFactories link;
 
+  final String? initialCode;
   final Browser? browser;
 
   /// Time source for the hidden-panel tap detection; tests pass a fake.
@@ -49,6 +57,17 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   RemoteVentilator? _remote;
   LinkKeeper? _keeper;
 
+  bool _fromInvitation = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode != null) {
+      _fromInvitation = true;
+      _pairing = widget.link.deviceFlow(LinkRole.ventilator);
+      _linkUnsupported = _pairing == null;
+    }
+  }
+
   @override
   void dispose() {
     _pairing?.dispose();
@@ -69,6 +88,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   }
 
   void _startPairing() {
+    _fromInvitation = false;
     _pairing?.dispose();
     final flow = widget.link.deviceFlow(LinkRole.ventilator);
     setState(() {
@@ -221,6 +241,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             child: CodePairingScreen(
               key: ObjectKey(_pairing),
               pairing: _pairing!,
+              initialCode: _fromInvitation ? widget.initialCode : null,
               onConnected: _linked,
               onCancel: _stopPairing,
               onRetry: () {

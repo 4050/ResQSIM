@@ -16,6 +16,9 @@ import 'link/remote_patient.dart';
 import 'link/ventilator_link.dart';
 import 'platform/platform.dart';
 import 'ui/controls.dart';
+import 'ui/qr_pairing.dart';
+import 'link/qr_payload.dart';
+import 'platform/qr.dart';
 import 'ui/role_select_screen.dart';
 import 'ui/instructor_panel.dart';
 import 'ui/monitor_feed.dart';
@@ -78,22 +81,33 @@ class RoleHome extends StatefulWidget {
 
 class _RoleHomeState extends State<RoleHome> {
   AppRole? _role;
+  String? _invitation;
+  @override
+  void initState() {
+    super.initState();
+    _invitation = takeInvitation();
+  }
 
-  void _choose(AppRole? role) => setState(() => _role = role);
+  void _choose(AppRole? role) => setState(() {
+    if (role == null || role == AppRole.instructor) _invitation = null;
+    _role = role;
+  });
 
   @override
   Widget build(BuildContext context) {
     return switch (_role) {
-      null => RoleSelectScreen(onSelected: _choose),
+      null => RoleSelectScreen(onSelected: _choose, invitation: _invitation),
       AppRole.monitor => OneIpadHome(
         browser: widget.browser,
         clock: widget.clock,
+        initialCode: _invitation,
         link: widget.link,
         onChangeRole: () => _choose(null),
       ),
       AppRole.ventilator => VentilatorHome(
         browser: widget.browser,
         clock: widget.clock,
+        initialCode: _invitation,
         link: widget.link,
         onChangeRole: () => _choose(null),
       ),
@@ -109,8 +123,16 @@ class _RoleHomeState extends State<RoleHome> {
 /// Patient monitor role (one-iPad mode): the monitor fills the screen and the
 /// instructor panel is hidden. A triple tap in the top-right corner opens it.
 class OneIpadHome extends StatefulWidget {
-  const OneIpadHome({super.key, this.browser, this.clock, this.onChangeRole, this.link = const LinkFactories()});
+  const OneIpadHome({
+    super.key,
+    this.initialCode,
+    this.browser,
+    this.clock,
+    this.onChangeRole,
+    this.link = const LinkFactories(),
+  });
 
+  final String? initialCode;
   final Browser? browser;
   final Duration Function()? clock;
   final VoidCallback? onChangeRole;
@@ -139,6 +161,17 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   /// Pairs again with the same code after the link dropped.
   LinkKeeper? _keeper;
 
+  bool _fromInvitation = false;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialCode != null) {
+      _fromInvitation = true;
+      _pairing = widget.link.deviceFlow(LinkRole.monitor);
+      _linkUnsupported = _pairing == null;
+    }
+  }
+
   @override
   void dispose() {
     _pairing?.dispose();
@@ -164,6 +197,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _startPairing() {
+    _fromInvitation = false;
     _pairing?.dispose();
     final flow = widget.link.deviceFlow(LinkRole.monitor);
     setState(() {
@@ -333,6 +367,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             child: CodePairingScreen(
               key: ObjectKey(_pairing),
               pairing: _pairing!,
+              initialCode: _fromInvitation ? widget.initialCode : null,
               onConnected: _linked,
               onCancel: _stopPairing,
               onRetry: () {
@@ -366,6 +401,8 @@ class _InstructorHomeState extends State<InstructorHome> {
   CodePairing? _pairing;
   bool _linkUnsupported = false;
   PairingRoom? _room;
+  bool _showInvitation = false;
+  LinkRole? _directRole;
 
   void _openRoom() {
     final vacant = {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys);
@@ -383,6 +420,7 @@ class _InstructorHomeState extends State<InstructorHome> {
     setState(() {
       _linkUnsupported = false;
       _room = room;
+      _showInvitation = false;
     });
     unawaited(room.open(vacant));
   }
@@ -479,6 +517,16 @@ class _InstructorHomeState extends State<InstructorHome> {
           ),
         ),
         ?extra,
+        if (canConnect && extra == null && _room?.code == null)
+          AppButton(
+            strings.directQr,
+            () {
+              _closeRoom();
+              setState(() => _directRole = role);
+            },
+            key: Key('direct.${role.name}'),
+            minWidth: 0,
+          ),
         if (canConnect)
           AppButton(strings.connect, () => _startPairing(role), key: Key('connect.${role.name}'), minWidth: 100),
       ],
@@ -564,6 +612,13 @@ class _InstructorHomeState extends State<InstructorHome> {
             ),
           ),
         ),
+        if (code != null)
+          AppButton(
+            strings.showQr,
+            () => setState(() => _showInvitation = true),
+            minWidth: 90,
+            key: const Key('showRoomQr'),
+          ),
         if (active)
           AppButton(strings.closeRoom, _closeRoom, key: const Key('closeRoom'))
         else if (_links.length < 2)
@@ -647,23 +702,64 @@ class _InstructorHomeState extends State<InstructorHome> {
         );
       },
     );
-    if (_pairing == null) return main;
+    if (_directRole case final role?) {
+      return Stack(
+        children: [
+          Positioned.fill(child: main),
+          Positioned.fill(
+            child: DirectPairing(
+              role: role,
+              instructor: true,
+              onCancel: () => setState(() => _directRole = null),
+              onConnected: (transport) {
+                _directRole = null;
+                _attachDevice(role, transport, null);
+              },
+            ),
+          ),
+        ],
+      );
+    }
+    final room = _room;
+    if (_showInvitation && room != null && !room.closed) {
+      return Stack(
+        children: [
+          Positioned.fill(child: main),
+          Positioned.fill(
+            child: ListenableBuilder(
+              listenable: room,
+              builder: (_, _) {
+                final code = room.code;
+                if (code == null) return const SizedBox.shrink();
+                return QrPanel(
+                  hint: '${strings.roomCode(spacedCode(code))} · ${strings.qrRoomHint}',
+                  payload: roomInvitation(Uri.base, code),
+                  onClose: () => setState(() => _showInvitation = false),
+                );
+              },
+            ),
+          ),
+        ],
+      );
+    }
+
     return Stack(
       children: [
         Positioned.fill(child: main),
-        Positioned.fill(
-          child: CodePairingScreen(
-            key: ObjectKey(_pairing),
-            pairing: _pairing!,
-            onConnected: _linked,
-            onCancel: _stopPairing,
-            onRetry: () {
-              final role = _pairing!.peerRole;
-              _stopPairing();
-              _startPairing(role);
-            },
+        if (_pairing != null)
+          Positioned.fill(
+            child: CodePairingScreen(
+              key: ObjectKey(_pairing),
+              pairing: _pairing!,
+              onConnected: _linked,
+              onCancel: _stopPairing,
+              onRetry: () {
+                final role = _pairing!.peerRole;
+                _stopPairing();
+                _startPairing(role);
+              },
+            ),
           ),
-        ),
       ],
     );
   }
