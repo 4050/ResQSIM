@@ -16,6 +16,7 @@ import 'link/remote_patient.dart';
 import 'link/ventilator_link.dart';
 import 'platform/platform.dart';
 import 'ui/controls.dart';
+import 'ui/role_select_screen.dart';
 import 'ui/instructor_panel.dart';
 import 'ui/monitor_feed.dart';
 import 'ui/monitor_screen.dart';
@@ -25,6 +26,7 @@ import 'ui/tap_counter.dart';
 import 'ui/ventilator_screen.dart';
 
 export 'link_factories.dart';
+export 'ui/role_select_screen.dart';
 
 void main() {
   runApp(const ResQSimApp());
@@ -61,11 +63,6 @@ class ResQSimApp extends StatelessWidget {
     );
   }
 }
-
-/// Creates the WebRTC connector and the pairing relay. Both return null
-/// where linking is not available (outside the browser).
-/// What this iPad is used as, chosen at launch.
-enum AppRole { monitor, ventilator, instructor }
 
 /// Shows the role choice at launch, then the screen for that role.
 class RoleHome extends StatefulWidget {
@@ -106,77 +103,6 @@ class _RoleHomeState extends State<RoleHome> {
         onChangeRole: () => _choose(null),
       ),
     };
-  }
-}
-
-/// Launch screen: one large choice per role.
-class RoleSelectScreen extends StatelessWidget {
-  const RoleSelectScreen({super.key, required this.onSelected});
-
-  final ValueChanged<AppRole> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget choice(AppRole role, String title, String hint, Color color) => Expanded(
-      child: GestureDetector(
-        key: Key('role.${role.name}'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onSelected(role),
-        child: Container(
-          margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            border: Border.all(color: color, width: 2),
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: TextStyle(color: color, fontSize: 36, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              Text(hint, style: const TextStyle(color: dimColor, fontSize: 18)),
-            ],
-          ),
-        ),
-      ),
-    );
-
-    return ColoredBox(
-      color: bgColor,
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                strings.simulationLabel,
-                style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
-              ),
-              const SizedBox(height: 24),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(strings.roleTitle, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w700)),
-              ),
-              Expanded(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    choice(AppRole.monitor, strings.roleMonitor, strings.roleMonitorHint, ecgColor),
-                    choice(AppRole.ventilator, strings.roleVentilator, strings.roleVentilatorHint, pressureColor),
-                    choice(AppRole.instructor, strings.roleInstructor, strings.roleInstructorHint, accentColor),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 
@@ -641,7 +567,7 @@ class _InstructorHomeState extends State<InstructorHome> {
         if (active)
           AppButton(strings.closeRoom, _closeRoom, key: const Key('closeRoom'))
         else if (_links.length < 2)
-          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), selected: true),
+          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), primary: true),
       ],
     );
   }
@@ -688,30 +614,38 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   @override
   Widget build(BuildContext context) {
-    final main = ColoredBox(
-      color: bgColor,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser),
-          ),
-          SizedBox(
-            width: 560,
-            child: SafeArea(
-              left: false,
-              child: InstructorPanel(
-                key: const Key('instructorPanel'),
-                controller: _controller,
-                feed: _feed,
-                showMirror: false,
-                devices: _devices(),
-                onChangeRole: widget.onChangeRole,
+    final main = LayoutBuilder(
+      builder: (context, bounds) {
+        final stacked = bounds.maxWidth < 980;
+        return ColoredBox(
+          color: canvasColor,
+          child: Flex(
+            direction: stacked ? Axis.vertical : Axis.horizontal,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser),
               ),
-            ),
+              SizedBox(
+                width: stacked ? null : 560,
+                height: stacked ? bounds.maxHeight * .64 : null,
+                child: SafeArea(
+                  left: stacked,
+                  top: !stacked,
+                  child: InstructorPanel(
+                    key: const Key('instructorPanel'),
+                    controller: _controller,
+                    feed: _feed,
+                    showMirror: false,
+                    devices: _devices(),
+                    onChangeRole: widget.onChangeRole,
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
     if (_pairing == null) return main;
     return Stack(

@@ -83,6 +83,8 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     _ticker.dispose();
     _statusTimer?.cancel();
     _beatTimer?.cancel();
+    _beat.dispose();
+    _fps.dispose();
     widget.feed.onBeat = null;
     super.dispose();
   }
@@ -242,16 +244,20 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          const Spacer(),
-          AppButton(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
-            setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound());
-          }),
-          AppButton(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
-            final ok = await _browser.requestWakeLock();
-            if (mounted) setState(() {});
-            if (!ok) debugPrint('Wake Lock unavailable');
-          }),
+          Flexible(
+            child: AppButton(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
+              setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound());
+            }, minWidth: 0),
+          ),
+          Flexible(
+            child: AppButton(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
+              final ok = await _browser.requestWakeLock();
+              if (mounted) setState(() {});
+              if (!ok) debugPrint('Wake Lock unavailable');
+            }, minWidth: 0),
+          ),
         ],
       ),
     );
