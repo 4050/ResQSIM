@@ -357,6 +357,7 @@ class CodePairing extends ChangeNotifier {
         _note('offer: ${_describe(payload)}');
         _note('webrtc: creating answer');
         final answer = await connector.answerOffer(signal, LinkRole.instructor);
+        if (_disposed) return;
         _note('answer: ${_describe(answer)}');
         _note('relay: ANSWER -> ${msg.src}');
         relay.send(msg.src!, 'ANSWER', answer);
