@@ -142,13 +142,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          Text(
-            strings.simulationLabel,
-            style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+          Expanded(
+            flex: 3,
+            child: Text(
+              strings.simulationLabel,
+              style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+            ),
           ),
           const SizedBox(width: 16),
           if (widget.badge != null) widget.badge!,
-          const Spacer(),
           ValueListenableBuilder<int>(
             valueListenable: _fps,
             builder: (_, fps, _) =>

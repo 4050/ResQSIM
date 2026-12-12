@@ -14,12 +14,14 @@ void main() {
   late PairingRoom room;
   late List<FakeConnector> peers;
   late Map<LinkRole, LinkTransport> joined;
+  late List<String> joinedCodes;
 
   setUp(() {
     hub = FakeRelayHub();
     relay = hub.channel();
     peers = [];
     joined = {};
+    joinedCodes = [];
     room = PairingRoom(
       relay: relay,
       connector: () {
@@ -28,8 +30,7 @@ void main() {
         return peer;
       },
       onJoined: (role, transport, code) {
-        expect(code, room.code);
-        expect(joined.containsKey(role), isFalse);
+        joinedCodes.add(code);
         joined[role] = transport;
       },
     );
@@ -62,6 +63,7 @@ void main() {
     peers.first.linkUp();
     await tester.pump();
     expect(joined.keys, unorderedEquals(roles));
+    expect(joinedCodes, [code, code]);
     expect(joined[LinkRole.monitor], same(peers.first.transport));
     expect(joined[LinkRole.ventilator], same(peers.last.transport));
     expect(relay.closed, isTrue);
