@@ -127,35 +127,100 @@ class _InstructorPanelState extends State<InstructorPanel> {
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) => Container(
-        color: panelColor,
-        padding: const EdgeInsets.all(12),
+        decoration: const BoxDecoration(
+          color: panelColor,
+          border: Border(left: BorderSide(color: borderColor)),
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _header(),
-            const SizedBox(height: 6),
-            if (widget.showMirror) ...[MiniMonitor(controller: _c, feed: widget.feed), const SizedBox(height: 6)],
-            if (widget.devices != null) ...[widget.devices!, const SizedBox(height: 6)],
-            for (final v in Vital.values) _vitalRow(v),
-            const SizedBox(height: 4),
-            _transitionRow(),
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    strings.apply,
-                    _hasChanges ? _apply : null,
-                    key: const Key('apply'),
-                    selected: _hasChanges,
-                  ),
+            Expanded(
+              child: SingleChildScrollView(
+                key: const Key('instructorScroll'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.showMirror) ...[
+                      MiniMonitor(controller: _c, feed: widget.feed),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.devices != null) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(color: canvasColor, borderRadius: BorderRadius.circular(14)),
+                        child: widget.devices,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 100,
+                          child: Text(
+                            strings.vitalsLabel,
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 52,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(strings.currentValue, style: const TextStyle(color: dimColor, fontSize: 13)),
+                          ),
+                        ),
+                        const Spacer(),
+                        SizedBox(
+                          width: 56,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(strings.targetValue, style: const TextStyle(color: dimColor, fontSize: 13)),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    for (final v in Vital.values) _vitalRow(v),
+                    const SizedBox(height: 6),
+                    _transitionRow(),
+                    const SizedBox(height: 8),
+                    Text(
+                      strings.sessionLog,
+                      style: const TextStyle(color: dimColor, fontSize: 14, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 6),
+                    SizedBox(height: 140, child: _log()),
+                  ],
                 ),
-              ],
+              ),
             ),
-            const SizedBox(height: 8),
-            _noteAt == null ? _sessionButtons() : _noteEditor(),
-            const SizedBox(height: 8),
-            Text(strings.sessionLog, style: const TextStyle(color: dimColor, fontSize: 14)),
-            Expanded(child: _log()),
+            if (_noteAt == null) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      strings.discardChanges,
+                      _hasChanges ? () => setState(_resetPending) : null,
+                      key: const Key('discard'),
+                      minWidth: 0,
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: AppButton(
+                      strings.apply,
+                      _hasChanges ? _apply : null,
+                      key: const Key('apply'),
+                      primary: true,
+                      minWidth: 0,
+                    ),
+                  ),
+                ],
+              ),
+              _sessionButtons(),
+            ] else
+              _noteEditor(),
           ],
         ),
       ),
@@ -165,14 +230,31 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _header() {
     return Row(
       children: [
-        Text(strings.instructorTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-        const SizedBox(width: 12),
-        Text(
-          formatClock(_c.elapsed),
-          key: const Key('clock'),
-          style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor),
+        Expanded(
+          child: FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(strings.instructorTitle, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                const SizedBox(width: 12),
+                Text(
+                  formatClock(_c.elapsed),
+                  key: const Key('clock'),
+                  style: TextStyle(fontSize: 20, color: _c.paused ? simColor : dimColor),
+                ),
+              ],
+            ),
+          ),
         ),
-        const Spacer(),
+        AppButton(
+          _c.paused ? strings.resume : strings.pause,
+          _c.togglePause,
+          key: const Key('pause'),
+          selected: _c.paused,
+          minWidth: 90,
+        ),
         if (widget.onClose != null) AppButton(strings.close, widget.onClose, minWidth: 90),
       ],
     );
@@ -182,16 +264,26 @@ class _InstructorPanelState extends State<InstructorPanel> {
     final current = _c.vitals[vital].round();
     final pending = _pending[vital]!;
     final changed = pending != _c.patient.targetOf(vital).roundToDouble();
+    final tint = switch (vital) {
+      Vital.heartRate => ecgColor,
+      Vital.spo2 => plethColor,
+      Vital.systolic || Vital.diastolic => nibpColor,
+      Vital.etco2 => co2Color,
+      Vital.respRate => respColor,
+    };
     return Row(
       children: [
-        SizedBox(width: 110, child: Text(strings.vitalName(vital), style: const TextStyle(fontSize: 14))),
         SizedBox(
-          width: 40,
+          width: 100,
+          child: Text(strings.vitalName(vital), style: TextStyle(fontSize: 14, color: tint)),
+        ),
+        SizedBox(
+          width: 52,
           child: Text(
             '$current',
             key: Key('current.${vital.name}'),
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 14, color: dimColor),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, color: tint, fontWeight: FontWeight.w700),
           ),
         ),
         AppButton(
@@ -201,7 +293,13 @@ class _InstructorPanelState extends State<InstructorPanel> {
           minWidth: 44,
         ),
         Expanded(
-          child: ValueSlider(value: pending, min: vital.min, max: vital.max, onChanged: (x) => _setPending(vital, x)),
+          child: ValueSlider(
+            color: tint,
+            value: pending,
+            min: vital.min,
+            max: vital.max,
+            onChanged: (x) => _setPending(vital, x),
+          ),
         ),
         AppButton(
           '+',
@@ -209,13 +307,19 @@ class _InstructorPanelState extends State<InstructorPanel> {
           key: Key('plus.${vital.name}'),
           minWidth: 44,
         ),
-        SizedBox(
-          width: 44,
+        Container(
+          width: 56,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          decoration: BoxDecoration(
+            color: changed ? tint.withValues(alpha: .14) : canvasColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: changed ? tint : canvasColor),
+          ),
           child: Text(
             '${pending.round()}',
             key: Key('pending.${vital.name}'),
-            textAlign: TextAlign.right,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: changed ? accentColor : null),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: changed ? tint : dimColor),
           ),
         ),
       ],
@@ -243,15 +347,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _sessionButtons() {
     return Row(
       children: [
-        Expanded(
-          child: AppButton(
-            _c.paused ? strings.resume : strings.pause,
-            _c.togglePause,
-            key: const Key('pause'),
-            selected: _c.paused,
-            minWidth: 0,
-          ),
-        ),
         Expanded(child: AppButton(strings.note, _startNote, key: const Key('note'), minWidth: 0)),
         Expanded(child: AppButton(strings.resetSession, _newSession, key: const Key('reset'), minWidth: 0)),
         if (widget.onChangeRole != null)
@@ -331,6 +426,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
       return Text(strings.logEmpty, style: const TextStyle(color: dimColor, fontSize: 14));
     }
     return ListView.builder(
+      primary: false,
       itemCount: entries.length,
       itemBuilder: (_, i) {
         final e = entries[i];

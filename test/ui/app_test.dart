@@ -43,10 +43,43 @@ Future<void> _openPanel(WidgetTester tester) async {
   }
 }
 
-String _text(WidgetTester tester, String key) =>
-    (tester.widget(find.byKey(Key(key))) as Text).data!;
+String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('Discard restores targets without applying a draft', (tester) async {
+    await _pumpInstructor(tester);
+    await tester.tap(find.byKey(const Key('plus.heartRate')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.heartRate'), '76');
+    await tester.tap(find.byKey(const Key('discard')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.heartRate'), '75');
+    expect(_text(tester, 'current.heartRate'), '75');
+    expect(find.text(strings.logEmpty), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Rotation keeps edits and leaves pause and apply within reach', (tester) async {
+    tester.view.physicalSize = const Size(768, 1024);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ResQSimApp());
+    await tester.pump(_frame);
+    await tester.ensureVisible(find.byKey(const Key('role.instructor')));
+    await tester.tap(find.byKey(const Key('role.instructor')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('plus.heartRate')));
+    await tester.pump(_frame);
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.heartRate'), '76');
+    await tester.drag(find.byKey(const Key('instructorScroll')), const Offset(0, -250));
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('pause')).hitTestable(), findsOneWidget);
+    expect(find.byKey(const Key('apply')).hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('monitor shows the simulation label and all five vital signs', (tester) async {
     await _pumpApp(tester);
     expect(find.text(strings.simulationLabel), findsOneWidget);

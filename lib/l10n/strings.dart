@@ -37,6 +37,12 @@ abstract class AppStrings {
   String get screenKeptOn;
 
   // Role choice at launch.
+  String get brand;
+  String get currentValue;
+  String get targetValue;
+  String get discardChanges;
+  String get vitalsLabel;
+  String get roleAction;
   String get roleTitle;
   String get roleMonitor;
   String get roleMonitorHint;
@@ -152,6 +158,12 @@ abstract class AppStrings {
     'soundOff': soundOff,
     'keepScreenOn': keepScreenOn,
     'screenKeptOn': screenKeptOn,
+    'brand': brand,
+    'currentValue': currentValue,
+    'targetValue': targetValue,
+    'discardChanges': discardChanges,
+    'vitalsLabel': vitalsLabel,
+    'roleAction': roleAction,
     'roleTitle': roleTitle,
     'roleMonitor': roleMonitor,
     'roleMonitorHint': roleMonitorHint,
@@ -278,22 +290,31 @@ class EnStrings extends AppStrings {
   String get screenKeptOn => 'Screen stays on';
 
   @override
-  String get roleTitle => 'What is this iPad?';
+  String get brand => 'ResQSim';
+  @override
+  String get currentValue => 'Live';
+  @override
+  String get targetValue => 'Target';
+  @override
+  String get discardChanges => 'Discard';
+  @override
+  String get vitalsLabel => 'Vitals';
+  @override
+  String get roleAction => 'Select';
+  @override
+  String get roleTitle => 'Choose a role for this iPad';
   @override
   String get roleMonitor => 'Patient monitor';
   @override
-  String get roleMonitorHint =>
-      'Shown to the students. The instructor panel is hidden: triple-tap the top-right corner to open it.';
+  String get roleMonitorHint => 'Display vital signs and waveforms. Triple-tap the top right for controls.';
   @override
   String get roleInstructor => 'Instructor tablet';
   @override
-  String get roleInstructorHint =>
-      'Controls the patient. Linking to a separate monitor iPad comes later; for now the monitor runs on this tablet.';
+  String get roleInstructorHint => 'Open a room, connect devices and control the session.';
   @override
   String get roleVentilator => 'Ventilator';
   @override
-  String get roleVentilatorHint =>
-      'Shown to the students: ventilation of a simulated lung. The instructor panel is hidden: triple-tap the top-right corner to open it.';
+  String get roleVentilatorHint => 'Adjust ventilation and view lung mechanics. Triple-tap the top right for controls.';
   @override
   String get changeRole => 'Change role';
 
