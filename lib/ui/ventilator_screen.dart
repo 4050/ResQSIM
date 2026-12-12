@@ -94,7 +94,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
       _remote = remote;
       _keeper = code == null
           ? null
-          : LinkKeeper(
+          : (LinkKeeper(
               code: code,
               isInstructor: false,
               newPairing: () => widget.link.deviceFlow(LinkRole.ventilator),
@@ -103,7 +103,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
                 remote.attach(t);
                 old.close();
               },
-            );
+            )..watch(transport));
       _panelOpen = false;
     });
   }

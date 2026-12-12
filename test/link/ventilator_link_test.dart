@@ -96,6 +96,7 @@ void main() {
     instructorEnd.setLinkUp(false);
     await _flush();
     expect(link.ventilatorConnected, isFalse);
+    expect(link.status, isNull);
 
     final (a, b) = LoopbackTransport.pair();
     link.attach(a);

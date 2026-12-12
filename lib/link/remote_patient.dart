@@ -38,6 +38,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
       s.cancel();
     }
     _transport = transport;
+    _lastSeq = -1;
     _listen();
     notifyListeners();
   }

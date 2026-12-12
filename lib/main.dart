@@ -260,7 +260,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
       _remote = remote;
       _keeper = code == null
           ? null
-          : LinkKeeper(
+          : (LinkKeeper(
               code: code,
               isInstructor: false,
               newPairing: () => widget.link.deviceFlow(LinkRole.monitor),
@@ -269,7 +269,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
                 remote.attach(t);
                 old.close();
               },
-            );
+            )..watch(transport));
       _panelOpen = false;
     });
   }
@@ -500,7 +500,7 @@ class _InstructorHomeState extends State<InstructorHome> {
             link.attach(t);
             old.close();
           },
-        );
+        )..watch(transport);
       }
     });
   }
@@ -535,7 +535,7 @@ class _InstructorHomeState extends State<InstructorHome> {
         if (keeper == null) return row(strings.linkLost, simColor);
         if (keeper.reconnecting) {
           return row(
-            strings.reconnectWaiting(spacedCode(keeper.code)),
+            keeper.recovering ? strings.reconnecting : strings.reconnectWaiting(spacedCode(keeper.code)),
             simColor,
             canConnect: false,
             extra: AppButton(strings.cancel, keeper.cancel, key: Key('cancelReconnect.${role.name}'), minWidth: 100),
