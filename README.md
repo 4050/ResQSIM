@@ -43,6 +43,14 @@ flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peer
 
 Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
 
+### QR pairing
+
+- **Room QR** — select **Open room → Show QR**. On a monitor or ventilator, use **Connect to instructor → Scan QR**. The original six-digit entry remains available. A system camera can also open the link. Choose the device role and confirm the prefilled code. The room code is in the URL fragment and is removed on startup.
+- **Offline QR** — load the app on both iPads in advance. On the instructor tablet, select **Offline QR** beside a device. On the other iPad select the matching role and **Connect to instructor → Offline QR → Scan QR**. Scan the instructor's offer. Then tap **Scan reply** on the instructor tablet and scan the device's answer. Repeat for the second device. No pairing relay or STUN server is configured for these direct connections.
+- Keep both iPads on the same Wi-Fi with client-to-client traffic allowed. Offline offers expire after two minutes. If a direct connection drops, repeat the exchange. Camera capture requires HTTPS and permission. Browser ICE restrictions and access point isolation can prevent offline pairing. Treat displayed codes as private.
+- QR decoding stays on the device. The cached browser bundle adds about 151 KB before compression. Run `node test/web/qr_test.cjs` from the repository root to verify the bundled encoder and decoder. To rebuild it, install jsqr@1.4.0, qrcode-generator@1.4.4 and terser@5.39.0 and run `npx terser node_modules/qrcode-generator/qrcode.js node_modules/jsqr/dist/jsQR.js -c -m -o web/vendor/qr.min.js`. See `web/vendor/QR-LICENSES.txt`.
+
+
 ## Running locally
 
 ```bash

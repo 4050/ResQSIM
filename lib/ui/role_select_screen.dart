@@ -6,7 +6,8 @@ import 'controls.dart';
 enum AppRole { monitor, ventilator, instructor }
 
 class RoleSelectScreen extends StatelessWidget {
-  const RoleSelectScreen({super.key, required this.onSelected});
+  const RoleSelectScreen({super.key, required this.onSelected, this.invitation});
+  final String? invitation;
   final ValueChanged<AppRole> onSelected;
 
   @override
@@ -58,7 +59,7 @@ class RoleSelectScreen extends StatelessWidget {
                     ),
                     SizedBox(height: (bounds.maxHeight * .09).clamp(28, 96).toDouble()),
                     Text(
-                      strings.roleTitle,
+                      invitation == null ? strings.roleTitle : '${strings.joinRoom}  $invitation',
                       style: TextStyle(fontSize: narrow ? 30 : 40, fontWeight: FontWeight.w700, letterSpacing: -1),
                     ),
                     const SizedBox(height: 28),
