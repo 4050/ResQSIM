@@ -18,22 +18,20 @@ Patient state lives in `lib/engine/patient.dart` (pure Dart, unit-tested).
 
 ## Linking iPads (instructor tablet + patient monitor + ventilator)
 
-Target setup is three iPads: instructor tablet, patient monitor and ventilator. The instructor tablet links to each device separately (a star), each with its own code.
+The instructor tablet has two independent direct WebRTC links, one to the patient monitor and one to the ventilator. Internet is needed for pairing through the PeerJS relay and for restoring a broken direct link. An established link runs over Wi-Fi.
 
-Linking is by a short code. Internet is needed only for the few seconds of pairing: the iPads swap their WebRTC connection details through the free PeerJS cloud relay (`0.peerjs.com`), then the data goes directly between them over Wi-Fi and the relay is closed.
+1. On the instructor tablet select **Open room**. Keep the six-digit code visible.
+2. On each other iPad choose its role, triple-tap the top-right corner, select **Connect to instructor** and enter the same code. Either device can join first.
+3. The room stops accepting devices when all vacant roles have joined. **Stop pairing** closes invitations early and keeps the connected devices. If the relay drops, reopen the room for the remaining device.
 
-1. Instructor tablet: **Connect** next to "Patient monitor". It shows a 6-digit code.
-2. Patient monitor: open the panel (triple tap top-right), **Connect to instructor**, type the code, **Connect**.
-3. Both sides show "connected".
-
-The ventilator links the same way: **Connect** next to "Ventilator" on the instructor tablet, then on the ventilator open the lung panel (triple tap top-right), **Connect to instructor**, type the code. While linked the instructor sets the lung (compliance, resistance), pause and new session; the student still sets the ventilator, and the instructor sees its mode, settings and measured values.
+Individual **Connect** buttons remain available for single-device pairing. While linked the instructor sets the lung (compliance, resistance), pause and new session; the student still sets the ventilator, and the instructor sees its mode, settings and measured values.
 
 Requirements and limits:
 
 - both iPads on the **same Wi-Fi** network, with internet while pairing;
 - the app must be served over **HTTPS** (WebRTC needs it), e.g. Netlify;
 - the monitor does not keep its own patient: while linked it shows exactly what the instructor sets, waveforms are drawn locally from the numbers;
-- if the link drops, press **Reconnect** on both sides (instructor: in the device row; monitor: in the hidden panel). They pair again with the same code, nothing to type; the monitor keeps the last values on screen meanwhile. The device keeps resending for 15 s, so the order of the presses does not matter much;
+- paired devices try to reconnect automatically after a drop. If needed, press **Reconnect** on both sides (instructor: in the device row; monitor: in the hidden panel). They pair again with the same code, nothing to type; the monitor keeps the last values on screen meanwhile. The device keeps resending for 15 s, so the order of the presses does not matter much;
 - the public PeerJS relay has no uptime guarantee. A self-hosted PeerServer can be used instead: build with `--dart-define=RELAY_URL=wss://host/peerjs?key=...`.
 
 End-to-end check in a real browser (local PeerServer, real WebRTC):

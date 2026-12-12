@@ -48,6 +48,10 @@ abstract class AppStrings {
 
   // Linking devices.
   String get devicesTitle;
+  String get openRoom;
+  String get closeRoom;
+  String get roomWaiting;
+  String roomCode(String code);
   String deviceName(LinkRole role);
   String get comingLater;
   String get connect;
@@ -157,6 +161,10 @@ abstract class AppStrings {
     'roleVentilatorHint': roleVentilatorHint,
     'changeRole': changeRole,
     'devicesTitle': devicesTitle,
+    'openRoom': openRoom,
+    'closeRoom': closeRoom,
+    'roomWaiting': roomWaiting,
+    'roomCode': roomCode('482 913'),
     for (final r in LinkRole.values) 'deviceName.${r.name}': deviceName(r),
     'comingLater': comingLater,
     'connect': connect,
@@ -291,6 +299,14 @@ class EnStrings extends AppStrings {
 
   @override
   String get devicesTitle => 'Devices';
+  @override
+  String get openRoom => 'Open room';
+  @override
+  String get closeRoom => 'Stop pairing';
+  @override
+  String get roomWaiting => 'Waiting for device';
+  @override
+  String roomCode(String code) => 'Room  $code';
   @override
   String deviceName(LinkRole role) => switch (role) {
     LinkRole.instructor => 'Instructor tablet',

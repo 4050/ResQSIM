@@ -63,6 +63,49 @@ Future<void> _finish(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Stop pairing keeps the joined monitor and the instructor controls active', (tester) async {
+    final hub = FakeRelayHub();
+    final peers = <FakeConnector>[];
+    final ends = <LoopbackTransport>[];
+    final factories = LinkFactories(
+      relay: hub.channel,
+      connector: () {
+        final (a, b) = LoopbackTransport.pair();
+        ends.add(b);
+        final peer = FakeConnector(a);
+        peers.add(peer);
+        return peer;
+      },
+    );
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(ResQSimApp(link: factories));
+    await tester.tap(find.byKey(const Key('role.instructor')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('openRoom')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    final code = _text(tester, 'roomStatus').replaceAll(RegExp(r'\D'), '');
+    expect(code, hasLength(6));
+    expect(find.byKey(const Key('apply')), findsOneWidget);
+    final sender = hub.channel();
+    await sender.open('monitor');
+    sender.send(instructorRelayId(code), 'OFFER', fakeCode(SignalType.offer, LinkRole.monitor));
+    await tester.pump(_frame);
+    peers.first.linkUp();
+    await tester.pump(_frame);
+    ends.first.send(const HelloMessage(role: LinkRole.monitor).encode());
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('closeRoom')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'linkStatus.monitor'), strings.linkConnected);
+    expect(peers.last.calls, contains('close'));
+    expect(ends.first.isConnected, isTrue);
+    expect(find.byKey(const Key('openRoom')), findsOneWidget);
+    await _finish(tester);
+  });
+
   testWidgets('instructor shows a code, a monitor uses it and gets the patient state', (tester) async {
     final rig = _Rig();
     await _start(tester, rig, 'instructor');

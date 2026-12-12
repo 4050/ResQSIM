@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import 'engine/link_protocol.dart';
@@ -7,6 +9,7 @@ import 'engine/ventilator.dart';
 import 'link/device_link.dart';
 import 'link/instructor_link.dart';
 import 'link/link_keeper.dart';
+import 'link/pairing_room.dart';
 import 'link/link_transport.dart';
 import 'link/code_pairing.dart';
 import 'link/remote_patient.dart';
@@ -436,6 +439,32 @@ class _InstructorHomeState extends State<InstructorHome> {
   final _feed = MonitorFeed();
   CodePairing? _pairing;
   bool _linkUnsupported = false;
+  PairingRoom? _room;
+
+  void _openRoom() {
+    final vacant = {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys);
+    if (vacant.isEmpty) return;
+    _room?.dispose();
+    final relay = widget.link.relay();
+    if (relay == null) {
+      setState(() {
+        _room = null;
+        _linkUnsupported = true;
+      });
+      return;
+    }
+    final room = PairingRoom(relay: relay, connector: widget.link.connector, onJoined: _attachDevice);
+    setState(() {
+      _linkUnsupported = false;
+      _room = room;
+    });
+    unawaited(room.open(vacant));
+  }
+
+  void _closeRoom() {
+    _room?.dispose();
+    setState(() => _room = null);
+  }
 
   /// Links to the other iPads (monitor, ventilator), once paired.
   final Map<LinkRole, DeviceLink> _links = {};
@@ -445,6 +474,7 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   @override
   void dispose() {
+    _room?.dispose();
     _pairing?.dispose();
     for (final role in [..._links.keys]) {
       _disposeLink(role);
@@ -464,6 +494,7 @@ class _InstructorHomeState extends State<InstructorHome> {
   }
 
   void _startPairing(LinkRole device) {
+    _closeRoom();
     _pairing?.dispose();
     final flow = widget.link.instructorFlow(device);
     setState(() {
@@ -484,6 +515,10 @@ class _InstructorHomeState extends State<InstructorHome> {
     final code = _pairing?.code;
     final role = _pairing?.peerRole ?? LinkRole.monitor;
     _stopPairing(closeConnection: false);
+    _attachDevice(role, transport, code);
+  }
+
+  void _attachDevice(LinkRole role, LinkTransport transport, String? code) {
     _disposeLink(role);
     final DeviceLink link = role == LinkRole.ventilator
         ? VentilatorLink(_controller, transport)
@@ -523,6 +558,24 @@ class _InstructorHomeState extends State<InstructorHome> {
       ],
     );
     if (link == null) {
+      final room = _room;
+      if (room != null && !room.closed) {
+        final failure = room.failure(role);
+        if (failure != null) {
+          return row(
+            pairingProblemText(failure),
+            simColor,
+            canConnect: false,
+            extra: AppButton(strings.retry, () => room.retry(role), minWidth: 100),
+          );
+        }
+        final connecting = room.step(role) == CodeStep.connecting;
+        return row(
+          connecting ? strings.pairingConnecting : strings.roomWaiting,
+          connecting ? simColor : dimColor,
+          canConnect: false,
+        );
+      }
       return row(_linkUnsupported ? strings.pairingUnsupported : strings.linkNotConnected, dimColor);
     }
     final keeper = _keepers[role];
@@ -547,7 +600,10 @@ class _InstructorHomeState extends State<InstructorHome> {
           simColor,
           extra: AppButton(
             strings.reconnect,
-            keeper.reconnect,
+            () {
+              if (!keeper.recovering && _room?.code == keeper.code) _closeRoom();
+              keeper.reconnect();
+            },
             key: Key('reconnect.${role.name}'),
             selected: true,
             minWidth: 100,
@@ -557,14 +613,50 @@ class _InstructorHomeState extends State<InstructorHome> {
     );
   }
 
-  Widget _devices() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Text(strings.devicesTitle, style: const TextStyle(color: dimColor, fontSize: 14)),
-      _deviceRow(LinkRole.monitor),
-      _deviceRow(LinkRole.ventilator),
-      if (_links[LinkRole.ventilator] case final VentilatorLink vent) _ventilator(vent),
-    ],
+  Widget _roomHeader() {
+    final room = _room;
+    final active = room != null && !room.closed;
+    final code = room?.code;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            active
+                ? (code == null ? strings.pairingStarting : strings.roomCode(spacedCode(code)))
+                : room?.problem != null
+                ? pairingProblemText(room!.problem!)
+                : strings.devicesTitle,
+            key: const Key('roomStatus'),
+            style: TextStyle(
+              fontSize: code == null ? 14 : 23,
+              fontWeight: code == null ? FontWeight.normal : FontWeight.w700,
+              color: room?.problem != null
+                  ? simColor
+                  : active
+                  ? accentColor
+                  : dimColor,
+            ),
+          ),
+        ),
+        if (active)
+          AppButton(strings.closeRoom, _closeRoom, key: const Key('closeRoom'))
+        else if (_links.length < 2)
+          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), selected: true),
+      ],
+    );
+  }
+
+  Widget _devices() => ListenableBuilder(
+    listenable: Listenable.merge([_room]),
+    builder: (_, _) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _roomHeader(),
+        _deviceRow(LinkRole.monitor),
+        _deviceRow(LinkRole.ventilator),
+        if (_links[LinkRole.ventilator] case final VentilatorLink vent) _ventilator(vent),
+      ],
+    ),
   );
 
   /// The linked ventilator: the lung the instructor sets, and what the
