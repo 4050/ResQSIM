@@ -284,11 +284,13 @@ class CodePairing extends ChangeNotifier {
     }
     _offer = offer;
     if (_disposed) return true;
-    _note(_recoveryRoute == null ? 'relay: OFFER -> ${instructorRelayId(code)}' : 'relay: rejoin offer');
+    _note(_recoveryRoute == null ? 'relay: OFFER -> ${_destination(code)}' : 'relay: rejoin offer');
     relay.send(_destination(code), 'OFFER', offer);
     _timer = Timer(answerTimeout, () {
       _note('no ANSWER in ${answerTimeout.inSeconds} s');
-      _detail = _expired > 0
+      _detail = reverse
+          ? 'No device answered this code'
+          : _expired > 0
           ? 'relay: no instructor online with this code (tried ${_expired}x)'
           : 'relay delivered the request, the instructor did not answer';
       _go(CodeStep.failed, problem: CodeProblem.codeNotFound);

@@ -149,16 +149,16 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   Widget _linkSection() {
     final remote = _remote;
     if (remote == null) {
-      return Row(
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
-              style: const TextStyle(fontSize: 14),
-            ),
+          Text(
+            _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
+            style: const TextStyle(fontSize: 14),
           ),
-          AppButton(strings.showQr, () => _startPairing(station: true), minWidth: 80),
-          AppButton(strings.connectToInstructor, _startPairing, key: const Key('connectToInstructor')),
+          AppButton(strings.showQr, () => _startPairing(station: true), minWidth: 70),
+          AppButton(strings.connect, _startPairing, key: const Key('connectToInstructor'), minWidth: 80),
         ],
       );
     }
