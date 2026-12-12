@@ -22,8 +22,9 @@ String? readInvitation(Uri base, String text) {
       url.host != base.host ||
       url.port != base.port ||
       url.path != base.path ||
-      url.hasQuery)
+      url.hasQuery) {
     return null;
+  }
   return RegExp(r'^room=([0-9]{6})$').firstMatch(url.fragment)?.group(1);
 }
 

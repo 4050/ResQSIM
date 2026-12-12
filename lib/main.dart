@@ -721,7 +721,7 @@ class _InstructorHomeState extends State<InstructorHome> {
       );
     }
     final room = _room;
-    if (_showInvitation && room != null) {
+    if (_showInvitation && room != null && !room.closed) {
       return Stack(
         children: [
           Positioned.fill(child: main),

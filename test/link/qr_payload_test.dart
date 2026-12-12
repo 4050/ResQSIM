@@ -36,7 +36,7 @@ void main() {
       'x' * 1500,
       'bad',
       offer.replaceFirst('abcd', 'a\nbcd'),
-      '${offer}/s',
+      '$offer/s',
       offer.replaceFirst('5000', '70000'),
     ]) {
       expect(() => readOffline(bad, role), throwsFormatException);

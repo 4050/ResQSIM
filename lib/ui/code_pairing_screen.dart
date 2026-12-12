@@ -169,7 +169,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_direct)
+    if (_direct) {
       return DirectPairing(
         role: _p.peerRole,
         instructor: false,
@@ -179,6 +179,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
           widget.onConnected(transport);
         },
       );
+    }
     final (String message, Widget? body) = switch (_p.step) {
       CodeStep.starting => (strings.pairingStarting, null),
       CodeStep.showingCode => (
