@@ -6,16 +6,16 @@ import 'package:flutter/widgets.dart';
 /// right, with an erase gap ahead of the pen, like a real monitor.
 class SweepBuffer extends ChangeNotifier {
   SweepBuffer({required this.length, this.min = -1, this.max = 1})
-      : values = Float32List(length);
+    : values = Float32List(length);
 
   final int length;
   final double min;
   final double max;
   final Float32List values;
   int writeIndex = 0;
-  bool _filledOnce = false;
+  int _sweep = 0;
 
-  bool get filledOnce => _filledOnce;
+  bool get filledOnce => _sweep > 0;
 
   /// Adds one sample. Values outside [min]..[max] are drawn at the edge.
   void push(double v) {
@@ -23,7 +23,7 @@ class SweepBuffer extends ChangeNotifier {
     writeIndex++;
     if (writeIndex >= length) {
       writeIndex = 0;
-      _filledOnce = true;
+      _sweep++;
     }
   }
 
@@ -33,11 +33,21 @@ class SweepBuffer extends ChangeNotifier {
 
 class SweepPainter extends CustomPainter {
   SweepPainter(this.buffer, {required this.color, this.eraseFraction = 0.04})
-      : super(repaint: buffer);
+    : super(repaint: buffer);
 
   final SweepBuffer buffer;
   final Color color;
   final double eraseFraction;
+
+  final _fresh = Path();
+  Size? _size;
+  int _sweep = -1;
+  int _end = 0;
+  late final _stroke = Paint()
+    ..color = color
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 2
+    ..strokeJoin = StrokeJoin.round;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -46,20 +56,21 @@ class SweepPainter extends CustomPainter {
     final gap = (n * eraseFraction).round();
     final dx = size.width / (n - 1);
     final range = b.max - b.min;
-    double y(int i) => size.height - (b.values[i] - b.min) / range * size.height;
+    double y(int i) =>
+        size.height - (b.values[i] - b.min) / range * size.height;
 
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeJoin = StrokeJoin.round;
-
-    // Fresh part: from 0 to the pen.
-    final fresh = Path();
-    for (var i = 0; i < b.writeIndex; i++) {
-      i == 0 ? fresh.moveTo(0, y(0)) : fresh.lineTo(i * dx, y(i));
+    // Only push() advances the sweep. A skipped frame can span a full turn.
+    if (_size != size || _sweep != b._sweep || _end > b.writeIndex) {
+      _fresh.reset();
+      _end = 0;
+      _size = size;
+      _sweep = b._sweep;
     }
-    canvas.drawPath(fresh, paint);
+    for (var i = _end; i < b.writeIndex; i++) {
+      i == 0 ? _fresh.moveTo(0, y(0)) : _fresh.lineTo(i * dx, y(i));
+    }
+    _end = b.writeIndex;
+    if (_end > 1) canvas.drawPath(_fresh, _stroke);
 
     // Old part: from the end of the erase gap to the right edge.
     if (b.filledOnce) {
@@ -69,14 +80,16 @@ class SweepPainter extends CustomPainter {
         for (var i = start + 1; i < n; i++) {
           old.lineTo(i * dx, y(i));
         }
-        canvas.drawPath(old, paint);
+        canvas.drawPath(old, _stroke);
       }
     }
   }
 
   @override
   bool shouldRepaint(SweepPainter old) =>
-      old.buffer != buffer || old.color != color;
+      old.buffer != buffer ||
+      old.color != color ||
+      old.eraseFraction != eraseFraction;
 }
 
 /// Trace widget with a channel label.
