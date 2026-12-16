@@ -12,6 +12,7 @@ import '../link/remote_ventilator.dart';
 import '../link_factories.dart';
 import 'code_pairing_screen.dart';
 import 'controls.dart';
+import 'display_style.dart';
 import 'sweep_trace.dart';
 import 'tap_counter.dart';
 import 'ventilator_controller.dart';
@@ -296,46 +297,50 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    final transport = DisplayStyle.of(context)?.transport ?? false;
     return ColoredBox(
-      color: bgColor,
+      color: transport ? const Color(0xFF061724) : bgColor,
       child: SafeArea(
         child: ListenableBuilder(
           listenable: _c,
           builder: (context, _) => Column(
             children: [
-              _topBar(),
+              if (transport) ColoredBox(color: const Color(0xFF17415B), child: _topBar()) else _topBar(),
               Expanded(
                 child: Stack(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: SweepTrace(
-                                  buffer: _c.pressure,
-                                  color: pressureColor,
-                                  label: strings.pressureTrace,
+                    if (transport)
+                      _transportCharts()
+                    else
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Expanded(
+                                  child: SweepTrace(
+                                    buffer: _c.pressure,
+                                    color: pressureColor,
+                                    label: strings.pressureTrace,
+                                  ),
                                 ),
-                              ),
-                              Expanded(
-                                child: SweepTrace(buffer: _c.flow, color: flowColor, label: strings.flowTrace),
-                              ),
-                              Expanded(
-                                child: SweepTrace(buffer: _c.volume, color: volumeColor, label: strings.volumeTrace),
-                              ),
-                            ],
+                                Expanded(
+                                  child: SweepTrace(buffer: _c.flow, color: flowColor, label: strings.flowTrace),
+                                ),
+                                Expanded(
+                                  child: SweepTrace(buffer: _c.volume, color: volumeColor, label: strings.volumeTrace),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        SizedBox(width: 250, child: _readings()),
-                      ],
-                    ),
+                          SizedBox(width: 250, child: _readings()),
+                        ],
+                      ),
                     if (_c.paused) const _PausedBanner(),
                   ],
                 ),
               ),
-              _settingsBar(),
+              _settingsBar(transport),
             ],
           ),
         ),
@@ -412,13 +417,43 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     _ => const Color(0xFFFFFFFF),
   };
 
-  Widget _settingsBar() {
+  Widget _transportCharts() => Row(
+    key: const Key('transport.charts'),
+    children: [
+      SizedBox(
+        width: (MediaQuery.sizeOf(context).width * .21).clamp(168, 254).toDouble(),
+        child: ColoredBox(color: const Color(0xFF0F2A3B), child: _readings()),
+      ),
+      Expanded(
+        child: Column(
+          children: [
+            for (final (buffer, label, color, interval) in [
+              (_c.pressure, strings.pressureTrace, pressureColor, 10.0),
+              (_c.flow, strings.flowTrace, flowColor, 45.0),
+              (_c.volume, strings.volumeTrace, volumeColor, 300.0),
+            ])
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(38, 10, 14, 10),
+                  child: CustomPaint(
+                    painter: ChartGrid(buffer.min, buffer.max, interval),
+                    child: SweepTrace(buffer: buffer, label: label, color: color),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  Widget _settingsBar(bool transport) {
     final settings = [
       for (final s in VentSetting.values)
         if (s.usedIn(_c.draft.mode)) s,
     ];
     return Container(
-      color: panelColor,
+      color: transport ? const Color(0xFF183B51) : panelColor,
       padding: const EdgeInsets.all(8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -435,7 +470,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                 ),
             ],
           ),
-          for (final s in settings) Expanded(child: _settingTile(s)),
+          for (final s in settings) Expanded(child: _settingTile(s, transport)),
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -453,9 +488,52 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     );
   }
 
-  Widget _settingTile(VentSetting s) {
+  Widget _settingTile(VentSetting s, bool transport) {
     final value = _c.draft[s];
     final changed = value != _c.active[s] || _c.draft.mode != _c.active.mode;
+    if (transport) {
+      final tint = changed ? simColor : accentColor;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(strings.ventSettingName(s), style: const TextStyle(fontSize: 15)),
+          ),
+          Container(
+            height: 66,
+            width: 66,
+            margin: const EdgeInsets.symmetric(vertical: 4),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: canvasColor,
+              border: Border.all(color: tint, width: 3),
+            ),
+            padding: const EdgeInsets.all(8),
+            child: FittedBox(
+              child: Text(
+                formatSetting(s, value),
+                key: Key('vent.setting.${s.name}'),
+                style: TextStyle(color: tint, fontWeight: FontWeight.w700, fontSize: 26),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              for (final delta in [-1, 1])
+                Expanded(
+                  child: AppButton(
+                    delta < 0 ? '−' : '+',
+                    (delta < 0 ? value > s.min : value < s.max) ? () => _c.editSetting(s, delta) : null,
+                    key: Key('vent.${delta < 0 ? "minus" : "plus"}.${s.name}'),
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
+    }
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(vertical: 6),

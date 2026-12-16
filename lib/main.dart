@@ -16,6 +16,7 @@ import 'link/remote_patient.dart';
 import 'link/ventilator_link.dart';
 import 'platform/platform.dart';
 import 'ui/controls.dart';
+import 'ui/display_style.dart';
 import 'ui/qr_pairing.dart';
 import 'link/qr_payload.dart';
 import 'platform/qr.dart';
@@ -80,6 +81,8 @@ class RoleHome extends StatefulWidget {
 }
 
 class _RoleHomeState extends State<RoleHome> {
+  late final _preferences = widget.browser ?? Browser();
+  late bool _transport = _preferences.transportStyle;
   AppRole? _role;
   String? _invitation;
   @override
@@ -95,28 +98,35 @@ class _RoleHomeState extends State<RoleHome> {
 
   @override
   Widget build(BuildContext context) {
-    return switch (_role) {
-      null => RoleSelectScreen(onSelected: _choose, invitation: _invitation),
-      AppRole.monitor => OneIpadHome(
-        browser: widget.browser,
-        clock: widget.clock,
-        initialCode: _invitation,
-        link: widget.link,
-        onChangeRole: () => _choose(null),
-      ),
-      AppRole.ventilator => VentilatorHome(
-        browser: widget.browser,
-        clock: widget.clock,
-        initialCode: _invitation,
-        link: widget.link,
-        onChangeRole: () => _choose(null),
-      ),
-      AppRole.instructor => InstructorHome(
-        browser: widget.browser,
-        link: widget.link,
-        onChangeRole: () => _choose(null),
-      ),
-    };
+    return DisplayStyle(
+      transport: _transport,
+      select: (value) {
+        _preferences.transportStyle = value;
+        setState(() => _transport = value);
+      },
+      child: switch (_role) {
+        null => RoleSelectScreen(onSelected: _choose, invitation: _invitation),
+        AppRole.monitor => OneIpadHome(
+          browser: widget.browser,
+          clock: widget.clock,
+          initialCode: _invitation,
+          link: widget.link,
+          onChangeRole: () => _choose(null),
+        ),
+        AppRole.ventilator => VentilatorHome(
+          browser: widget.browser,
+          clock: widget.clock,
+          initialCode: _invitation,
+          link: widget.link,
+          onChangeRole: () => _choose(null),
+        ),
+        AppRole.instructor => InstructorHome(
+          browser: widget.browser,
+          link: widget.link,
+          onChangeRole: () => _choose(null),
+        ),
+      },
+    );
   }
 }
 

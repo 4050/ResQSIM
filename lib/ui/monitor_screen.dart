@@ -7,6 +7,7 @@ import '../engine/patient.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import 'controls.dart';
+import 'display_style.dart';
 import 'monitor_feed.dart';
 import 'patient_source.dart';
 import 'sweep_trace.dart';
@@ -91,38 +92,66 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
+    final transport = DisplayStyle.of(context)?.transport ?? false;
     return ColoredBox(
       color: bgColor,
       child: SafeArea(
         child: Column(
           children: [
-            _topBar(),
+            if (transport) ...[
+              ColoredBox(color: const Color(0xFF263239), child: _topBar()),
+              SizedBox(
+                height: (MediaQuery.sizeOf(context).height * .19).clamp(90, 164).toDouble(),
+                child: ListenableBuilder(listenable: _c, builder: (_, _) => _transportVitals()),
+              ),
+            ] else
+              _topBar(),
             Expanded(
               child: Stack(
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead),
+                  if (transport)
+                    Column(
+                      children: [
+                        for (final (buffer, label, color) in [
+                          (widget.feed.ecg, strings.ecgLead, ecgColor),
+                          (widget.feed.pleth, strings.pleth, plethColor),
+                          (widget.feed.co2, strings.co2Trace, co2Color),
+                        ])
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.fromLTRB(6, 4, 10, 6),
+                              decoration: const BoxDecoration(
+                                border: Border(bottom: BorderSide(color: borderColor)),
+                              ),
+                              child: SweepTrace(buffer: buffer, label: label, color: color),
                             ),
-                            Expanded(
-                              child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth),
-                            ),
-                            Expanded(
-                              child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace),
-                            ),
-                          ],
+                          ),
+                      ],
+                    )
+                  else
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead),
+                              ),
+                              Expanded(
+                                child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth),
+                              ),
+                              Expanded(
+                                child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      SizedBox(
-                        width: 260,
-                        child: ListenableBuilder(listenable: _c, builder: (_, _) => _numbers()),
-                      ),
-                    ],
-                  ),
+                        SizedBox(
+                          width: 260,
+                          child: ListenableBuilder(listenable: _c, builder: (_, _) => _numbers()),
+                        ),
+                      ],
+                    ),
                   ListenableBuilder(
                     listenable: _c,
                     builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
@@ -130,7 +159,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ],
               ),
             ),
-            _controls(),
+            if (transport) ColoredBox(color: const Color(0xFF263239), child: _controls()) else _controls(),
           ],
         ),
       ),
@@ -170,6 +199,35 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
           ),
         ],
       ),
+    );
+  }
+
+  Widget _transportVitals() {
+    final v = _c.vitals;
+    String r(Vital x) => v[x].round().toString();
+    return Row(
+      key: const Key('transport.vitals'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (label, value, color, flex) in [
+          (strings.heartRate, r(Vital.heartRate), ecgColor, 3),
+          (strings.spo2, r(Vital.spo2), plethColor, 3),
+          (strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor, 5),
+          (strings.etco2, r(Vital.etco2), co2Color, 3),
+          (strings.respRate, r(Vital.respRate), respColor, 2),
+        ])
+          Expanded(
+            flex: flex,
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(2, 4, 2, 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0C1215),
+                border: Border(top: BorderSide(color: color, width: 3)),
+              ),
+              child: _vital(label, value, color, heart: color == ecgColor),
+            ),
+          ),
+      ],
     );
   }
 

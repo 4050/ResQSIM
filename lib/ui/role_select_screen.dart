@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings.dart';
 import 'controls.dart';
+import 'display_style.dart';
 
 enum AppRole { monitor, ventilator, instructor }
 
@@ -16,6 +17,7 @@ class RoleSelectScreen extends StatelessWidget {
     child: SafeArea(
       child: LayoutBuilder(
         builder: (_, bounds) {
+          final style = DisplayStyle.of(context);
           final narrow = bounds.maxWidth < 920;
           final pad = bounds.maxWidth < 600 ? 16.0 : 36.0;
           return SingleChildScrollView(
@@ -67,7 +69,28 @@ class RoleSelectScreen extends StatelessWidget {
                         ),
                       ],
                     ),
-                    SizedBox(height: (bounds.maxHeight * .09).clamp(28, 96).toDouble()),
+                    const SizedBox(height: 20),
+                    if (style != null)
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 6,
+                        children: [
+                          Text(strings.displayStyle, style: const TextStyle(color: dimColor, fontSize: 16)),
+                          for (final active in [false, true])
+                            SizedBox(
+                              width: 112,
+                              child: AppButton(
+                                active ? strings.transport : strings.classic,
+                                () => style.select(active),
+                                key: Key(active ? 'style.transport' : 'style.classic'),
+                                minWidth: 86,
+                                selected: style.transport == active,
+                                primary: style.transport == active,
+                              ),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: 18),
                     Text(
                       invitation == null ? strings.roleTitle : '${strings.joinRoom}  $invitation',
                       style: TextStyle(fontSize: narrow ? 30 : 40, fontWeight: FontWeight.w700, letterSpacing: -1),
@@ -121,12 +144,23 @@ class _RoleCardState extends State<_RoleCard> {
       AppRole.instructor => (strings.roleInstructor, strings.roleInstructorHint, accentColor),
     };
     final compact = widget.compact;
-    final preview = AspectRatio(aspectRatio: 1.75, child: CustomPaint(painter: _Preview(widget.role, color)));
+    final transport = DisplayStyle.of(context)?.transport ?? false;
+    final caption = transport
+        ? switch (widget.role) {
+            AppRole.monitor => strings.monitorStyle,
+            AppRole.ventilator => strings.ventStyle,
+            AppRole.instructor => hint,
+          }
+        : hint;
+    final preview = AspectRatio(
+      aspectRatio: 1.75,
+      child: CustomPaint(painter: _Preview(widget.role, color, transport)),
+    );
     final heading = Text(
       title,
       style: TextStyle(fontSize: compact ? 22 : 26, fontWeight: FontWeight.w700, letterSpacing: -.5),
     );
-    final detail = Text(hint, style: const TextStyle(fontSize: 16, height: 1.45, color: dimColor));
+    final detail = Text(caption, style: const TextStyle(fontSize: 16, height: 1.45, color: dimColor));
     final action = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -214,7 +248,8 @@ class _Arrow extends CustomPainter {
 
 /// Static role previews. No simulation tickers run on the launcher.
 class _Preview extends CustomPainter {
-  const _Preview(this.role, this.color);
+  const _Preview(this.role, this.color, this.transport);
+  final bool transport;
   final AppRole role;
   final Color color;
   @override
@@ -241,6 +276,16 @@ class _Preview extends CustomPainter {
     }
     switch (role) {
       case AppRole.monitor:
+        if (transport) {
+          for (final (i, t) in [ecgColor, plethColor, nibpColor, co2Color, respColor].indexed) {
+            final x = i * 56.0 + 4;
+            c.drawRect(Rect.fromLTWH(x, 6, 48, 30), Paint()..color = surfaceColor);
+            c.drawRect(Rect.fromLTWH(x, 6, 48, 3), Paint()..color = t);
+            c.drawRect(Rect.fromLTWH(x + 7, 18, 28, 9), Paint()..color = t);
+          }
+          c.translate(0, 36);
+          c.scale(1, .78);
+        }
         final trace = Path()..moveTo(0, 86);
         for (double x = 0; x < 280; x += 102) {
           trace
@@ -257,6 +302,18 @@ class _Preview extends CustomPainter {
         }
         c.drawPath(trace, pen);
       case AppRole.ventilator:
+        if (transport) {
+          for (double y = 12; y < 116; y += 21) {
+            c.drawRect(Rect.fromLTWH(5, y, 46, 17), Paint()..color = surfaceColor);
+            c.drawRect(Rect.fromLTWH(20, y + 5, 25, 7), Paint()..color = accentColor);
+          }
+          for (double x = 34; x < 275; x += 53) {
+            c.drawCircle(Offset(x, 139), 14, pen..color = accentColor);
+          }
+          pen.color = color;
+          c.translate(60, 0);
+          c.scale(.78, .77);
+        }
         final pressure = Path()..moveTo(0, 76);
         final flow = Path()..moveTo(0, 115);
         for (double x = 12; x < 280; x += 106) {
@@ -295,5 +352,5 @@ class _Preview extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Preview old) => old.role != role || old.color != color;
+  bool shouldRepaint(_Preview old) => old.transport != transport || old.role != role || old.color != color;
 }
