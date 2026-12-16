@@ -64,6 +64,17 @@ abstract class AppStrings {
   String get brand;
   String get currentValue;
   String get targetValue;
+  String get quickPresets;
+  String get undoTargets;
+  String get undoLog;
+  String get brady;
+  String get tachy;
+  String get desat;
+  String get lowBp;
+  String get noResp;
+  String get baseline;
+  String get clearEntry;
+  String get stageHint;
   String get discardChanges;
   String get vitalsLabel;
   String get roleAction;
@@ -209,6 +220,17 @@ abstract class AppStrings {
     'brand': brand,
     'currentValue': currentValue,
     'targetValue': targetValue,
+    'quickPresets': quickPresets,
+    'undoTargets': undoTargets,
+    'undoLog': undoLog,
+    'brady': brady,
+    'tachy': tachy,
+    'desat': desat,
+    'lowBp': lowBp,
+    'noResp': noResp,
+    'baseline': baseline,
+    'clearEntry': clearEntry,
+    'stageHint': stageHint,
     'discardChanges': discardChanges,
     'vitalsLabel': vitalsLabel,
     'roleAction': roleAction,
@@ -391,6 +413,28 @@ class EnStrings extends AppStrings {
   String get currentValue => 'Live';
   @override
   String get targetValue => 'Target';
+  @override
+  String get quickPresets => 'Presets';
+  @override
+  String get undoTargets => 'Undo';
+  @override
+  String get undoLog => 'Last vital sign changes undone';
+  @override
+  String get brady => 'Bradycardia';
+  @override
+  String get tachy => 'Tachycardia';
+  @override
+  String get desat => 'Desaturation';
+  @override
+  String get lowBp => 'Hypotension';
+  @override
+  String get noResp => 'Apnea';
+  @override
+  String get baseline => 'Baseline';
+  @override
+  String get clearEntry => 'Clear';
+  @override
+  String get stageHint => 'Select a preset, review targets, then tap Apply.';
   @override
   String get discardChanges => 'Discard';
   @override

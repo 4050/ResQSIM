@@ -34,8 +34,22 @@ class PatientController extends ChangeNotifier implements PatientSource {
     }
   }
 
+  VoidCallback? _undo;
+  bool get canUndo => _undo != null;
+
+  void undoTargets(String logMessage) {
+    final restore = _undo;
+    if (restore == null) return;
+    _undo = null;
+    restore();
+    patient.addNote(logMessage);
+    notifyListeners();
+  }
+
   /// Applies every target in [targets] that differs from the current one.
   void applyTargets(Map<Vital, double> targets, Duration over) {
+    if (!targets.entries.any((e) => patient.targetOf(e.key) != e.value)) return;
+    _undo = patient.captureTrajectory();
     // Systolic first when it rises, diastolic first when it falls, so the
     // "diastolic not above systolic" rule never cuts the instructor's values.
     final order = [...Vital.values];
@@ -68,6 +82,7 @@ class PatientController extends ChangeNotifier implements PatientSource {
   int _session = 0;
 
   void reset() {
+    _undo = null;
     patient.reset();
     _session++;
     notifyListeners();

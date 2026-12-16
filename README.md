@@ -152,3 +152,11 @@ should share Wi-Fi. Only share the code with the intended instructor.
 **Start standalone** skips pairing. **Show QR** in the device panel opens
 a fresh invitation. **Connect to instructor** still supports the original
 room code and offline QR exchange.
+
+### Instructor shortcuts
+
+Tap a target number for the keypad or use Presets to stage simulated vital
+signs. Review the targets, select a duration and press Apply. Discard clears
+unapplied changes. Undo reverses the last applied group while keeping the
+clock, notes and earlier transitions running. Starting a new session clears
+undo history. Presets change numeric targets only and do not model rhythms.
