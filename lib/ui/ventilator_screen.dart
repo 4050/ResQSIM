@@ -353,11 +353,17 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
-          Text(
-            strings.simulationLabel,
-            style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+          Flexible(
+            flex: 3,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                strings.simulationLabel,
+                style: const TextStyle(color: simColor, fontWeight: FontWeight.w700, fontSize: 16),
+              ),
+            ),
           ),
-          const SizedBox(width: 24),
+          const SizedBox(width: 16),
           Text(
             strings.ventModeName(_c.active.mode),
             key: const Key('vent.activeMode'),
@@ -387,12 +393,21 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(
-                    child: Text(strings.ventReadingName(r), style: const TextStyle(color: dimColor, fontSize: 14)),
+                    child: FittedBox(
+                      alignment: Alignment.centerLeft,
+                      fit: BoxFit.scaleDown,
+                      child: Text(strings.ventReadingName(r), style: const TextStyle(color: dimColor, fontSize: 14)),
+                    ),
                   ),
-                  Text(
-                    _readingText(r, m),
-                    key: Key('vent.reading.${r.name}'),
-                    style: TextStyle(color: _readingColor(r), fontSize: 30, fontWeight: FontWeight.w700),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _readingText(r, m),
+                        key: Key('vent.reading.${r.name}'),
+                        style: TextStyle(color: _readingColor(r), fontSize: 30, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                 ],
               ),
