@@ -100,13 +100,16 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
           children: [
             if (transport) ...[
               ColoredBox(color: const Color(0xFF263239), child: _topBar()),
-              SizedBox(
-                height: (MediaQuery.sizeOf(context).height * .19).clamp(90, 164).toDouble(),
-                child: ListenableBuilder(listenable: _c, builder: (_, _) => _transportVitals()),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 164),
+                  child: ListenableBuilder(listenable: _c, builder: (_, _) => _transportVitals()),
+                ),
               ),
             ] else
               _topBar(),
             Expanded(
+              flex: 4,
               child: Stack(
                 children: [
                   if (transport)
