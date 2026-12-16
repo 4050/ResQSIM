@@ -11,7 +11,9 @@ import 'sweep_trace.dart';
 /// Transition times the instructor can pick.
 const transitionChoices = [
   Duration.zero,
+  Duration(seconds: 5),
   Duration(seconds: 10),
+  Duration(seconds: 15),
   Duration(seconds: 30),
   Duration(minutes: 1),
   Duration(minutes: 2),
@@ -57,6 +59,9 @@ class InstructorPanel extends StatefulWidget {
 
 class _InstructorPanelState extends State<InstructorPanel> {
   final Map<Vital, double> _pending = {};
+  bool _presets = false;
+  Vital? _editing;
+  String _digits = '';
   Duration _over = const Duration(seconds: 30);
 
   /// Session time when "Note" was pressed; null when no note is being typed.
@@ -100,6 +105,97 @@ class _InstructorPanelState extends State<InstructorPanel> {
     });
   }
 
+  void _undo() {
+    _c.undoTargets(strings.undoLog);
+    setState(_resetPending);
+  }
+
+  Widget _quickPanel() {
+    final baseline = VitalSigns.initial();
+    final options = [
+      ('brady', strings.brady, <Vital, double>{Vital.heartRate: 40}),
+      ('tachy', strings.tachy, <Vital, double>{Vital.heartRate: 150}),
+      ('desat', strings.desat, <Vital, double>{Vital.spo2: 82}),
+      ('lowBp', strings.lowBp, <Vital, double>{Vital.systolic: 80, Vital.diastolic: 45}),
+      ('noResp', strings.noResp, <Vital, double>{Vital.respRate: 0, Vital.etco2: 0}),
+      ('baseline', strings.baseline, {for (final v in Vital.values) v: baseline[v]}),
+    ];
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
+          ),
+          for (int i = 0; i < options.length; i += 2)
+            Row(
+              children: [
+                for (final (id, label, values) in options.skip(i).take(2))
+                  Expanded(
+                    child: AppButton(
+                      id == 'baseline' ? label : '$label\n${values.values.map((v) => v.round()).join("/")}',
+                      () {
+                        setState(() {
+                          _pending.addAll(values);
+                          _presets = false;
+                        });
+                      },
+                      key: Key('preset.$id'),
+                      minWidth: 0,
+                    ),
+                  ),
+              ],
+            ),
+          AppButton(strings.cancel, () => setState(() => _presets = false)),
+        ],
+      ),
+    );
+  }
+
+  Widget _keypad(Vital vital) {
+    final value = double.tryParse(_digits);
+    final valid = value != null && value >= vital.min && value <= vital.max;
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          Text(
+            '${strings.vitalName(vital)}   ${vital.min.round()}–${vital.max.round()}',
+            style: const TextStyle(color: dimColor),
+          ),
+          Text(_digits.isEmpty ? '–' : _digits, style: TextStyle(fontSize: 32, color: valid ? accentColor : simColor)),
+          for (int i = 1; i <= 7; i += 3) Row(children: [for (int j = i; j < i + 3; j++) _digit(j)]),
+          Row(
+            children: [
+              Expanded(child: AppButton(strings.clearEntry, () => setState(() => _digits = ''), minWidth: 0)),
+              _digit(0),
+              Expanded(child: AppButton(strings.cancel, () => setState(() => _editing = null), minWidth: 0)),
+            ],
+          ),
+          AppButton(
+            strings.confirm,
+            valid
+                ? () {
+                    _setPending(vital, value);
+                    setState(() => _editing = null);
+                  }
+                : null,
+            key: const Key('stageNumber'),
+            primary: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _digit(int digit) => Expanded(
+    child: AppButton(
+      '$digit',
+      _digits.length >= 3 ? null : () => setState(() => _digits += '$digit'),
+      key: Key('digit.$digit'),
+      minWidth: 0,
+    ),
+  );
+
   void _apply() {
     _c.applyTargets(Map.of(_pending), _over);
     setState(_resetPending);
@@ -137,65 +233,78 @@ class _InstructorPanelState extends State<InstructorPanel> {
           children: [
             _header(),
             Expanded(
-              child: SingleChildScrollView(
-                key: const Key('instructorScroll'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (widget.showMirror) ...[
-                      MiniMonitor(controller: _c, feed: widget.feed),
-                      const SizedBox(height: 8),
-                    ],
-                    if (widget.devices != null) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(color: canvasColor, borderRadius: BorderRadius.circular(14)),
-                        child: widget.devices,
+              child: _editing != null
+                  ? _keypad(_editing!)
+                  : _presets
+                  ? _quickPanel()
+                  : SingleChildScrollView(
+                      key: const Key('instructorScroll'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.showMirror) ...[
+                            MiniMonitor(controller: _c, feed: widget.feed),
+                            const SizedBox(height: 8),
+                          ],
+                          if (widget.devices != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              decoration: BoxDecoration(color: canvasColor, borderRadius: BorderRadius.circular(14)),
+                              child: widget.devices,
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Row(
+                            children: [
+                              SizedBox(
+                                width: 100,
+                                child: Text(
+                                  strings.vitalsLabel,
+                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                              SizedBox(
+                                width: 52,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    strings.currentValue,
+                                    style: const TextStyle(color: dimColor, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              SizedBox(
+                                width: 56,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    strings.targetValue,
+                                    style: const TextStyle(color: dimColor, fontSize: 13),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          for (final v in Vital.values) _vitalRow(v),
+                          const SizedBox(height: 6),
+
+                          const SizedBox(height: 8),
+                          Text(
+                            strings.sessionLog,
+                            style: const TextStyle(color: dimColor, fontSize: 14, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          SizedBox(height: 140, child: _log()),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                    ],
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 100,
-                          child: Text(
-                            strings.vitalsLabel,
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        SizedBox(
-                          width: 52,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(strings.currentValue, style: const TextStyle(color: dimColor, fontSize: 13)),
-                          ),
-                        ),
-                        const Spacer(),
-                        SizedBox(
-                          width: 56,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(strings.targetValue, style: const TextStyle(color: dimColor, fontSize: 13)),
-                          ),
-                        ),
-                      ],
                     ),
-                    const SizedBox(height: 4),
-                    for (final v in Vital.values) _vitalRow(v),
-                    const SizedBox(height: 6),
-                    _transitionRow(),
-                    const SizedBox(height: 8),
-                    Text(
-                      strings.sessionLog,
-                      style: const TextStyle(color: dimColor, fontSize: 14, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 6),
-                    SizedBox(height: 140, child: _log()),
-                  ],
-                ),
-              ),
             ),
-            if (_noteAt == null) ...[
+            if (_editing != null || _presets)
+              const SizedBox.shrink()
+            else if (_noteAt == null) ...[
+              _transitionRow(),
               Row(
                 children: [
                   Expanded(
@@ -203,6 +312,14 @@ class _InstructorPanelState extends State<InstructorPanel> {
                       strings.discardChanges,
                       _hasChanges ? () => setState(_resetPending) : null,
                       key: const Key('discard'),
+                      minWidth: 0,
+                    ),
+                  ),
+                  Expanded(
+                    child: AppButton(
+                      strings.undoTargets,
+                      _c.canUndo && !_hasChanges ? _undo : null,
+                      key: const Key('undo'),
                       minWidth: 0,
                     ),
                   ),
@@ -307,19 +424,28 @@ class _InstructorPanelState extends State<InstructorPanel> {
           key: Key('plus.${vital.name}'),
           minWidth: 44,
         ),
-        Container(
-          width: 56,
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: changed ? tint.withValues(alpha: .14) : canvasColor,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: changed ? tint : canvasColor),
-          ),
-          child: Text(
-            '${pending.round()}',
-            key: Key('pending.${vital.name}'),
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: changed ? tint : dimColor),
+        GestureDetector(
+          key: Key('edit.${vital.name}'),
+          onTap: _noteAt != null
+              ? null
+              : () => setState(() {
+                  _editing = vital;
+                  _digits = '';
+                }),
+          child: Container(
+            width: 56,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            decoration: BoxDecoration(
+              color: changed ? tint.withValues(alpha: .14) : canvasColor,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: changed ? tint : canvasColor),
+            ),
+            child: Text(
+              '${pending.round()}',
+              key: Key('pending.${vital.name}'),
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: changed ? tint : dimColor),
+            ),
           ),
         ),
       ],
@@ -329,7 +455,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _transitionRow() {
     return Row(
       children: [
-        SizedBox(width: 110, child: Text(strings.transition, style: const TextStyle(fontSize: 14))),
         for (final d in transitionChoices)
           Expanded(
             child: AppButton(
@@ -347,6 +472,14 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _sessionButtons() {
     return Row(
       children: [
+        Expanded(
+          child: AppButton(
+            strings.quickPresets,
+            () => setState(() => _presets = true),
+            key: const Key('presets'),
+            minWidth: 0,
+          ),
+        ),
         Expanded(child: AppButton(strings.note, _startNote, key: const Key('note'), minWidth: 0)),
         Expanded(child: AppButton(strings.resetSession, _newSession, key: const Key('reset'), minWidth: 0)),
         if (widget.onChangeRole != null)

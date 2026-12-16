@@ -29,6 +29,7 @@ class CodePairingScreen extends StatefulWidget {
     super.key,
     required this.pairing,
     this.initialCode,
+    this.onLegacy,
     required this.onConnected,
     required this.onCancel,
     required this.onRetry,
@@ -36,6 +37,7 @@ class CodePairingScreen extends StatefulWidget {
 
   final CodePairing pairing;
   final String? initialCode;
+  final VoidCallback? onLegacy;
   final ValueChanged<LinkTransport> onConnected;
   final VoidCallback onCancel;
   final VoidCallback onRetry;
@@ -60,7 +62,13 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
     try {
       final raw = await scanQr(strings.cancel, strings.scanHint);
       if (!mounted || raw.isEmpty || _p.step != CodeStep.enteringCode) return;
-      final code = readInvitation(Uri.base, raw);
+      final device = _p.reverse ? readDeviceInvitation(raw) : null;
+      if (device != null && !_p.allowedDevices.contains(device.$1)) {
+        setState(() => _scanError = strings.busyDevice);
+        return;
+      }
+      _p.scannedRole = device?.$1;
+      final code = _p.reverse ? device?.$2 : readInvitation(Uri.base, raw);
       if (code == null) {
         setState(() => _scanError = raw == '!camera' ? strings.cameraError : strings.qrError);
         return;
@@ -80,6 +88,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
     _p.addListener(_changed);
     if (widget.initialCode != null) _code.text = widget.initialCode!;
     unawaited(_p.start());
+    if (_p.reverse && !_p.isInstructor) unawaited(_scan());
   }
 
   @override
@@ -101,7 +110,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
       });
     } else if (mounted) {
       setState(() {});
-      if (_p.step == CodeStep.enteringCode && widget.initialCode == null) _focus.requestFocus();
+      if (_p.step == CodeStep.enteringCode && !_p.reverse && widget.initialCode == null) _focus.requestFocus();
     }
   }
 
@@ -180,6 +189,16 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
         },
       );
     }
+    final station = _p.reverse && _p.isInstructor;
+    if (station && _p.step == CodeStep.showingCode) {
+      return QrPanel(
+        hint: '${strings.deviceName(_p.peerRole)} · ${spacedCode(_p.code!)}\n${strings.stationHint}',
+        payload: deviceInvitation(_p.peerRole, _p.code!),
+        closeLabel: strings.standalone,
+        onClose: widget.onCancel,
+        action: AppButton(strings.connectToInstructor, widget.onLegacy!),
+      );
+    }
     final (String message, Widget? body) = switch (_p.step) {
       CodeStep.starting => (strings.pairingStarting, null),
       CodeStep.showingCode => (
@@ -190,7 +209,7 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
           style: const TextStyle(fontSize: 96, fontWeight: FontWeight.w700, letterSpacing: 12),
         ),
       ),
-      CodeStep.enteringCode => (strings.pairingEnterCode, _codeField()),
+      CodeStep.enteringCode => (_p.reverse ? strings.manualDevice : strings.pairingEnterCode, _codeField()),
       CodeStep.connecting => (strings.pairingConnecting, null),
       CodeStep.connected => (strings.pairingConnected, null),
       CodeStep.failed => (pairingProblemText(_p.problem!), null),
@@ -246,10 +265,11 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     AppButton(strings.scanQr, _scan, key: const Key('scanRoom')),
-                    AppButton(strings.directQr, () {
-                      _focus.unfocus();
-                      setState(() => _direct = true);
-                    }, key: const Key('directDevice')),
+                    if (!_p.reverse)
+                      AppButton(strings.directQr, () {
+                        _focus.unfocus();
+                        setState(() => _direct = true);
+                      }, key: const Key('directDevice')),
                   ],
                 ),
                 if (_scanError != null)
@@ -268,7 +288,13 @@ class _CodePairingScreenState extends State<CodePairingScreen> {
                 children: [
                   if (_p.step == CodeStep.failed)
                     AppButton(strings.retry, widget.onRetry, key: const Key('retryPairing'), minWidth: 160),
-                  AppButton(strings.cancel, widget.onCancel, key: const Key('cancelPairing'), minWidth: 160),
+                  if (station && _p.step == CodeStep.failed) AppButton(strings.connectToInstructor, widget.onLegacy!),
+                  AppButton(
+                    station ? strings.standalone : strings.cancel,
+                    widget.onCancel,
+                    key: const Key('cancelPairing'),
+                    minWidth: 160,
+                  ),
                 ],
               ),
             ],

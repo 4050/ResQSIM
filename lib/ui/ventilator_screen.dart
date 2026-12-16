@@ -66,6 +66,8 @@ class _VentilatorHomeState extends State<VentilatorHome> {
       _fromInvitation = true;
       _pairing = widget.link.deviceFlow(LinkRole.ventilator);
       _linkUnsupported = _pairing == null;
+    } else if (widget.link.stationOnLaunch) {
+      _pairing = widget.link.instructorFlow(LinkRole.ventilator, reverse: true);
     }
   }
 
@@ -88,10 +90,12 @@ class _VentilatorHomeState extends State<VentilatorHome> {
     }
   }
 
-  void _startPairing() {
+  void _startPairing({bool station = false}) {
     _fromInvitation = false;
     _pairing?.dispose();
-    final flow = widget.link.deviceFlow(LinkRole.ventilator);
+    final flow = station
+        ? widget.link.instructorFlow(LinkRole.ventilator, reverse: true)
+        : widget.link.deviceFlow(LinkRole.ventilator);
     setState(() {
       _pairing = flow;
       _linkUnsupported = flow == null;
@@ -146,15 +150,16 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   Widget _linkSection() {
     final remote = _remote;
     if (remote == null) {
-      return Row(
+      return Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Expanded(
-            child: Text(
-              _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
-              style: const TextStyle(fontSize: 14),
-            ),
+          Text(
+            _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
+            style: const TextStyle(fontSize: 14),
           ),
-          AppButton(strings.connectToInstructor, _startPairing, key: const Key('connectToInstructor')),
+          AppButton(strings.showQr, () => _startPairing(station: true), minWidth: 70),
+          AppButton(strings.connect, _startPairing, key: const Key('connectToInstructor'), minWidth: 80),
         ],
       );
     }
@@ -242,12 +247,17 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             child: CodePairingScreen(
               key: ObjectKey(_pairing),
               pairing: _pairing!,
+              onLegacy: () {
+                _stopPairing();
+                _startPairing();
+              },
               initialCode: _fromInvitation ? widget.initialCode : null,
               onConnected: _linked,
               onCancel: _stopPairing,
               onRetry: () {
+                final station = _pairing!.reverse;
                 _stopPairing();
-                _startPairing();
+                _startPairing(station: station);
               },
             ),
           ),

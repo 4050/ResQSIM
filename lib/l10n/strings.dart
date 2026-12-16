@@ -14,6 +14,11 @@ abstract class AppStrings {
   /// Language code, e.g. 'en' or 'uk'.
   String get code;
 
+  String get scanDevice;
+  String get stationHint;
+  String get manualDevice;
+  String get standalone;
+  String get busyDevice;
   String get showQr;
   String get scanQr;
   String get directQr;
@@ -59,6 +64,17 @@ abstract class AppStrings {
   String get brand;
   String get currentValue;
   String get targetValue;
+  String get quickPresets;
+  String get undoTargets;
+  String get undoLog;
+  String get brady;
+  String get tachy;
+  String get desat;
+  String get lowBp;
+  String get noResp;
+  String get baseline;
+  String get clearEntry;
+  String get stageHint;
   String get discardChanges;
   String get vitalsLabel;
   String get roleAction;
@@ -158,6 +174,11 @@ abstract class AppStrings {
 
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
+    'scanDevice': scanDevice,
+    'stationHint': stationHint,
+    'manualDevice': manualDevice,
+    'standalone': standalone,
+    'busyDevice': busyDevice,
     'showQr': showQr,
     'scanQr': scanQr,
     'directQr': directQr,
@@ -199,6 +220,17 @@ abstract class AppStrings {
     'brand': brand,
     'currentValue': currentValue,
     'targetValue': targetValue,
+    'quickPresets': quickPresets,
+    'undoTargets': undoTargets,
+    'undoLog': undoLog,
+    'brady': brady,
+    'tachy': tachy,
+    'desat': desat,
+    'lowBp': lowBp,
+    'noResp': noResp,
+    'baseline': baseline,
+    'clearEntry': clearEntry,
+    'stageHint': stageHint,
     'discardChanges': discardChanges,
     'vitalsLabel': vitalsLabel,
     'roleAction': roleAction,
@@ -289,6 +321,16 @@ class EnStrings extends AppStrings {
   @override
   String get code => 'en';
   @override
+  String get scanDevice => 'Scan device';
+  @override
+  String get stationHint => 'Scan with the instructor tablet or enter this code there';
+  @override
+  String get manualDevice => 'Enter the code shown on the monitor or ventilator';
+  @override
+  String get standalone => 'Start standalone';
+  @override
+  String get busyDevice => 'This type of device is already connected';
+  @override
   String get showQr => 'Show QR';
   @override
   String get scanQr => 'Scan QR';
@@ -371,6 +413,28 @@ class EnStrings extends AppStrings {
   String get currentValue => 'Live';
   @override
   String get targetValue => 'Target';
+  @override
+  String get quickPresets => 'Presets';
+  @override
+  String get undoTargets => 'Undo';
+  @override
+  String get undoLog => 'Last vital sign changes undone';
+  @override
+  String get brady => 'Bradycardia';
+  @override
+  String get tachy => 'Tachycardia';
+  @override
+  String get desat => 'Desaturation';
+  @override
+  String get lowBp => 'Hypotension';
+  @override
+  String get noResp => 'Apnea';
+  @override
+  String get baseline => 'Baseline';
+  @override
+  String get clearEntry => 'Clear';
+  @override
+  String get stageHint => 'Select a preset, review targets, then tap Apply.';
   @override
   String get discardChanges => 'Discard';
   @override
@@ -455,7 +519,7 @@ class EnStrings extends AppStrings {
   @override
   String get pairingNoInternet => 'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
   @override
-  String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the instructor tablet.';
+  String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the other tablet.';
   @override
   String get pairingReconnecting => 'Connection to the pairing service lost, reconnecting...';
   @override

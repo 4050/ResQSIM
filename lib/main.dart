@@ -179,6 +179,8 @@ class _OneIpadHomeState extends State<OneIpadHome> {
       _fromInvitation = true;
       _pairing = widget.link.deviceFlow(LinkRole.monitor);
       _linkUnsupported = _pairing == null;
+    } else if (widget.link.stationOnLaunch) {
+      _pairing = widget.link.instructorFlow(LinkRole.monitor, reverse: true);
     }
   }
 
@@ -206,10 +208,12 @@ class _OneIpadHomeState extends State<OneIpadHome> {
     if (_taps.tap(_now())) setState(() => _panelOpen = true);
   }
 
-  void _startPairing() {
+  void _startPairing({bool station = false}) {
     _fromInvitation = false;
     _pairing?.dispose();
-    final flow = widget.link.deviceFlow(LinkRole.monitor);
+    final flow = station
+        ? widget.link.instructorFlow(LinkRole.monitor, reverse: true)
+        : widget.link.deviceFlow(LinkRole.monitor);
     setState(() {
       _pairing = flow;
       _linkUnsupported = flow == null;
@@ -267,6 +271,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
           style: const TextStyle(fontSize: 14),
         ),
       ),
+      AppButton(strings.showQr, () => _startPairing(station: true), minWidth: 80),
       AppButton(strings.connectToInstructor, _startPairing, key: const Key('connectToInstructor')),
     ],
   );
@@ -377,12 +382,17 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             child: CodePairingScreen(
               key: ObjectKey(_pairing),
               pairing: _pairing!,
+              onLegacy: () {
+                _stopPairing();
+                _startPairing();
+              },
               initialCode: _fromInvitation ? widget.initialCode : null,
               onConnected: _linked,
               onCancel: _stopPairing,
               onRetry: () {
+                final station = _pairing!.reverse;
                 _stopPairing();
-                _startPairing();
+                _startPairing(station: station);
               },
             ),
           ),
@@ -470,7 +480,9 @@ class _InstructorHomeState extends State<InstructorHome> {
   void _startPairing(LinkRole device) {
     _closeRoom();
     _pairing?.dispose();
-    final flow = widget.link.instructorFlow(device);
+    final flow = device == LinkRole.instructor
+        ? widget.link.deviceFlow(device, vacant: {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys))
+        : widget.link.instructorFlow(device);
     setState(() {
       _pairing = flow;
       _linkUnsupported = flow == null;
@@ -487,7 +499,7 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   void _linked(LinkTransport transport) {
     final code = _pairing?.code;
-    final role = _pairing?.peerRole ?? LinkRole.monitor;
+    final role = _pairing?.matchedRole ?? _pairing?.peerRole ?? LinkRole.monitor;
     _stopPairing(closeConnection: false);
     _attachDevice(role, transport, code);
   }
@@ -629,10 +641,18 @@ class _InstructorHomeState extends State<InstructorHome> {
             minWidth: 90,
             key: const Key('showRoomQr'),
           ),
+        if (!active && _links.length < 2)
+          AppButton(
+            strings.scanDevice,
+            () => _startPairing(LinkRole.instructor),
+            key: const Key('scanDevice'),
+            minWidth: 100,
+            primary: true,
+          ),
         if (active)
           AppButton(strings.closeRoom, _closeRoom, key: const Key('closeRoom'))
         else if (_links.length < 2)
-          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), primary: true),
+          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), minWidth: 100),
       ],
     );
   }

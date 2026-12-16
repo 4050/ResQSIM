@@ -46,6 +46,36 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('Presets and numeric input stage together, then Undo restores the monitor', (tester) async {
+    await _pumpInstructor(tester);
+    Future<void> tap(String key) async {
+      final item = find.byKey(Key(key));
+      await tester.ensureVisible(item);
+      await tester.tap(item);
+      await tester.pump(_frame);
+    }
+
+    await tap('presets');
+    await tap('preset.desat');
+    expect(_text(tester, 'current.spo2'), '98');
+    expect(_text(tester, 'pending.spo2'), '82');
+    await tap('edit.heartRate');
+    for (final d in [1, 3, 5]) {
+      await tap('digit.$d');
+    }
+    await tap('stageNumber');
+    await tap('over.5');
+    await tap('over.15');
+    await tap('over.0');
+    await tap('apply');
+    expect(_text(tester, 'current.heartRate'), '135');
+    expect(_text(tester, 'current.spo2'), '82');
+    await tap('undo');
+    expect(_text(tester, 'current.heartRate'), '75');
+    expect(_text(tester, 'current.spo2'), '98');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('role picker displays the branded asset on tablet and narrow screens', (tester) async {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

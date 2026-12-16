@@ -40,31 +40,28 @@ class VitalSigns {
   /// They are placeholders for a "stable adult" and are not taken from a
   /// guideline yet.
   factory VitalSigns.initial() => const VitalSigns({
-        Vital.heartRate: 75,
-        Vital.spo2: 98,
-        Vital.systolic: 120,
-        Vital.diastolic: 80,
-        Vital.respRate: 14,
-        Vital.etco2: 38,
-      });
+    Vital.heartRate: 75,
+    Vital.spo2: 98,
+    Vital.systolic: 120,
+    Vital.diastolic: 80,
+    Vital.respRate: 14,
+    Vital.etco2: 38,
+  });
 
   final Map<Vital, double> _values;
 
   double operator [](Vital v) => _values[v]!;
 
-  VitalSigns copyWith(Vital v, double value) =>
-      VitalSigns({..._values, v: value});
+  VitalSigns copyWith(Vital v, double value) => VitalSigns({..._values, v: value});
 
   @override
-  bool operator ==(Object other) =>
-      other is VitalSigns && Vital.values.every((v) => other[v] == this[v]);
+  bool operator ==(Object other) => other is VitalSigns && Vital.values.every((v) => other[v] == this[v]);
 
   @override
   int get hashCode => Object.hashAll(Vital.values.map((v) => this[v]));
 
   @override
-  String toString() =>
-      'VitalSigns(${Vital.values.map((v) => '${v.name}: ${this[v]}').join(', ')})';
+  String toString() => 'VitalSigns(${Vital.values.map((v) => '${v.name}: ${this[v]}').join(', ')})';
 }
 
 /// A linear move of one vital sign from [from] to [to].
@@ -147,6 +144,24 @@ class Patient {
       _transitions[vital] = _Transition(from, target, _elapsed, over);
     }
     log.add(LogEntry.vitalChange(_elapsed, vital, target, over));
+  }
+
+  /// Restore the previous trajectory at the current simulation time.
+  /// Neither the clock nor the session log should jump back on undo.
+  void Function() captureTrajectory() {
+    final base = _base;
+    final transitions = Map.of(_transitions);
+    return () {
+      _base = base;
+      _transitions.clear();
+      for (final entry in transitions.entries) {
+        if (entry.value.isDoneAt(_elapsed)) {
+          _base = _base.copyWith(entry.key, entry.value.to);
+        } else {
+          _transitions[entry.key] = entry.value;
+        }
+      }
+    };
   }
 
   /// Moves the clock forward by [dt]. Does nothing while paused.
