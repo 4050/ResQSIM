@@ -12,7 +12,7 @@ class RoleSelectScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ColoredBox(
-    color: canvasColor,
+    color: const Color(0xFF021024),
     child: SafeArea(
       child: LayoutBuilder(
         builder: (_, bounds) {
@@ -35,16 +35,26 @@ class RoleSelectScreen extends StatelessWidget {
                       spacing: 16,
                       runSpacing: 12,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CustomPaint(size: Size(38, 32), painter: _PulseMark()),
-                            const SizedBox(width: 10),
-                            Text(
-                              strings.brand,
-                              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: -.8),
+                        // Keep the original artwork and crop its outer padding in the viewport.
+                        SizedBox(
+                          width: narrow ? 168 : 208,
+                          height: narrow ? 44 : 54,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              minWidth: 0,
+                              maxWidth: double.infinity,
+                              minHeight: 0,
+                              maxHeight: double.infinity,
+                              child: Image.asset(
+                                'resqsim.png',
+                                width: narrow ? 244 : 304,
+                                height: narrow ? 122 : 152,
+                                fit: BoxFit.cover,
+                                alignment: Alignment.center,
+                                semanticLabel: strings.brand,
+                              ),
                             ),
-                          ],
+                          ),
                         ),
                         Text(
                           strings.simulationLabel,
@@ -176,31 +186,6 @@ class _RoleCardState extends State<_RoleCard> {
       ),
     );
   }
-}
-
-class _PulseMark extends CustomPainter {
-  const _PulseMark();
-  @override
-  void paint(Canvas c, Size size) {
-    c.drawPath(
-      Path()
-        ..moveTo(1, 17)
-        ..lineTo(10, 17)
-        ..lineTo(15, 4)
-        ..lineTo(22, 28)
-        ..lineTo(27, 17)
-        ..lineTo(37, 17),
-      Paint()
-        ..color = accentColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.5
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(_PulseMark old) => false;
 }
 
 class _Arrow extends CustomPainter {
