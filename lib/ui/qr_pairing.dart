@@ -37,8 +37,17 @@ class _QrPainter extends CustomPainter {
 }
 
 class QrPanel extends StatelessWidget {
-  const QrPanel({super.key, required this.hint, required this.onClose, this.payload, this.action, this.error});
+  const QrPanel({
+    super.key,
+    required this.hint,
+    this.closeLabel,
+    required this.onClose,
+    this.payload,
+    this.action,
+    this.error,
+  });
   final String hint;
+  final String? closeLabel;
   final String? payload;
   final Widget? action;
   final String? error;
@@ -81,7 +90,7 @@ class QrPanel extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ?action,
-                  AppButton(strings.close, onClose, key: const Key('closeQr')),
+                  AppButton(closeLabel ?? strings.close, onClose, key: const Key('closeQr')),
                 ],
               ),
             ],

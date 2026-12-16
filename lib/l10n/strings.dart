@@ -14,6 +14,11 @@ abstract class AppStrings {
   /// Language code, e.g. 'en' or 'uk'.
   String get code;
 
+  String get scanDevice;
+  String get stationHint;
+  String get manualDevice;
+  String get standalone;
+  String get busyDevice;
   String get showQr;
   String get scanQr;
   String get directQr;
@@ -158,6 +163,11 @@ abstract class AppStrings {
 
   /// Every plain string, for tests that check completeness.
   Map<String, String> get all => {
+    'scanDevice': scanDevice,
+    'stationHint': stationHint,
+    'manualDevice': manualDevice,
+    'standalone': standalone,
+    'busyDevice': busyDevice,
     'showQr': showQr,
     'scanQr': scanQr,
     'directQr': directQr,
@@ -288,6 +298,16 @@ class EnStrings extends AppStrings {
 
   @override
   String get code => 'en';
+  @override
+  String get scanDevice => 'Scan device';
+  @override
+  String get stationHint => 'Scan with the instructor tablet or enter this code there';
+  @override
+  String get manualDevice => 'Enter the code shown on the monitor or ventilator';
+  @override
+  String get standalone => 'Start standalone';
+  @override
+  String get busyDevice => 'This type of device is already connected';
   @override
   String get showQr => 'Show QR';
   @override
@@ -455,7 +475,7 @@ class EnStrings extends AppStrings {
   @override
   String get pairingNoInternet => 'No internet. Linking needs it for a moment; after that the iPads talk over Wi-Fi.';
   @override
-  String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the instructor tablet.';
+  String get pairingCodeNotFound => 'Nobody answered this code. Check the code on the other tablet.';
   @override
   String get pairingReconnecting => 'Connection to the pairing service lost, reconnecting...';
   @override

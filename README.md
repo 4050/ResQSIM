@@ -140,3 +140,15 @@ stores its own choice. Select Transport on the instructor tablet as well
 to see the matching monitor layout. The transport views take layout cues
 from corpuls3 and HAMILTON-T1. They are simulation interfaces with the
 same controls and patient model as Classic, intended for training only.
+
+### Pair stationary displays from the instructor tablet
+
+On the web, select Monitor or Ventilator and leave the device QR displayed.
+On the instructor tablet, choose **Scan device** for each display. If camera
+access is unavailable, enter the six digits under the device name. The
+station supplies its role. Both devices need internet for signaling and
+should share Wi-Fi. Only share the code with the intended instructor.
+
+**Start standalone** skips pairing. **Show QR** in the device panel opens
+a fresh invitation. **Connect to instructor** still supports the original
+room code and offline QR exchange.
