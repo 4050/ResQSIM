@@ -51,6 +51,11 @@ abstract class AppStrings {
   String get screenKeptOn;
 
   // Role choice at launch.
+  String get displayStyle;
+  String get classic;
+  String get transport;
+  String get monitorStyle;
+  String get ventStyle;
   String get brand;
   String get currentValue;
   String get targetValue;
@@ -186,6 +191,11 @@ abstract class AppStrings {
     'soundOff': soundOff,
     'keepScreenOn': keepScreenOn,
     'screenKeptOn': screenKeptOn,
+    'displayStyle': displayStyle,
+    'classic': classic,
+    'transport': transport,
+    'monitorStyle': monitorStyle,
+    'ventStyle': ventStyle,
     'brand': brand,
     'currentValue': currentValue,
     'targetValue': targetValue,
@@ -345,6 +355,16 @@ class EnStrings extends AppStrings {
   @override
   String get screenKeptOn => 'Screen stays on';
 
+  @override
+  String get displayStyle => 'Interface';
+  @override
+  String get classic => 'Classic';
+  @override
+  String get transport => 'Transport';
+  @override
+  String get monitorStyle => 'corpuls3 style';
+  @override
+  String get ventStyle => 'HAMILTON-T1 style';
   @override
   String get brand => 'ResQSim';
   @override

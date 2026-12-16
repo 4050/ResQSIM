@@ -6,6 +6,23 @@ import 'dart:js_interop';
 import 'package:web/web.dart' as web;
 
 class Browser {
+  static const _styleKey = 'resqsim.display.v1';
+  bool get transportStyle {
+    try {
+      return web.window.localStorage.getItem(_styleKey) == 'transport';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  set transportStyle(bool enabled) {
+    try {
+      web.window.localStorage.setItem(_styleKey, enabled ? 'transport' : 'classic');
+    } catch (_) {
+      // Private browsing can restrict storage. The in-memory selection still works.
+    }
+  }
+
   web.AudioContext? _audio;
   web.WakeLockSentinel? _wakeLock;
 
@@ -55,6 +72,5 @@ class Browser {
   bool get offlineReady => web.window.navigator.serviceWorker.controller != null;
 
   /// True when launched from the Home Screen as a standalone app.
-  bool get standalone =>
-      web.window.matchMedia('(display-mode: standalone)').matches;
+  bool get standalone => web.window.matchMedia('(display-mode: standalone)').matches;
 }

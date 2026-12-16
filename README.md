@@ -132,3 +132,11 @@ web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): English descriptions, one branch per feature, no merges to `main` without the owner's approval, tests for every change.
+
+### Display styles
+
+Choose **Classic** or **Transport** before selecting a role. Each browser
+stores its own choice. Select Transport on the instructor tablet as well
+to see the matching monitor layout. The transport views take layout cues
+from corpuls3 and HAMILTON-T1. They are simulation interfaces with the
+same controls and patient model as Classic, intended for training only.

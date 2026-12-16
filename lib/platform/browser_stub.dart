@@ -1,6 +1,7 @@
 // No-op stand-in for [Browser] outside the browser (tests on the Dart VM).
 
 class Browser {
+  bool transportStyle = false;
   bool _sound = false;
 
   bool get soundEnabled => _sound;
