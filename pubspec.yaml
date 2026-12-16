@@ -19,6 +19,8 @@ dev_dependencies:
 flutter:
   # No Material: the monitor UI is custom, which keeps the build lighter.
   uses-material-design: false
+  assets:
+    - resqsim.png
   fonts:
     - family: Roboto
       fonts:

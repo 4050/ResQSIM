@@ -46,6 +46,20 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('role picker displays the branded asset on tablet and narrow screens', (tester) async {
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    for (final width in [1024.0, 375.0]) {
+      tester.view.physicalSize = Size(width, 768);
+      await tester.pumpWidget(const ResQSimApp());
+      await tester.pump(_frame);
+      final logo = find.image(const AssetImage('resqsim.png'));
+      expect(logo, findsOneWidget);
+      expect(tester.widget<Image>(logo).semanticLabel, strings.brand);
+      expect(find.byKey(const Key('role.monitor')), findsOneWidget);
+    }
+  });
+
   testWidgets('Discard restores targets without applying a draft', (tester) async {
     await _pumpInstructor(tester);
     await tester.tap(find.byKey(const Key('plus.heartRate')));
