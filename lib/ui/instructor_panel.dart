@@ -90,7 +90,9 @@ class _InstructorPanelState extends State<InstructorPanel> {
     }
   }
 
-  bool get _hasChanges => Vital.values.any((v) => _pending[v] != _c.patient.targetOf(v).roundToDouble());
+  bool _changed(Vital v) => _pending[v] != _c.patient.targetOf(v).roundToDouble();
+
+  bool get _hasChanges => Vital.values.any(_changed);
 
   void _setPending(Vital vital, double value) {
     setState(() {
@@ -304,6 +306,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
             if (_editing != null || _presets)
               const SizedBox.shrink()
             else if (_noteAt == null) ...[
+              if (_hasChanges) _preview(),
               _transitionRow(),
               Row(
                 children: [
@@ -380,7 +383,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
   Widget _vitalRow(Vital vital) {
     final current = _c.vitals[vital].round();
     final pending = _pending[vital]!;
-    final changed = pending != _c.patient.targetOf(vital).roundToDouble();
+    final changed = _changed(vital);
     final tint = switch (vital) {
       Vital.heartRate => ecgColor,
       Vital.spo2 => plethColor,
@@ -449,6 +452,49 @@ class _InstructorPanelState extends State<InstructorPanel> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _preview() {
+    final changes = Vital.values.where(_changed).toList();
+    return Container(
+      key: const Key('changes.preview'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: canvasColor, borderRadius: BorderRadius.circular(10)),
+      child: Row(
+        children: [
+          Column(
+            children: [
+              Text('${strings.apply} (${changes.length})', style: const TextStyle(color: dimColor, fontSize: 12)),
+              Text(
+                strings.duration(_over),
+                key: const Key('changes.duration'),
+                style: const TextStyle(color: accentColor, fontWeight: FontWeight.w700),
+              ),
+            ],
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 84),
+              child: SingleChildScrollView(
+                child: Wrap(
+                  spacing: 14,
+                  runSpacing: 4,
+                  children: [
+                    for (final v in changes)
+                      Text(
+                        '${strings.vitalName(v)}  ${_c.vitals[v].round()} → ${_pending[v]!.round()}',
+                        key: Key('changes.${v.name}'),
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

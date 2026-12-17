@@ -55,6 +55,13 @@ void main() {
       await tester.pump(_frame);
     }
 
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
+    await tap('presets');
+    await tap('preset.lowBp');
+    expect(_text(tester, 'changes.systolic'), endsWith('→ 80'));
+    expect(_text(tester, 'changes.diastolic'), endsWith('→ 45'));
+    await tap('discard');
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
     await tap('presets');
     await tap('preset.desat');
     expect(_text(tester, 'current.spo2'), '98');
@@ -66,8 +73,13 @@ void main() {
     await tap('stageNumber');
     await tap('over.5');
     await tap('over.15');
+    expect(_text(tester, 'changes.duration'), strings.duration(const Duration(seconds: 15)));
+    expect(_text(tester, 'changes.spo2'), endsWith('98 → 82'));
+    expect(_text(tester, 'changes.heartRate'), endsWith('75 → 135'));
+    expect(find.byKey(const Key('changes.systolic')), findsNothing);
     await tap('over.0');
     await tap('apply');
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
     expect(_text(tester, 'current.heartRate'), '135');
     expect(_text(tester, 'current.spo2'), '82');
     await tap('undo');
