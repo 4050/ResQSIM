@@ -46,6 +46,29 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('instructor toggles student sensors while live targets remain available', (tester) async {
+    await _pumpInstructor(tester);
+    Future<void> tap(String id) async {
+      final button = find.byKey(Key(id));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+    }
+
+    await tap('nav.scenario');
+    await tap('student.ecgOff');
+    await tap('student.capnoOff');
+    expect(find.text(strings.noValue), findsNWidgets(3));
+    await tap('nav.patient');
+    expect(_text(tester, 'current.heartRate'), '75');
+    await tap('nav.scenario');
+    await tap('student.ecgOff');
+    await tap('student.capnoOff');
+    expect(find.text(strings.noValue), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Focus, mirror and navigation preserve staged changes until Apply', (tester) async {
     await _pumpInstructor(tester);
     Future<void> tap(String key) async {

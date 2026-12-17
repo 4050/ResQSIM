@@ -192,6 +192,32 @@ class _InstructorPanelState extends State<InstructorPanel> {
             padding: const EdgeInsets.all(10),
             child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
           ),
+          Text(strings.studentSensors, style: const TextStyle(color: dimColor)),
+          Wrap(
+            children: [
+              for (final (sensor, label) in [
+                (SignalFault.ecgOff, strings.ecgSensor),
+                (SignalFault.plethOff, strings.spo2),
+                (SignalFault.cuffOff, strings.nibp),
+                (SignalFault.capnoOff, strings.etco2),
+                (SignalFault.respirationOff, strings.respRate),
+              ])
+                Builder(
+                  builder: (_) {
+                    final blocked = sensor == SignalFault.respirationOff && _c.faults.contains(SignalFault.capnoOff);
+                    final connected = !blocked && !_c.faults.contains(sensor);
+                    return AppButton(
+                      connected ? label : '$label · ${strings.sensorOff}',
+                      blocked ? null : () => _c.toggleFault(sensor),
+                      key: Key('student.${sensor.name}'),
+                      selected: connected,
+                      minWidth: 0,
+                    );
+                  },
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
           Text(strings.signalControls, style: const TextStyle(color: dimColor)),
           Wrap(
             children: [

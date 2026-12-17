@@ -8,7 +8,7 @@
 
 import 'session_log.dart';
 
-enum SignalFault { motion, electrode, perfusion }
+enum SignalFault { motion, electrode, perfusion, ecgOff, plethOff, cuffOff, capnoOff, respirationOff }
 
 /// Vital signs shown on the monitor in stage 1.
 enum Vital {

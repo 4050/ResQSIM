@@ -53,6 +53,25 @@ void main() {
     expect(remote.faults, isEmpty);
   });
 
+  test('sensor switches are independent of patient values and pause', () async {
+    controller.togglePause();
+    for (final sensor in [
+      SignalFault.ecgOff,
+      SignalFault.plethOff,
+      SignalFault.capnoOff,
+      SignalFault.cuffOff,
+      SignalFault.respirationOff,
+    ]) {
+      controller.toggleFault(sensor);
+      await _flush();
+      expect(remote.faults, {sensor});
+      expect(remote.vitals, VitalSigns.initial());
+      controller.toggleFault(sensor);
+      await _flush();
+      expect(remote.faults, isEmpty);
+    }
+  });
+
   test('pause reaches the monitor', () async {
     controller.togglePause();
     await _flush();

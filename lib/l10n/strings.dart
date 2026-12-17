@@ -64,6 +64,8 @@ abstract class AppStrings {
   String get noReadings;
   String get historyBp;
   String get signalControls;
+  String get studentSensors;
+  String get probeMissing;
   String get soundOn;
   String get soundOff;
   String get keepScreenOn;
@@ -284,6 +286,8 @@ abstract class AppStrings {
     'noReadings': noReadings,
     'historyBp': historyBp,
     'signalControls': signalControls,
+    'studentSensors': studentSensors,
+    'probeMissing': probeMissing,
     'soundOn': soundOn,
     'soundOff': soundOff,
     'keepScreenOn': keepScreenOn,
@@ -540,6 +544,10 @@ class EnStrings extends AppStrings {
   String get historyBp => 'NIBP history';
   @override
   String get signalControls => 'Signal effects · immediate';
+  @override
+  String get studentSensors => 'Student sensors · selected = connected';
+  @override
+  String get probeMissing => 'Sensor disconnected';
   @override
   String get soundOn => 'Sound: on';
   @override
