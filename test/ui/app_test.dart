@@ -59,7 +59,14 @@ void main() {
     await tap('nav.timeline');
     await tap('nav.patient');
     expect(tester.getCenter(find.byKey(const Key('plus.heartRate'))).dx, lessThan(683));
+    await tap('edit.heartRate');
+    await tap('digit.9');
     await tap('focus');
+    await tap('digit.8');
+    await tap('stageNumber');
+    expect(_text(tester, 'pending.heartRate'), '98');
+    await tap('discard');
+    await tap('plus.heartRate');
     expect(find.byKey(const Key('nav.devices')), findsNothing);
     expect(_text(tester, 'pending.heartRate'), '76');
     await tap('focus.deterioration');

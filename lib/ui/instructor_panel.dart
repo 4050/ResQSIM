@@ -475,7 +475,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
                           () => setState(() {
                             _focus = !_focus;
                             _page = _Page.patient;
-                            _editing = null;
                             _presets = false;
                           }),
                           key: const Key('focus'),
@@ -592,8 +591,10 @@ class _InstructorPanelState extends State<InstructorPanel> {
 
   Widget _pageContent() {
     if (_editing != null) return _keypad(_editing!);
-    if (_presets || _page == _Page.scenario) return _quickPanel();
+    if (_presets) return _quickPanel();
     switch (_page) {
+      case _Page.scenario:
+        return _quickPanel();
       case _Page.devices:
         return SingleChildScrollView(
           child: Column(
