@@ -56,9 +56,9 @@ void main() {
       await tester.pump(_frame);
     }
 
-    await tap('nav.scenario');
-    await tap('student.ecgOff');
-    await tap('student.capnoOff');
+    await tap('inline.heartRate');
+    await tap('inline.etco2');
+    await tap('inline.respRate');
     expect(find.text(strings.noValue), findsNWidgets(3));
     await tap('nav.patient');
     expect(_text(tester, 'current.heartRate'), '75');
