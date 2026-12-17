@@ -46,6 +46,30 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('vertical scales stage a batch until Apply on a landscape tablet', (tester) async {
+    await _pumpInstructor(tester);
+    tester.view.physicalSize = const Size(1024, 768);
+    await tester.pump(_frame);
+    final scale = find.byKey(const Key('scale.heartRate'));
+    await tester.drag(scale, const Offset(0, -40));
+    await tester.pump(_frame);
+    final target = _text(tester, 'pending.heartRate');
+    expect(int.parse(target), greaterThan(75));
+    await tester.tap(find.byKey(const Key('scale.spo2')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.spo2'), '75');
+    expect(_text(tester, 'current.heartRate'), '75');
+    expect(_text(tester, 'current.spo2'), '98');
+    await tester.tap(find.byKey(const Key('over.0')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('apply')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'current.heartRate'), target);
+    expect(_text(tester, 'current.spo2'), '75');
+    await tester.pumpWidget(const SizedBox());
+  });
+
+
   testWidgets('instructor toggles student sensors while live targets remain available', (tester) async {
     await _pumpInstructor(tester);
     Future<void> tap(String id) async {
