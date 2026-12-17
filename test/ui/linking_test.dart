@@ -110,6 +110,8 @@ void main() {
     rig.peerEnd.send(const HelloMessage(role: LinkRole.ventilator).encode());
     await tester.pump(_frame);
     expect(_text(tester, 'linkStatus.ventilator'), strings.linkConnected);
+    expect(find.byKey(const Key('device.monitor')), findsOneWidget);
+    expect(find.byKey(const Key('device.ventilator')), findsOneWidget);
     expect(_text(tester, 'linkStatus.monitor'), strings.linkNotConnected);
     station.close();
     await _finish(tester);

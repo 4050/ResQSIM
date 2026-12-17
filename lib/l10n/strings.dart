@@ -104,6 +104,10 @@ abstract class AppStrings {
   String get quickPresets;
   String get undoTargets;
   String get undoLog;
+  String get stable;
+  String get deterioration;
+  String get arrest;
+  String get rosc;
   String get brady;
   String get tachy;
   String get desat;
@@ -297,6 +301,10 @@ abstract class AppStrings {
     'quickPresets': quickPresets,
     'undoTargets': undoTargets,
     'undoLog': undoLog,
+    'stable': stable,
+    'deterioration': deterioration,
+    'arrest': arrest,
+    'rosc': rosc,
     'brady': brady,
     'tachy': tachy,
     'desat': desat,
@@ -567,6 +575,14 @@ class EnStrings extends AppStrings {
   String get undoTargets => 'Undo';
   @override
   String get undoLog => 'Last vital sign changes undone';
+  @override
+  String get stable => 'Stable';
+  @override
+  String get deterioration => 'Deterioration';
+  @override
+  String get arrest => 'Arrest';
+  @override
+  String get rosc => 'ROSC';
   @override
   String get brady => 'Bradycardia';
   @override

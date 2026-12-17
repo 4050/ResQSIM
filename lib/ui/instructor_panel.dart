@@ -114,13 +114,52 @@ class _InstructorPanelState extends State<InstructorPanel> {
 
   Widget _quickPanel() {
     final baseline = VitalSigns.initial();
+    // Editable training examples, independent of the physiology engine.
+    final states = [
+      ('stable', strings.stable, baseline),
+      (
+        'deterioration',
+        strings.deterioration,
+        const VitalSigns({
+          Vital.heartRate: 130,
+          Vital.spo2: 85,
+          Vital.systolic: 80,
+          Vital.diastolic: 45,
+          Vital.respRate: 32,
+          Vital.etco2: 28,
+        }),
+      ),
+      (
+        'arrest',
+        strings.arrest,
+        const VitalSigns({
+          Vital.heartRate: 0,
+          Vital.spo2: 50,
+          Vital.systolic: 0,
+          Vital.diastolic: 0,
+          Vital.respRate: 0,
+          Vital.etco2: 0,
+        }),
+      ),
+      (
+        'rosc',
+        strings.rosc,
+        const VitalSigns({
+          Vital.heartRate: 110,
+          Vital.spo2: 94,
+          Vital.systolic: 100,
+          Vital.diastolic: 60,
+          Vital.respRate: 16,
+          Vital.etco2: 40,
+        }),
+      ),
+    ];
     final options = [
       ('brady', strings.brady, <Vital, double>{Vital.heartRate: 40}),
       ('tachy', strings.tachy, <Vital, double>{Vital.heartRate: 150}),
       ('desat', strings.desat, <Vital, double>{Vital.spo2: 82}),
       ('lowBp', strings.lowBp, <Vital, double>{Vital.systolic: 80, Vital.diastolic: 45}),
       ('noResp', strings.noResp, <Vital, double>{Vital.respRate: 0, Vital.etco2: 0}),
-      ('baseline', strings.baseline, {for (final v in Vital.values) v: baseline[v]}),
     ];
     return SingleChildScrollView(
       child: Column(
@@ -129,13 +168,36 @@ class _InstructorPanelState extends State<InstructorPanel> {
             padding: const EdgeInsets.all(10),
             child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
           ),
+          for (int i = 0; i < states.length; i += 2)
+            Row(
+              children: [
+                for (final (id, label, values) in states.skip(i).take(2))
+                  Expanded(
+                    child: AppButton(
+                      label,
+                      () {
+                        setState(() {
+                          for (final v in Vital.values) {
+                            _pending[v] = values[v];
+                          }
+                          _presets = false;
+                        });
+                      },
+                      key: Key('preset.$id'),
+                      selected: true,
+                      minWidth: 0,
+                    ),
+                  ),
+              ],
+            ),
+          const SizedBox(height: 8),
           for (int i = 0; i < options.length; i += 2)
             Row(
               children: [
                 for (final (id, label, values) in options.skip(i).take(2))
                   Expanded(
                     child: AppButton(
-                      id == 'baseline' ? label : '$label\n${values.values.map((v) => v.round()).join("/")}',
+                      '$label\n${values.values.map((v) => v.round()).join("/")}',
                       () {
                         setState(() {
                           _pending.addAll(values);
@@ -381,6 +443,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
   }
 
   Widget _vitalRow(Vital vital) {
+    final progress = _c.patient.progressOf(vital);
     final current = _c.vitals[vital].round();
     final pending = _pending[vital]!;
     final changed = _changed(vital);
@@ -395,7 +458,34 @@ class _InstructorPanelState extends State<InstructorPanel> {
       children: [
         SizedBox(
           width: 100,
-          child: Text(strings.vitalName(vital), style: TextStyle(fontSize: 14, color: tint)),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(strings.vitalName(vital), style: TextStyle(fontSize: 14, color: tint)),
+              if (progress != null) ...[
+                Text(
+                  '→ ${_c.patient.targetOf(vital).round()} · ${strings.duration(Duration(seconds: (progress.remaining.inMicroseconds / 1000000).ceil()))}',
+                  key: Key('remaining.${vital.name}'),
+                  style: const TextStyle(fontSize: 12, color: dimColor),
+                ),
+                const SizedBox(height: 3),
+                SizedBox(
+                  width: 90,
+                  height: 3,
+                  child: ColoredBox(
+                    color: borderColor,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: progress.fraction,
+                        child: ColoredBox(color: tint),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         SizedBox(
           width: 52,

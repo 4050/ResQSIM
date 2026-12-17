@@ -57,6 +57,12 @@ void main() {
 
     expect(find.byKey(const Key('changes.preview')), findsNothing);
     await tap('presets');
+    for (final (id, hr) in [('arrest', '0'), ('rosc', '110'), ('deterioration', '130'), ('stable', '75')]) {
+      await tap('preset.$id');
+      expect(_text(tester, 'pending.heartRate'), hr);
+      expect(_text(tester, 'current.heartRate'), '75');
+      await tap('presets');
+    }
     await tap('preset.lowBp');
     expect(_text(tester, 'changes.systolic'), endsWith('→ 80'));
     expect(_text(tester, 'changes.diastolic'), endsWith('→ 45'));

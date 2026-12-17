@@ -536,30 +536,71 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   Widget _deviceRow(LinkRole role) {
     final link = _links[role];
-    Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Row(
-      children: [
-        SizedBox(width: 140, child: Text(strings.deviceName(role), style: const TextStyle(fontSize: 14))),
-        Expanded(
-          child: Text(
-            status,
-            key: Key('linkStatus.${role.name}'),
-            style: TextStyle(fontSize: 14, color: color),
+    Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Container(
+      key: Key('device.${role.name}'),
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      constraints: const BoxConstraints(minHeight: 56),
+      decoration: BoxDecoration(
+        color: panelColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: .4)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-        ),
-        ?extra,
-        if (canConnect && extra == null && _room?.code == null)
-          AppButton(
-            strings.directQr,
-            () {
-              _closeRoom();
-              setState(() => _directRole = role);
-            },
-            key: Key('direct.${role.name}'),
-            minWidth: 0,
+          const SizedBox(width: 9),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(strings.deviceName(role), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(
+                  status,
+                  key: Key('linkStatus.${role.name}'),
+                  style: TextStyle(fontSize: 13, color: color),
+                ),
+              ],
+            ),
           ),
-        if (canConnect)
-          AppButton(strings.connect, () => _startPairing(role), key: Key('connect.${role.name}'), minWidth: 100),
-      ],
+          if (canConnect || extra != null)
+            Expanded(
+              flex: 4,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (extra != null) Flexible(child: extra),
+                  if (canConnect && extra == null && _room?.code == null)
+                    Flexible(
+                      child: AppButton(
+                        strings.directQr,
+                        () {
+                          _closeRoom();
+                          setState(() => _directRole = role);
+                        },
+                        key: Key('direct.${role.name}'),
+                        minWidth: 0,
+                      ),
+                    ),
+                  if (canConnect)
+                    Flexible(
+                      child: AppButton(
+                        strings.connect,
+                        () => _startPairing(role),
+                        key: Key('connect.${role.name}'),
+                        minWidth: 0,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
     if (link == null) {
       final room = _room;
