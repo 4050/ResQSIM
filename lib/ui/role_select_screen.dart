@@ -71,18 +71,38 @@ class RoleSelectScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 20),
                     if (style != null)
-                      Wrap(spacing:22,runSpacing:6,children:[
-                        for(final vent in [false,true])
-                          Row(mainAxisSize:MainAxisSize.min,children:[
-                            for(final active in [false,true])
-                              SizedBox(width:active?164:96, child:AppButton(
-                                active ? (vent?strings.ventStyle:strings.monitorStyle):strings.classic,
-                                ()=> (vent?style.selectVent:style.select)(active),
-                                key: Key('style.${vent?"vent.":""}${active?"transport":"classic"}'),
-                                minWidth:0,primary:(vent?style.ventTransport:style.transport)==active,
-                                selected:(vent?style.ventTransport:style.transport)==active,
-                              )),
-                          ]),
+                      Wrap(
+                        spacing: 22,
+                        runSpacing: 6,
+                        children: [
+                          for (final vent in [false, true])
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${vent ? strings.roleVentilator : strings.roleMonitor} · ${strings.displayStyle}',
+                                  style: const TextStyle(color: dimColor, fontSize: 14),
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (final active in [false, true])
+                                      SizedBox(
+                                        width: active ? 164 : 96,
+                                        child: AppButton(
+                                          active ? (vent ? strings.ventStyle : strings.monitorStyle) : strings.classic,
+                                          () => (vent ? style.selectVent : style.select)(active),
+                                          key: Key('style.${vent ? "vent." : ""}${active ? "transport" : "classic"}'),
+                                          minWidth: 0,
+                                          primary: (vent ? style.ventTransport : style.transport) == active,
+                                          selected: (vent ? style.ventTransport : style.transport) == active,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                        ],
                       ),
                     const SizedBox(height: 18),
                     Text(
@@ -138,8 +158,8 @@ class _RoleCardState extends State<_RoleCard> {
       AppRole.instructor => (strings.roleInstructor, strings.roleInstructorHint, accentColor),
     };
     final compact = widget.compact;
-    final style=DisplayStyle.of(context);
-    final transport = (widget.role==AppRole.ventilator ? style?.ventTransport : style?.transport) ?? false;
+    final style = DisplayStyle.of(context);
+    final transport = (widget.role == AppRole.ventilator ? style?.ventTransport : style?.transport) ?? false;
     final caption = transport
         ? switch (widget.role) {
             AppRole.monitor => strings.monitorStyle,
