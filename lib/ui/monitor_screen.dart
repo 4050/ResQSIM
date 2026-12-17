@@ -119,7 +119,10 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       _review = false;
       _settings = false;
     }
-    if (oldWidget.controller != widget.controller) _clearReview();
+    if (oldWidget.controller != widget.controller) {
+      _session = _c.session;
+      _clearReview();
+    }
   }
 
   PatientSource get _c => widget.controller;
@@ -127,6 +130,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    _session = _c.session;
     widget.feed.onBeat = () {
       if (_off.contains(ecgColor)) return;
       _beat.value = true;
@@ -316,7 +320,11 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ],
               ),
             ),
-            if (!widget.focus)
+            if (!widget.focus &&
+                (!widget.embedded ||
+                    MediaQuery.orientationOf(context) == Orientation.landscape ||
+                    _review ||
+                    _snapshots.isNotEmpty))
               Row(
                 children: [
                   Expanded(
@@ -627,7 +635,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   Widget _vital(String name, String value, Color color, {bool heart = false}) {
     return Padding(
-      padding: const EdgeInsets.all(8),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: widget.embedded ? 2 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
