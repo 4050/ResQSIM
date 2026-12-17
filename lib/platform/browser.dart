@@ -7,17 +7,18 @@ import 'package:web/web.dart' as web;
 
 class Browser {
   static const _styleKey = 'resqsim.display.v1';
-  bool get transportStyle {
+  bool get transportStyle => monitorMode == 'transport';
+  String get monitorMode {
     try {
-      return web.window.localStorage.getItem(_styleKey) == 'transport';
+      return web.window.localStorage.getItem(_styleKey) ?? 'classic';
     } catch (_) {
-      return false;
+      return 'classic';
     }
   }
 
-  set transportStyle(bool enabled) {
+  set monitorMode(String mode) {
     try {
-      web.window.localStorage.setItem(_styleKey, enabled ? 'transport' : 'classic');
+      web.window.localStorage.setItem(_styleKey, mode);
     } catch (_) {
       // Private browsing can restrict storage. The in-memory selection still works.
     }

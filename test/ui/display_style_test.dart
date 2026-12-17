@@ -5,6 +5,36 @@ import 'package:resqsim/platform/platform.dart';
 import 'package:resqsim/ui/sweep_trace.dart';
 
 void main() {
+  testWidgets('Pulse remembers monitor choice and follows CO2 disconnection after rotation', (tester) async {
+    final browser = Browser();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1024, 768);
+    addTearDown(tester.view.reset);
+    Future<void> tap(String key) async {
+      final target = find.byKey(Key(key));
+      await tester.ensureVisible(target);
+      await tester.tap(target);
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    await tester.pumpWidget(ResQSimApp(browser: browser));
+    await tap('style.pulse');
+    expect(browser.ventTransport, isFalse);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(ResQSimApp(browser: browser));
+    await tap('role.monitor');
+    expect(find.byKey(const Key('pulse.display')), findsOneWidget);
+    expect(find.byType(SweepTrace), findsNWidgets(3));
+    await tap('measureBp');
+    tester.view.physicalSize = const Size(768, 1024);
+    await tester.pump();
+    await tap('sensors');
+    await tap('sensor.EtCO2 mmHg');
+    await tap('sensors');
+    expect(find.byType(SweepTrace), findsNWidgets(2));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final role in ['monitor', 'ventilator', 'instructor']) {
     testWidgets('Transport layout for $role survives restart and rotation', (tester) async {
       final browser = Browser();

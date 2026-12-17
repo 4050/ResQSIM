@@ -124,13 +124,48 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final transport = DisplayStyle.of(context)?.transport ?? false;
+    final style = DisplayStyle.of(context);
+    final transport = style?.transport ?? false;
+    final pulse = style?.pulse ?? false;
     return ColoredBox(
       color: bgColor,
       child: SafeArea(
         child: Column(
           children: [
-            if (transport) ...[
+            if (pulse)
+              ColoredBox(
+                color: panelColor,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      const Text('ResQSim', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+                      const Text(
+                        '  PULSE',
+                        style: TextStyle(
+                          letterSpacing: 2,
+                          color: accentColor,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: FittedBox(
+                          alignment: Alignment.centerLeft,
+                          fit: BoxFit.scaleDown,
+                          child: Text(strings.simulationLabel, style: const TextStyle(color: simColor, fontSize: 14)),
+                        ),
+                      ),
+                      if (widget.badge != null)
+                        Flexible(
+                          child: FittedBox(fit: BoxFit.scaleDown, child: widget.badge!),
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            else if (transport) ...[
               ColoredBox(color: const Color(0xFF263239), child: _topBar()),
               Flexible(
                 child: ConstrainedBox(
@@ -144,7 +179,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
               flex: 4,
               child: Stack(
                 children: [
-                  if (transport)
+                  if (pulse)
+                    _pulseDisplay()
+                  else if (transport)
                     Column(
                       children: [
                         for (final (buffer, label, color) in [
@@ -191,7 +228,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                         ),
                       ],
                     ),
-                  if (transport && _settings) Positioned.fill(child: _sensorPanel()),
+                  if ((transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
                     builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
@@ -199,12 +236,143 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ],
               ),
             ),
-            if (transport) ColoredBox(color: const Color(0xFF263239), child: _controls()) else _controls(),
+            if (pulse)
+              ColoredBox(color: canvasColor, child: _controls())
+            else if (transport)
+              ColoredBox(color: const Color(0xFF263239), child: _controls())
+            else
+              _controls(),
           ],
         ),
       ),
     );
   }
+
+  Widget _pulseDisplay() {
+    return Column(
+      key: const Key('pulse.display'),
+      children: [
+        for (final (buffer, label, color, vital, name, limits) in [
+          (widget.feed.ecg, widget.feed.lead.label, ecgColor, Vital.heartRate, strings.heartRate, '$_lowHr - $_highHr'),
+          (widget.feed.pleth, strings.pleth, plethColor, Vital.spo2, strings.spo2, '>= $_lowSat'),
+          (widget.feed.co2, strings.co2Trace, co2Color, Vital.etco2, strings.etco2, ''),
+        ])
+          Expanded(
+            flex: color == ecgColor ? 12 : 10,
+            child: Container(
+              decoration: const BoxDecoration(
+                border: Border(bottom: BorderSide(color: borderColor)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                      child: _off.contains(color)
+                          ? Center(
+                              child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
+                            )
+                          : SweepTrace(buffer: buffer, label: label, color: color),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: ListenableBuilder(
+                      listenable: _c,
+                      builder: (_, _) {
+                        final alarm = _alarm(color);
+                        final off = _off.contains(color);
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: alarm ? const Color(0xFF801D30) : canvasColor,
+                            border: Border(left: BorderSide(width: 3, color: off ? borderColor : color)),
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              _vital(
+                                alarm ? '! $name' : name,
+                                off ? strings.noValue : _c.vitals[vital].round().toString(),
+                                alarm
+                                    ? respColor
+                                    : off
+                                    ? dimColor
+                                    : color,
+                                heart: color == ecgColor && !off,
+                              ),
+                              if (limits.isNotEmpty && !off)
+                                Positioned(
+                                  top: 9,
+                                  right: 8,
+                                  child: Text(
+                                    limits,
+                                    style: TextStyle(fontSize: 12, color: alarm ? respColor : dimColor),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        Expanded(
+          flex: 7,
+          child: ColoredBox(
+            color: panelColor,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 7,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _vital(
+                          strings.nibp,
+                          _cuff.busy ? strings.measuring : (_cuff.reading ?? strings.noValue),
+                          nibpColor,
+                        ),
+                      ),
+                      if (_cuff.measuredAt != null)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 14),
+                          child: Text(_stamp(_cuff.measuredAt!), style: const TextStyle(color: dimColor)),
+                        ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  flex: 3,
+                  child: Container(
+                    decoration: const BoxDecoration(
+                      border: Border(left: BorderSide(color: borderColor, width: 3)),
+                    ),
+                    child: ListenableBuilder(
+                      listenable: _c,
+                      builder: (_, _) => _vital(
+                        strings.respRate,
+                        _off.contains(co2Color) ? strings.noValue : _c.vitals[Vital.respRate].round().toString(),
+                        respColor,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  String _stamp(Duration t) =>
+      '${t.inMinutes.toString().padLeft(2, "0")}:${t.inSeconds.remainder(60).toString().padLeft(2, "0")}';
 
   Widget _topBar() {
     final offline = _browser.offlineReady ? strings.offlineReady : strings.offlineNotReady;
@@ -447,7 +615,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          if (DisplayStyle.of(context)?.transport ?? false) ...[
+          if ((DisplayStyle.of(context)?.monitorMode ?? 'classic') != 'classic') ...[
             Expanded(
               child: AppButton(
                 strings.sensors,

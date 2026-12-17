@@ -83,19 +83,26 @@ class RoleSelectScreen extends StatelessWidget {
                                   '${vent ? strings.roleVentilator : strings.roleMonitor} · ${strings.displayStyle}',
                                   style: const TextStyle(color: dimColor, fontSize: 14),
                                 ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
+                                Wrap(
                                   children: [
-                                    for (final active in [false, true])
+                                    for (final (mode, label, width) in [
+                                      ('classic', strings.classic, 96.0),
+                                      ('transport', vent ? strings.ventStyle : strings.monitorStyle, 164.0),
+                                      if (!vent) ('pulse', 'Pulse', 90.0),
+                                    ])
                                       SizedBox(
-                                        width: active ? 164 : 96,
+                                        width: width,
                                         child: AppButton(
-                                          active ? (vent ? strings.ventStyle : strings.monitorStyle) : strings.classic,
-                                          () => (vent ? style.selectVent : style.select)(active),
-                                          key: Key('style.${vent ? "vent." : ""}${active ? "transport" : "classic"}'),
+                                          label,
+                                          () => vent ? style.selectVent(mode == 'transport') : style.select(mode),
+                                          key: Key('style.${vent ? "vent." : ""}$mode'),
                                           minWidth: 0,
-                                          primary: (vent ? style.ventTransport : style.transport) == active,
-                                          selected: (vent ? style.ventTransport : style.transport) == active,
+                                          primary: vent
+                                              ? style.ventTransport == (mode == 'transport')
+                                              : style.monitorMode == mode,
+                                          selected: vent
+                                              ? style.ventTransport == (mode == 'transport')
+                                              : style.monitorMode == mode,
                                         ),
                                       ),
                                   ],
@@ -160,7 +167,10 @@ class _RoleCardState extends State<_RoleCard> {
     final compact = widget.compact;
     final style = DisplayStyle.of(context);
     final transport = (widget.role == AppRole.ventilator ? style?.ventTransport : style?.transport) ?? false;
-    final caption = transport
+    final pulse = widget.role == AppRole.monitor && style?.pulse == true;
+    final caption = pulse
+        ? 'ResQSim Pulse'
+        : transport
         ? switch (widget.role) {
             AppRole.monitor => strings.monitorStyle,
             AppRole.ventilator => strings.ventStyle,
@@ -169,7 +179,7 @@ class _RoleCardState extends State<_RoleCard> {
         : hint;
     final preview = AspectRatio(
       aspectRatio: 1.75,
-      child: CustomPaint(painter: _Preview(widget.role, color, transport)),
+      child: CustomPaint(painter: _Preview(widget.role, color, transport, pulse)),
     );
     final heading = Text(
       title,
@@ -263,7 +273,8 @@ class _Arrow extends CustomPainter {
 
 /// Static role previews. No simulation tickers run on the launcher.
 class _Preview extends CustomPainter {
-  const _Preview(this.role, this.color, this.transport);
+  const _Preview(this.role, this.color, this.transport, this.pulse);
+  final bool pulse;
   final bool transport;
   final AppRole role;
   final Color color;
@@ -291,6 +302,41 @@ class _Preview extends CustomPainter {
     }
     switch (role) {
       case AppRole.monitor:
+        if (pulse) {
+          for (final (i, t) in [ecgColor, plethColor, co2Color].indexed) {
+            final y = i * 43.0;
+            c.drawRect(Rect.fromLTWH(210, y + 2, 68, 39), Paint()..color = panelColor);
+            c.drawRect(Rect.fromLTWH(210, y + 2, 3, 39), Paint()..color = t);
+            c.drawRect(Rect.fromLTWH(235, y + 14, 31, 14), Paint()..color = t);
+          }
+          c.drawRect(const Rect.fromLTWH(0, 132, 280, 28), Paint()..color = surfaceColor);
+          for (var x = 0.0; x < 200; x += 50) {
+            c.drawPath(
+              Path()
+                ..moveTo(x, 79)
+                ..quadraticBezierTo(x + 8, 33, x + 19, 62)
+                ..quadraticBezierTo(x + 24, 59, x + 30, 69)
+                ..lineTo(x + 50, 79),
+              Paint()
+                ..color = plethColor
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2,
+            );
+            c.drawPath(
+              Path()
+                ..moveTo(x, 121)
+                ..lineTo(x + 6, 99)
+                ..lineTo(x + 31, 96)
+                ..lineTo(x + 32, 121)
+                ..lineTo(x + 50, 121),
+              Paint()
+                ..color = co2Color
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 2,
+            );
+          }
+          c.scale(.70, .30);
+        }
         if (transport) {
           for (final (i, t) in [ecgColor, plethColor, nibpColor, co2Color, respColor].indexed) {
             final x = i * 56.0 + 4;
@@ -367,5 +413,6 @@ class _Preview extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Preview old) => old.transport != transport || old.role != role || old.color != color;
+  bool shouldRepaint(_Preview old) =>
+      old.pulse != pulse || old.transport != transport || old.role != role || old.color != color;
 }
