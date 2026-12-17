@@ -211,10 +211,24 @@ class _VentilatorHomeState extends State<VentilatorHome> {
 
   @override
   Widget build(BuildContext context) {
+    final remote = _remote;
     return Stack(
       children: [
         Positioned.fill(
-          child: VentilatorScreen(controller: _controller, browser: widget.browser),
+          child: VentilatorScreen(
+            controller: _controller,
+            browser: widget.browser,
+            connection: remote == null
+                ? null
+                : ListenableBuilder(
+                    listenable: Listenable.merge([remote, ?_keeper]),
+                    builder: (_, _) => Text(
+                      _remoteStatus(remote),
+                      key: const Key('native.ventLink'),
+                      style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
+                    ),
+                  ),
+          ),
         ),
         Positioned(
           top: 0,
@@ -271,7 +285,8 @@ class _VentilatorHomeState extends State<VentilatorHome> {
 /// What the students see: pressure, flow and volume curves, measured values
 /// and the settings bar.
 class VentilatorScreen extends StatefulWidget {
-  const VentilatorScreen({super.key, required this.controller, this.browser});
+  const VentilatorScreen({super.key, required this.controller, this.browser, this.connection});
+  final Widget? connection;
 
   final VentilatorController controller;
   final Browser? browser;
@@ -639,10 +654,22 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
   }
 
   Widget _topBar() {
+    final native = DisplayStyle.of(context)?.ventMode == 'native';
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: Row(
         children: [
+          if (native)
+            Flexible(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'ResQSim  ·  ${strings.roleVentilator.toUpperCase()}   ',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
           Flexible(
             flex: 3,
             child: FittedBox(
@@ -659,7 +686,16 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             key: const Key('vent.activeMode'),
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
-          const Spacer(),
+          if (native && widget.connection != null)
+            Expanded(
+              flex: 2,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: FittedBox(fit: BoxFit.scaleDown, child: widget.connection),
+              ),
+            )
+          else
+            const Spacer(),
           if (_c.boostSeconds > 0 && _page != _Page.controls)
             Flexible(
               child: Text('${strings.ventBoost} · ${_c.boostSeconds}s', style: const TextStyle(color: simColor)),
