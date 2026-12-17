@@ -34,6 +34,8 @@ void main() {
       expect(find.byType(SweepTrace), findsNWidgets(3));
       if (role == 'ventilator') {
         expect(find.byKey(const Key('transport.charts')), findsOneWidget);
+        await tap('hold.inspiration');
+        await tap('hold.inspiration');
         await tap('vent.page.alarms');
         await tap('limit.minus.true');
         expect(find.text('39'), findsOneWidget);
@@ -63,6 +65,7 @@ void main() {
       if (role == 'monitor') {
         await tap('measureBp');
         await tap('sensors');
+        await tap('lead.iii');
         await tap('sensor.ECG');
         await tap('sweep.3');
         await tap('sensors');

@@ -3,6 +3,14 @@
 
 import 'dart:math' as math;
 
+enum LimbLead {
+  i,
+  ii,
+  iii;
+
+  String get label => name.toUpperCase();
+}
+
 /// One Gaussian wave: amplitude, center and width in seconds.
 class _Wave {
   const _Wave(this.amp, this.center, this.width);
@@ -22,7 +30,7 @@ class _Wave {
 /// QRS width is rate-independent; QT scales with RR (Bazett), so in
 /// tachycardia T moves closer to QRS, as on a real ECG.
 /// Value in millivolts, R ≈ 1 mV.
-double sinusBeat(double t, double rr) {
+double sinusBeat(double t, double rr, {LimbLead lead = LimbLead.ii}) {
   final qtScale = math.sqrt(rr.clamp(0.25, 2.0));
   final waves = <_Wave>[
     const _Wave(0.15, 0.10, 0.025), // P
@@ -31,11 +39,20 @@ double sinusBeat(double t, double rr) {
     const _Wave(-0.25, 0.232, 0.011), // S
     _Wave(0.30, 0.21 + 0.25 * qtScale, 0.045 * qtScale), // T
   ];
-  var v = 0.0;
-  for (final w in waves) {
-    v += w.at(t);
+  // Simplified training projections. III is the difference II - I.
+  const projection = [.75, .6, .68, .4, .85];
+  var second = 0.0;
+  var first = 0.0;
+  for (var i = 0; i < waves.length; i++) {
+    final value = waves[i].at(t);
+    second += value;
+    if (lead != LimbLead.ii) first += projection[i] * value;
   }
-  return v;
+  return switch (lead) {
+    LimbLead.i => first,
+    LimbLead.ii => second,
+    LimbLead.iii => second - first,
+  };
 }
 
 /// Time from cycle start to the R peak (s). Used to sync the pleth
@@ -64,6 +81,7 @@ class VitalsGenerator {
   }
 
   final int sampleRate;
+  LimbLead lead = LimbLead.ii;
   double _heartRate = 75;
   late double _rr;
   double _tInBeat = 0;
@@ -100,7 +118,7 @@ class VitalsGenerator {
       if (_sinceLastR != null) _sinceLastR = _sinceLastR! + dt;
       if (_sinceBeforeLastR != null) _sinceBeforeLastR = _sinceBeforeLastR! + dt;
 
-      final ecg = _beating ? sinusBeat(_tInBeat, _rr) : 0.0;
+      final ecg = _beating ? sinusBeat(_tInBeat, _rr, lead: lead) : 0.0;
       var pleth = 0.0;
       if (_sinceLastR != null) pleth += plethPulse(_sinceLastR!);
       if (_sinceBeforeLastR != null) pleth += plethPulse(_sinceBeforeLastR!);

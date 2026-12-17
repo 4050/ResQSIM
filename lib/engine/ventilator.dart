@@ -127,7 +127,8 @@ enum LungParam {
   compliance(min: 5, max: 150, step: 1),
 
   /// Airway resistance, cmH2O/(L/s).
-  resistance(min: 2, max: 50, step: 1);
+  resistance(min: 2, max: 50, step: 1),
+  leak(min: 0, max: 100, step: 5);
 
   const LungParam({required this.min, required this.max, required this.step});
 
@@ -140,7 +141,7 @@ enum LungParam {
 
 /// Lung mechanics of the simulated patient.
 class Lung {
-  const Lung({required this.compliance, required this.resistance});
+  const Lung({required this.compliance, required this.resistance, this.leak = 0});
 
   /// TODO(clinician): review. Placeholder values for a ventilated adult
   /// without lung disease.
@@ -152,25 +153,34 @@ class Lung {
   /// cmH2O/(L/s).
   final double resistance;
 
+  /// Teaching fault: fraction of delivery lost, in percent. 100 opens the circuit.
+  final double leak;
+  bool get disconnected => leak >= 100;
+
   double operator [](LungParam p) => switch (p) {
     LungParam.compliance => compliance,
     LungParam.resistance => resistance,
+    LungParam.leak => leak,
   };
 
   Lung withValue(LungParam p, double v) => switch (p) {
-    LungParam.compliance => Lung(compliance: p.clamp(v), resistance: resistance),
-    LungParam.resistance => Lung(compliance: compliance, resistance: p.clamp(v)),
+    LungParam.compliance => Lung(compliance: p.clamp(v), resistance: resistance, leak: leak),
+    LungParam.resistance => Lung(compliance: compliance, resistance: p.clamp(v), leak: leak),
+    LungParam.leak => Lung(compliance: compliance, resistance: resistance, leak: p.clamp(v)),
   };
 
   /// Time constant R * C, s.
   double get timeConstant => resistance * compliance / 1000;
 
   @override
-  bool operator ==(Object other) => other is Lung && other.compliance == compliance && other.resistance == resistance;
+  bool operator ==(Object other) =>
+      other is Lung && other.compliance == compliance && other.resistance == resistance && other.leak == leak;
 
   @override
-  int get hashCode => Object.hash(compliance, resistance);
+  int get hashCode => Object.hash(compliance, resistance, leak);
 }
+
+enum BreathHold { inspiration, expiration }
 
 /// One waveform sample.
 class VentSample {
@@ -237,7 +247,7 @@ class BreathMeasurements {
 class Ventilator {
   Ventilator({VentSettings? settings, Lung? lung, this.sampleRate = 125})
     : settings = settings ?? VentSettings.initial(),
-      lung = lung ?? Lung.initial(),
+      _lung = lung ?? Lung.initial(),
       _breath = settings ?? VentSettings.initial();
 
   /// Waveform samples per second.
@@ -250,7 +260,30 @@ class Ventilator {
   VentSettings settings;
 
   /// Lung of the simulated patient; a change takes effect at once.
-  Lung lung;
+  Lung _lung;
+  Lung get lung => _lung;
+  set lung(Lung next) {
+    final resetCycle = next.disconnected != _lung.disconnected;
+    _lung = next;
+    if (resetCycle) restartBreath();
+    if (next.leak > 0) cancelHold();
+  }
+
+  BreathHold? _requested;
+  BreathHold? get requested => _requested;
+  double _remaining = 0;
+  double _held = 0;
+  bool get holding => _remaining > 0;
+  double? get holdPressure => holding ? _volume / (lung.compliance / 1000) + _breath[VentSetting.peep] : null;
+  void requestHold(BreathHold phase) {
+    if (lung.leak > 0 || holding || _paused) return;
+    _requested = phase;
+  }
+
+  void cancelHold() {
+    _requested = null;
+    _remaining = 0;
+  }
 
   /// Settings of the breath being delivered.
   VentSettings _breath;
@@ -310,26 +343,51 @@ class Ventilator {
 
   /// One integration step of [h] seconds. Returns true when a breath ended.
   bool _step(double h) {
+    if (lung.disconnected) {
+      _sample = const VentSample(0, 0, 0);
+      return false;
+    }
+    final retained = 1 - lung.leak / 100;
     final c = lung.compliance / 1000; // L/cmH2O
     final r = lung.resistance;
     final tau = r * c;
-    final peep = _breath[VentSetting.peep];
+    final peep = _breath[VentSetting.peep] * retained;
     final ti = _breath.effectiveInspTime;
     final v0 = _volume;
     double pressure;
 
+    if (holding) {
+      final plateau = peep + _volume / c;
+      _sample = VentSample(plateau, 0, (_volume - _startVolume) * 1000);
+      _held += h;
+      _pressureIntegral += plateau * h;
+      _remaining -= h;
+      if (_remaining < 1e-9) {
+        final end = _requested == BreathHold.expiration;
+        cancelHold();
+        if (end) {
+          _endBreath(c);
+          return true;
+        }
+      }
+      return false;
+    }
+    if (_t >= _breath.cycleTime - 1e-9) {
+      _endBreath(c);
+      return true;
+    }
     if (_t < ti) {
       // Inspiration.
       switch (_breath.mode) {
         case VentMode.vcCmv:
-          final flow = _breath[VentSetting.tidalVolume] / 1000 / ti; // L/s
+          final flow = _breath[VentSetting.tidalVolume] / 1000 / ti * retained; // L/s
           _volume += flow * h;
           pressure = _volume / c + r * flow + peep;
         case VentMode.pcCmv:
           // Constant pressure: exponential filling towards Pinsp * C.
-          final target = _breath[VentSetting.inspPressure] * c;
+          final target = _breath[VentSetting.inspPressure] * c * retained;
           _volume = target + (_volume - target) * math.exp(-h / tau);
-          pressure = peep + _breath[VentSetting.inspPressure];
+          pressure = peep + _breath[VentSetting.inspPressure] * retained;
       }
       _peak = math.max(_peak, pressure);
     } else {
@@ -347,7 +405,14 @@ class Ventilator {
     _pressureIntegral += pressure * h;
     _t += h;
 
+    if (_requested == BreathHold.inspiration && _t >= ti - 1e-9 && _t - h < ti - 1e-9) {
+      _remaining = 2;
+    }
     if (_t >= _breath.cycleTime - 1e-9) {
+      if (_requested == BreathHold.expiration) {
+        _remaining = 2;
+        return false;
+      }
       _endBreath(c);
       return true;
     }
@@ -355,18 +420,20 @@ class Ventilator {
   }
 
   void _endBreath(double c) {
-    final peep = _breath[VentSetting.peep];
+    final peep = _breath[VentSetting.peep] * (1 - lung.leak / 100);
+    final rate = _held > 0 ? 60 / (_t + _held) : _breath[VentSetting.rate];
     final vte = (_endInspVolume - _volume) * 1000;
     _last = BreathMeasurements(
       peakPressure: _peak,
       plateauPressure: _endInspVolume / c + peep,
-      meanPressure: _pressureIntegral / _t,
+      meanPressure: _pressureIntegral / (_t + _held),
       peep: peep,
       totalPeep: _volume / c + peep,
       exhaledVolume: vte,
-      minuteVolume: vte * _breath[VentSetting.rate] / 1000,
-      rate: _breath[VentSetting.rate],
+      minuteVolume: vte * rate / 1000,
+      rate: rate,
     );
+    _held = 0;
     _breaths++;
     _breath = settings;
     _t = 0;
@@ -387,6 +454,8 @@ class Ventilator {
 
   /// Drop the partial cycle on standby while preserving the simulation clock.
   void restartBreath() {
+    cancelHold();
+    _held = 0;
     _breath = settings;
     _carry = 0;
     _t = 0;

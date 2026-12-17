@@ -139,6 +139,7 @@ class LungMessage extends LinkMessage {
     'seq': seq,
     'compliance': lung.compliance,
     'resistance': lung.resistance,
+    if (lung.leak > 0) 'leak': lung.leak,
     'paused': paused,
     'session': session,
   };
@@ -152,6 +153,7 @@ class LungMessage extends LinkMessage {
       lung: Lung(
         compliance: LungParam.compliance.clamp(_num(j, 'compliance')),
         resistance: LungParam.resistance.clamp(_num(j, 'resistance')),
+        leak: j.containsKey('leak') ? LungParam.leak.clamp(_num(j, 'leak')) : 0,
       ),
       paused: paused,
       session: _int(j, 'session'),

@@ -4,6 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../engine/patient.dart';
+import '../engine/waveforms.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import 'controls.dart';
@@ -48,6 +49,23 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   final _cuff = Cuff();
   bool _settings = false;
+  int _lowHr = 50, _highHr = 140, _lowSat = 90;
+
+  bool _alarm(Color channel) {
+    if (_off.contains(channel)) return false;
+    final v = _c.vitals;
+    if (channel == ecgColor) return v[Vital.heartRate].round() < _lowHr || v[Vital.heartRate].round() > _highHr;
+    return channel == plethColor && v[Vital.spo2].round() < _lowSat;
+  }
+
+  Widget _limit(String name, int value, int min, int max, ValueChanged<int> update) => Row(
+    children: [
+      Expanded(child: Text(name)),
+      AppButton('−', value > min ? () => setState(() => update(value - 1)) : null, minWidth: 52),
+      SizedBox(width: 60, child: Text('$value', textAlign: TextAlign.center)),
+      AppButton('+', value < max ? () => setState(() => update(value + 1)) : null, minWidth: 52),
+    ],
+  );
   final _off = <Color>{};
   @override
   void didUpdateWidget(MonitorScreen oldWidget) {
@@ -130,7 +148,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     Column(
                       children: [
                         for (final (buffer, label, color) in [
-                          (widget.feed.ecg, strings.ecgLead, ecgColor),
+                          (widget.feed.ecg, widget.feed.lead.label, ecgColor),
                           (widget.feed.pleth, strings.pleth, plethColor),
                           (widget.feed.co2, strings.co2Trace, co2Color),
                         ])
@@ -243,11 +261,11 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             child: Container(
               margin: const EdgeInsets.fromLTRB(2, 4, 2, 2),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C1215),
+                color: _alarm(color) ? const Color(0xFF721C22) : const Color(0xFF0C1215),
                 border: Border(top: BorderSide(color: color, width: 3)),
               ),
               child: _vital(
-                label,
+                _alarm(color) ? '! $label' : label,
                 _off.contains(color == respColor ? co2Color : color) ? strings.noValue : value,
                 color,
                 heart: color == ecgColor,
@@ -356,6 +374,21 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
           ),
           Row(
             children: [
+              Expanded(child: Text(strings.leadSelect)),
+              for (final lead in LimbLead.values)
+                Expanded(
+                  child: AppButton(
+                    lead.label,
+                    () => setState(() => widget.feed.lead = lead),
+                    key: Key('lead.${lead.name}'),
+                    selected: lead == widget.feed.lead,
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
               Expanded(child: Text(strings.sweep)),
               for (final seconds in [3, 6, 12])
                 Expanded(
@@ -400,6 +433,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ),
             ],
           ),
+          _limit(strings.lowHr, _lowHr, 0, _highHr - 1, (value) => _lowHr = value),
+          _limit(strings.highHr, _highHr, _lowHr + 1, 250, (value) => _highHr = value),
+          _limit(strings.lowSat, _lowSat, 50, 100, (value) => _lowSat = value),
         ],
       ),
     ),

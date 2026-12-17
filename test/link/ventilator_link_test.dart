@@ -72,6 +72,32 @@ void main() {
     expect(vent.highPressure, 40);
   });
 
+  test('Circuit fault persists across reconnect and clears on reset', () async {
+    await _flush();
+    vent.hold(BreathHold.inspiration);
+    link.setLung(LungParam.leak, 100);
+    await _flush();
+    expect(vent.lung.disconnected, isTrue);
+    expect(vent.ventilator.requested, isNull);
+    vent.advance(const Duration(seconds: 30));
+    expect(vent.measurements, isNull);
+    expect(vent.lastLoop, isEmpty);
+    final (a, b) = LoopbackTransport.pair();
+    link.attach(a);
+    remote.attach(b);
+    await _flush();
+    expect(vent.lung.disconnected, isTrue);
+    link.setLung(LungParam.leak, 30);
+    link.setLung(LungParam.resistance, 20);
+    await _flush();
+    expect(vent.lung.leak, 30);
+    vent.advance(const Duration(seconds: 6));
+    expect(vent.measurements!.exhaledVolume, lessThan(360));
+    patient.reset();
+    await _flush();
+    expect(vent.lung.leak, 0);
+  });
+
   test('the instructor sees the ventilator and its settings', () async {
     await _flush();
     expect(link.ventilatorConnected, isTrue);

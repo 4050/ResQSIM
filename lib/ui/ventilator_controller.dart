@@ -70,7 +70,7 @@ class VentilatorController extends ChangeNotifier {
   }
 
   void _push(VentSample s) {
-    _samples.add(s);
+    if (!lung.disconnected) _samples.add(s);
     if (_endPending) {
       _finishLoop();
       _endPending = false;
@@ -121,6 +121,16 @@ class VentilatorController extends ChangeNotifier {
     _samples.clear();
   }
 
+  void hold(BreathHold phase) {
+    if (standby || paused) return;
+    if (ventilator.requested == phase) {
+      ventilator.cancelHold();
+    } else {
+      ventilator.requestHold(phase);
+    }
+    notifyListeners();
+  }
+
   // Student actions.
 
   void editMode(VentMode mode) {
@@ -147,12 +157,12 @@ class VentilatorController extends ChangeNotifier {
   // Instructor actions.
 
   void setLung(LungParam param, double value) {
-    ventilator.lung = ventilator.lung.withValue(param, value.roundToDouble());
-    notifyListeners();
+    setLungTo(ventilator.lung.withValue(param, value.roundToDouble()));
   }
 
   /// Replaces the whole lung (from the instructor tablet).
   void setLungTo(Lung lung) {
+    if (this.lung.disconnected != lung.disconnected) _clearDisplay();
     ventilator.lung = lung;
     notifyListeners();
   }
