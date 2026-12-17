@@ -18,7 +18,16 @@ import 'sweep_trace.dart';
 /// EtCO2 numbers. Values come from [controller]; while the session is
 /// paused the traces stop and "PAUSED" is shown.
 class MonitorScreen extends StatefulWidget {
-  const MonitorScreen({super.key, required this.controller, required this.feed, this.browser, this.badge});
+  const MonitorScreen({
+    super.key,
+    required this.controller,
+    required this.feed,
+    this.browser,
+    this.badge,
+    this.embedded = false,
+    this.focus = false,
+  });
+  final bool embedded, focus;
 
   /// Small status shown next to the simulation label (e.g. link state).
   final Widget? badge;
@@ -126,13 +135,13 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   Widget build(BuildContext context) {
     final style = DisplayStyle.of(context);
     final transport = style?.transport ?? false;
-    final pulse = style?.pulse ?? false;
+    final pulse = (style?.pulse ?? false) || (widget.embedded && !transport);
     return ColoredBox(
       color: bgColor,
       child: SafeArea(
         child: Column(
           children: [
-            if (pulse)
+            if (pulse && !widget.embedded)
               ColoredBox(
                 color: panelColor,
                 child: Padding(
@@ -166,14 +175,14 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ),
               )
             else if (transport) ...[
-              ColoredBox(color: const Color(0xFF263239), child: _topBar()),
+              if (!widget.embedded) ColoredBox(color: const Color(0xFF263239), child: _topBar()),
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 164),
                   child: ListenableBuilder(listenable: _c, builder: (_, _) => _transportVitals()),
                 ),
               ),
-            ] else
+            ] else if (!widget.embedded)
               _topBar(),
             Expanded(
               flex: 4,
@@ -228,7 +237,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                         ),
                       ],
                     ),
-                  if ((transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
+                  if (!widget.focus && (transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
                     builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
@@ -236,7 +245,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ],
               ),
             ),
-            if (pulse)
+            if (widget.focus)
+              const SizedBox.shrink()
+            else if (pulse)
               ColoredBox(color: canvasColor, child: _controls())
             else if (transport)
               ColoredBox(color: const Color(0xFF263239), child: _controls())
@@ -333,11 +344,20 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   child: Row(
                     children: [
                       Expanded(
-                        child: _vital(
-                          strings.nibp,
-                          _cuff.busy ? strings.measuring : (_cuff.reading ?? strings.noValue),
-                          nibpColor,
-                        ),
+                        child: widget.embedded && !(DisplayStyle.of(context)?.pulse ?? false)
+                            ? ListenableBuilder(
+                                listenable: _c,
+                                builder: (_, _) => _vital(
+                                  strings.nibp,
+                                  '${_c.vitals[Vital.systolic].round()}/${_c.vitals[Vital.diastolic].round()}',
+                                  nibpColor,
+                                ),
+                              )
+                            : _vital(
+                                strings.nibp,
+                                _cuff.busy ? strings.measuring : (_cuff.reading ?? strings.noValue),
+                                nibpColor,
+                              ),
                       ),
                       if (_cuff.measuredAt != null)
                         Padding(

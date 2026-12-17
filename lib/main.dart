@@ -710,12 +710,7 @@ class _InstructorHomeState extends State<InstructorHome> {
     listenable: Listenable.merge([_room]),
     builder: (_, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _roomHeader(),
-        _deviceRow(LinkRole.monitor),
-        _deviceRow(LinkRole.ventilator),
-        if (_links[LinkRole.ventilator] case final VentilatorLink vent) _ventilator(vent),
-      ],
+      children: [_roomHeader(), _deviceRow(LinkRole.monitor), _deviceRow(LinkRole.ventilator)],
     ),
   );
 
@@ -752,38 +747,62 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   @override
   Widget build(BuildContext context) {
-    final main = LayoutBuilder(
-      builder: (context, bounds) {
-        final stacked = bounds.maxWidth < 980;
-        return ColoredBox(
-          color: canvasColor,
-          child: Flex(
-            direction: stacked ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser),
-              ),
-              SizedBox(
-                width: stacked ? null : 560,
-                height: stacked ? bounds.maxHeight * .64 : null,
-                child: SafeArea(
-                  left: stacked,
-                  top: !stacked,
-                  child: InstructorPanel(
-                    key: const Key('instructorPanel'),
-                    controller: _controller,
-                    feed: _feed,
-                    showMirror: false,
-                    devices: _devices(),
-                    onChangeRole: widget.onChangeRole,
-                  ),
+    final vent = _links[LinkRole.ventilator];
+    final main = InstructorPanel(
+      key: const Key('instructorPanel'),
+      controller: _controller,
+      feed: _feed,
+      showMirror: false,
+      devices: _devices(),
+      onChangeRole: widget.onChangeRole,
+      monitor: (focus) =>
+          MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser, embedded: true, focus: focus),
+      linkSummary: ListenableBuilder(
+        listenable: Listenable.merge(_links.values.toList()),
+        builder: (_, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final role in [LinkRole.monitor, LinkRole.ventilator]) ...[
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(left: 14, right: 6),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _links[role]?.deviceConnected == true
+                      ? ecgColor
+                      : _links.containsKey(role)
+                      ? simColor
+                      : dimColor,
                 ),
               ),
+              Text(
+                role == LinkRole.monitor ? strings.monitorShort : strings.roleVentilator,
+                style: const TextStyle(fontSize: 15),
+              ),
             ],
-          ),
-        );
-      },
+          ],
+        ),
+      ),
+      ventilation: vent is VentilatorLink ? _ventilator(vent) : null,
+      ventSummary: vent is VentilatorLink
+          ? ListenableBuilder(
+              listenable: vent,
+              builder: (_, _) {
+                final st = vent.status;
+                return Text(
+                  !vent.deviceConnected
+                      ? strings.linkLost
+                      : st == null
+                      ? strings.ventWaiting
+                      : st.standby
+                      ? strings.standby
+                      : '${strings.ventModeName(st.settings.mode)}     FiO2  ${st.settings[VentSetting.fio2].round()}%     PEEP  ${st.settings[VentSetting.peep].round()}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                );
+              },
+            )
+          : null,
     );
     if (_directRole case final role?) {
       return Stack(

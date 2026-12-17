@@ -46,6 +46,32 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('Focus, mirror and navigation preserve staged changes until Apply', (tester) async {
+    await _pumpInstructor(tester);
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump(_frame);
+    }
+
+    await tap('plus.heartRate');
+    await tap('nav.devices');
+    await tap('mirror');
+    await tap('nav.timeline');
+    await tap('nav.patient');
+    expect(tester.getCenter(find.byKey(const Key('plus.heartRate'))).dx, lessThan(683));
+    await tap('focus');
+    expect(find.byKey(const Key('nav.devices')), findsNothing);
+    expect(_text(tester, 'pending.heartRate'), '76');
+    await tap('focus.deterioration');
+    expect(_text(tester, 'current.heartRate'), '75');
+    await tap('focus');
+    expect(_text(tester, 'pending.heartRate'), '130');
+    await tap('over.0');
+    await tap('apply');
+    expect(_text(tester, 'current.heartRate'), '130');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Presets and numeric input stage together, then Undo restores the monitor', (tester) async {
     await _pumpInstructor(tester);
     Future<void> tap(String key) async {

@@ -33,6 +33,10 @@ class InstructorPanel extends StatefulWidget {
     this.onChangeRole,
     this.showMirror = true,
     this.devices,
+    this.monitor,
+    this.linkSummary,
+    this.ventSummary,
+    this.ventilation,
   });
 
   final PatientController controller;
@@ -52,14 +56,21 @@ class InstructorPanel extends StatefulWidget {
 
   /// Linked devices and their Connect buttons, shown under the header.
   final Widget? devices;
+  final Widget Function(bool focus)? monitor;
+  final Widget? linkSummary, ventSummary, ventilation;
 
   @override
   State<InstructorPanel> createState() => _InstructorPanelState();
 }
 
+enum _Page { patient, ventilator, scenario, devices, timeline }
+
 class _InstructorPanelState extends State<InstructorPanel> {
   final Map<Vital, double> _pending = {};
   bool _presets = false;
+  bool _focus = false, _left = false;
+  _Page _page = _Page.patient;
+  double _dragValue = 0;
   Vital? _editing;
   String _digits = '';
   Duration _over = const Duration(seconds: 30);
@@ -112,10 +123,10 @@ class _InstructorPanelState extends State<InstructorPanel> {
     setState(_resetPending);
   }
 
-  Widget _quickPanel() {
+  List<(String, String, VitalSigns)> get _states {
     final baseline = VitalSigns.initial();
     // Editable training examples, independent of the physiology engine.
-    final states = [
+    return [
       ('stable', strings.stable, baseline),
       (
         'deterioration',
@@ -154,6 +165,19 @@ class _InstructorPanelState extends State<InstructorPanel> {
         }),
       ),
     ];
+  }
+
+  void _stage(VitalSigns values) => setState(() {
+    for (final v in Vital.values) {
+      _pending[v] = values[v];
+    }
+    _presets = false;
+    _editing = null;
+    _page = _Page.patient;
+  });
+
+  Widget _quickPanel() {
+    final states = _states;
     final options = [
       ('brady', strings.brady, <Vital, double>{Vital.heartRate: 40}),
       ('tachy', strings.tachy, <Vital, double>{Vital.heartRate: 150}),
@@ -173,20 +197,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
               children: [
                 for (final (id, label, values) in states.skip(i).take(2))
                   Expanded(
-                    child: AppButton(
-                      label,
-                      () {
-                        setState(() {
-                          for (final v in Vital.values) {
-                            _pending[v] = values[v];
-                          }
-                          _presets = false;
-                        });
-                      },
-                      key: Key('preset.$id'),
-                      selected: true,
-                      minWidth: 0,
-                    ),
+                    child: AppButton(label, () => _stage(values), key: Key('preset.$id'), selected: true, minWidth: 0),
                   ),
               ],
             ),
@@ -201,6 +212,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
                       () {
                         setState(() {
                           _pending.addAll(values);
+                          _page = _Page.patient;
                           _presets = false;
                         });
                       },
@@ -210,7 +222,13 @@ class _InstructorPanelState extends State<InstructorPanel> {
                   ),
               ],
             ),
-          AppButton(strings.cancel, () => setState(() => _presets = false)),
+          AppButton(
+            strings.cancel,
+            () => setState(() {
+              _presets = false;
+              _page = _Page.patient;
+            }),
+          ),
         ],
       ),
     );
@@ -284,6 +302,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.monitor != null) return _workspace();
     return ListenableBuilder(
       listenable: _c,
       builder: (context, _) => Container(
@@ -370,36 +389,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
             else if (_noteAt == null) ...[
               if (_hasChanges) _preview(),
               _transitionRow(),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      strings.discardChanges,
-                      _hasChanges ? () => setState(_resetPending) : null,
-                      key: const Key('discard'),
-                      minWidth: 0,
-                    ),
-                  ),
-                  Expanded(
-                    child: AppButton(
-                      strings.undoTargets,
-                      _c.canUndo && !_hasChanges ? _undo : null,
-                      key: const Key('undo'),
-                      minWidth: 0,
-                    ),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: AppButton(
-                      strings.apply,
-                      _hasChanges ? _apply : null,
-                      key: const Key('apply'),
-                      primary: true,
-                      minWidth: 0,
-                    ),
-                  ),
-                ],
-              ),
+              _actions(),
               _sessionButtons(),
             ] else
               _noteEditor(),
@@ -408,6 +398,297 @@ class _InstructorPanelState extends State<InstructorPanel> {
       ),
     );
   }
+
+  void _open(_Page page) => setState(() {
+    _editing = null;
+    _presets = false;
+    _page = page;
+  });
+
+  Widget _workspace() => ColoredBox(
+    color: canvasColor,
+    child: SafeArea(
+      child: LayoutBuilder(
+        builder: (_, size) {
+          final stacked = size.maxWidth < 940 && size.maxHeight > size.maxWidth;
+          final compact = size.maxHeight < 550;
+          final monitor = widget.monitor!(_focus);
+          return ListenableBuilder(
+            listenable: _c,
+            builder: (_, _) => Column(
+              children: [
+                ColoredBox(
+                  color: panelColor,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                Text(
+                                  strings.brand,
+                                  style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: accentColor),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  strings.instructorTitle.toUpperCase(),
+                                  style: const TextStyle(letterSpacing: 1, fontWeight: FontWeight.w700, fontSize: 15),
+                                ),
+                                const SizedBox(width: 12),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                                  decoration: BoxDecoration(color: simColor, borderRadius: BorderRadius.circular(6)),
+                                  child: Text(
+                                    strings.simulationLabel,
+                                    style: const TextStyle(color: bgColor, fontWeight: FontWeight.w700, fontSize: 12),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Text(
+                                  formatClock(_c.elapsed),
+                                  key: const Key('clock'),
+                                  style: TextStyle(
+                                    fontSize: 23,
+                                    color: _c.paused ? simColor : respColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (!_focus && widget.linkSummary != null)
+                                  GestureDetector(onTap: () => _open(_Page.devices), child: widget.linkSummary),
+                              ],
+                            ),
+                          ),
+                        ),
+                        AppButton(
+                          _c.paused ? strings.resume : strings.pause,
+                          _c.togglePause,
+                          key: const Key('pause'),
+                          selected: _c.paused,
+                          minWidth: 0,
+                        ),
+                        AppButton(
+                          _focus ? strings.exitFocus : strings.focus,
+                          () => setState(() {
+                            _focus = !_focus;
+                            _page = _Page.patient;
+                            _editing = null;
+                            _presets = false;
+                          }),
+                          key: const Key('focus'),
+                          selected: _focus,
+                          minWidth: 0,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Flex(
+                    direction: stacked ? Axis.vertical : Axis.horizontal,
+                    textDirection: !stacked && _left ? TextDirection.rtl : TextDirection.ltr,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: stacked ? 35 : 53,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ClipRRect(borderRadius: BorderRadius.circular(12), child: monitor),
+                              ),
+                              if (_focus)
+                                Row(
+                                  children: [
+                                    for (final (id, label, value) in _states)
+                                      Expanded(
+                                        flex: id == 'deterioration' ? 3 : 2,
+                                        child: AppButton(
+                                          label,
+                                          () => _stage(value),
+                                          key: Key('focus.$id'),
+                                          minWidth: 0,
+                                        ),
+                                      ),
+                                  ],
+                                )
+                              else if (!compact) ...[
+                                if (widget.ventSummary != null)
+                                  Padding(padding: const EdgeInsets.all(6), child: widget.ventSummary),
+                                if (_page != _Page.timeline) SizedBox(height: 25, child: ClipRect(child: _lastEvent())),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        flex: stacked ? 65 : 47,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _pageContent()),
+                              if (_noteAt != null)
+                                _noteEditor()
+                              else if (_editing == null && !_presets && _page != _Page.scenario) ...[
+                                if (_hasChanges && !compact) _preview(),
+                                _transitionRow(),
+                                _actions(),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!_focus)
+                  ColoredBox(
+                    color: panelColor,
+                    child: Row(
+                      children: [
+                        for (final (page, name) in [
+                          (_Page.patient, strings.patient),
+                          (_Page.ventilator, strings.roleVentilator),
+                          (_Page.scenario, strings.scenario),
+                          (_Page.devices, strings.devicesTitle),
+                          (_Page.timeline, strings.timeline),
+                        ])
+                          Expanded(
+                            child: AppButton(
+                              name,
+                              () => _open(page),
+                              key: Key('nav.${page.name}'),
+                              minWidth: 0,
+                              selected: _page == page,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    ),
+  );
+
+  Widget _lastEvent() {
+    final latest = _c.patient.log.latest;
+    return Text(
+      latest == null ? strings.logEmpty : '${formatClock(latest.at)}    ${logText(latest)}',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(color: dimColor, fontSize: 14),
+    );
+  }
+
+  Widget _pageContent() {
+    if (_editing != null) return _keypad(_editing!);
+    if (_presets || _page == _Page.scenario) return _quickPanel();
+    switch (_page) {
+      case _Page.devices:
+        return SingleChildScrollView(
+          child: Column(
+            children: [
+              ?widget.devices,
+              AppButton(
+                strings.mirror,
+                () => setState(() => _left = !_left),
+                key: const Key('mirror'),
+                selected: _left,
+              ),
+            ],
+          ),
+        );
+      case _Page.ventilator:
+        return SingleChildScrollView(
+          child:
+              widget.ventilation ??
+              Column(
+                children: [Text(strings.linkNotConnected), AppButton(strings.connect, () => _open(_Page.devices))],
+              ),
+        );
+      case _Page.timeline:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(strings.sessionLog, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            Expanded(child: _log()),
+            if (_noteAt == null) _sessionButtons(),
+          ],
+        );
+      case _Page.patient:
+        return SingleChildScrollView(
+          key: const Key('instructorScroll'),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 106,
+                    child: Text(strings.patient, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  ),
+                  SizedBox(
+                    width: 52,
+                    child: Text(
+                      strings.currentValue,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: dimColor, fontSize: 14),
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(strings.targetValue, style: const TextStyle(color: dimColor, fontSize: 14)),
+                  const SizedBox(width: 8),
+                ],
+              ),
+              for (final v in Vital.values) _vitalRow(v),
+              if (!_focus && _noteAt == null) _sessionButtons(),
+            ],
+          ),
+        );
+    }
+  }
+
+  Widget _actions() => Row(
+    children: [
+      Expanded(
+        child: AppButton(
+          strings.discardChanges,
+          _hasChanges ? () => setState(_resetPending) : null,
+          key: const Key('discard'),
+          minWidth: 0,
+        ),
+      ),
+      Expanded(
+        child: AppButton(
+          strings.undoTargets,
+          _c.canUndo && !_hasChanges ? _undo : null,
+          key: const Key('undo'),
+          minWidth: 0,
+        ),
+      ),
+      Expanded(
+        flex: 2,
+        child: AppButton(
+          widget.monitor != null && _hasChanges
+              ? '${strings.apply} (${Vital.values.where(_changed).length})'
+              : strings.apply,
+          _hasChanges ? _apply : null,
+          key: const Key('apply'),
+          primary: true,
+          minWidth: 0,
+        ),
+      ),
+    ],
+  );
 
   Widget _header() {
     return Row(
@@ -454,7 +735,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
       Vital.etco2 => co2Color,
       Vital.respRate => respColor,
     };
-    return Row(
+    final row = Row(
       children: [
         SizedBox(
           width: 100,
@@ -519,6 +800,11 @@ class _InstructorPanelState extends State<InstructorPanel> {
         ),
         GestureDetector(
           key: Key('edit.${vital.name}'),
+          onVerticalDragStart: (_) => _dragValue = pending,
+          onVerticalDragUpdate: (d) {
+            _dragValue = vital.clamp(_dragValue - d.delta.dy / 4);
+            _setPending(vital, _dragValue.roundToDouble());
+          },
           onTap: _noteAt != null
               ? null
               : () => setState(() {
@@ -542,6 +828,17 @@ class _InstructorPanelState extends State<InstructorPanel> {
           ),
         ),
       ],
+    );
+    if (widget.monitor == null) return row;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: changed ? const Color(0xFF163049) : panelColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: changed ? accentColor : borderColor, width: 1.5),
+      ),
+      child: row,
     );
   }
 

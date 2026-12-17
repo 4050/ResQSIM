@@ -44,6 +44,10 @@ Future<void> _start(WidgetTester tester, _Rig rig, String role) async {
   await tester.pump(_frame);
   await tester.tap(find.byKey(Key('role.$role')));
   await tester.pump(_frame);
+  if (role == 'instructor') {
+    await tester.tap(find.byKey(const Key('nav.devices')));
+    await tester.pump(_frame);
+  }
 }
 
 Future<void> _openPanel(WidgetTester tester) async {
@@ -136,6 +140,8 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ResQSimApp(link: factories));
     await tester.tap(find.byKey(const Key('role.instructor')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('nav.devices')));
     await tester.pump(_frame);
     await tester.tap(find.byKey(const Key('openRoom')));
     await tester.pump(_frame);
@@ -336,6 +342,8 @@ void main() {
     await tester.pump(_frame);
     await tester.tap(find.byKey(const Key('role.instructor')));
     await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('nav.devices')));
+    await tester.pump(_frame);
     await tester.tap(find.byKey(const Key('connect.monitor')));
     await tester.pump(_frame);
     expect(_text(tester, 'linkStatus.monitor'), strings.pairingUnsupported);
@@ -373,6 +381,8 @@ void main() {
     await tester.pump(_frame);
     expect(_text(tester, 'linkStatus.ventilator'), strings.linkConnected);
     expect(_text(tester, 'linkStatus.monitor'), strings.linkNotConnected);
+    await tester.tap(find.byKey(const Key('nav.ventilator')));
+    await tester.pump(_frame);
     expect(_text(tester, 'vent.settings'), strings.ventWaiting);
     expect(received.whereType<LungMessage>().last.lung, Lung.initial());
 
@@ -393,6 +403,8 @@ void main() {
     expect(received.whereType<LungMessage>().last.lung.compliance, Lung.initial().compliance + 1);
 
     rig.myEnd.setLinkUp(false);
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('nav.devices')));
     await tester.pump(_frame);
     expect(find.byKey(const Key('reconnect.ventilator')), findsOneWidget);
     await _finish(tester);
