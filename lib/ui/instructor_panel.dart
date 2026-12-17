@@ -1362,6 +1362,8 @@ class _VerticalScale extends StatelessWidget {
       return Semantics(
         label: strings.vitalName(vital),
         value: '${value.round()}',
+        increasedValue: '${vital.clamp(value + vital.step).round()}',
+        decreasedValue: '${vital.clamp(value - vital.step).round()}',
         onIncrease: () => onChanged(vital.clamp(value + vital.step)),
         onDecrease: () => onChanged(vital.clamp(value - vital.step)),
         child: GestureDetector(
