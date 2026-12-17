@@ -22,6 +22,13 @@ class MonitorFeed {
   final SweepBuffer pleth;
   final SweepBuffer co2;
   double _carry = 0;
+  LimbLead get lead => _gen.lead;
+  set lead(LimbLead value) {
+    if (value == lead) return;
+    _gen.lead = value;
+    ecg.clear();
+  }
+
   double ecgGain = 1;
   void setSweep(int seconds) {
     for (final channel in [ecg, pleth, co2]) {

@@ -322,19 +322,21 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
           builder: (context, _) => Column(
             children: [
               if (transport) ColoredBox(color: const Color(0xFF17415B), child: _topBar()) else _topBar(),
-              if (transport) ...[
-                _toolbar(),
-                if (_c.pressureAlarm || _c.volumeAlarm)
-                  Container(
-                    color: const Color(0xFF982D24),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.all(6),
-                    child: Text(
-                      [if (_c.pressureAlarm) strings.highPeak, if (_c.volumeAlarm) strings.lowVte].join('   ·   '),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
+              if (transport) ...[_toolbar(), if (_page == _Page.controls && !_c.standby && !_stopRequested) _holds()],
+              if (!_c.standby && (_c.lung.leak > 0 || transport && (_c.pressureAlarm || _c.volumeAlarm)))
+                Container(
+                  color: const Color(0xFF982D24),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.all(6),
+                  child: Text(
+                    [
+                      if (_c.lung.disconnected) strings.openCircuit else if (_c.lung.leak > 0) strings.circuitLeak,
+                      if (transport && _c.pressureAlarm) strings.highPeak,
+                      if (transport && _c.volumeAlarm) strings.lowVte,
+                    ].join('   ·   '),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-              ],
+                ),
               Expanded(
                 child: Stack(
                   fit: StackFit.expand,
@@ -375,6 +377,35 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
           ),
         ),
       ),
+    );
+  }
+
+  Widget _holds() {
+    final engine = _c.ventilator;
+    return Row(
+      children: [
+        for (final phase in BreathHold.values)
+          Expanded(
+            child: AppButton(
+              phase == BreathHold.inspiration ? strings.inspHold : strings.expHold,
+              _c.paused || _c.lung.leak > 0 || engine.holding && engine.requested != phase
+                  ? null
+                  : () => _c.hold(phase),
+              key: Key('hold.${phase.name}'),
+              selected: engine.requested == phase,
+              minWidth: 0,
+            ),
+          ),
+        if (engine.requested != null)
+          Expanded(
+            child: Text(
+              engine.holding && engine.holdPressure != null
+                  ? '${strings.holdActive} · ${engine.holdPressure!.toStringAsFixed(1)} cmH2O'
+                  : strings.holdPending,
+              textAlign: TextAlign.center,
+            ),
+          ),
+      ],
     );
   }
 
@@ -511,7 +542,8 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                   AppButton('+', () => _c.adjustLimit(pressure, 1), key: Key('limit.plus.$pressure'), minWidth: 62),
                 ],
               ),
-            if (!_c.pressureAlarm && !_c.volumeAlarm && !_c.standby && _c.measurements != null) Text(strings.noAlarms),
+            if (_c.lung.leak == 0 && !_c.pressureAlarm && !_c.volumeAlarm && !_c.standby && _c.measurements != null)
+              Text(strings.noAlarms),
           ],
         ),
       ),
@@ -912,8 +944,18 @@ class LungControls extends StatelessWidget {
   final bool compact;
 
   @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final p in LungParam.values) _row(p)]);
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final p in LungParam.values) _row(p),
+      AppButton(
+        lung.disconnected ? strings.connectCircuit : strings.disconnectCircuit,
+        () => onChanged(LungParam.leak, lung.disconnected ? 0 : 100),
+        key: const Key('lung.disconnect'),
+        selected: lung.disconnected,
+      ),
+    ],
+  );
 
   Widget _row(LungParam p) {
     final value = lung[p];

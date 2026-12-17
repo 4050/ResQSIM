@@ -85,6 +85,18 @@ abstract class AppStrings {
   String get sensorOff;
   String get ecgSensor;
   String get nibpAuto;
+  String get disconnectCircuit;
+  String get connectCircuit;
+  String get openCircuit;
+  String get circuitLeak;
+  String get inspHold;
+  String get expHold;
+  String get holdPending;
+  String get holdActive;
+  String get leadSelect;
+  String get lowSat;
+  String get lowHr;
+  String get highHr;
   String get ventStyle;
   String get brand;
   String get currentValue;
@@ -266,6 +278,18 @@ abstract class AppStrings {
     'sensorOff': sensorOff,
     'ecgSensor': ecgSensor,
     'nibpAuto': nibpAuto,
+    'disconnectCircuit': disconnectCircuit,
+    'connectCircuit': connectCircuit,
+    'openCircuit': openCircuit,
+    'circuitLeak': circuitLeak,
+    'inspHold': inspHold,
+    'expHold': expHold,
+    'holdPending': holdPending,
+    'holdActive': holdActive,
+    'leadSelect': leadSelect,
+    'lowSat': lowSat,
+    'lowHr': lowHr,
+    'highHr': highHr,
     'ventStyle': ventStyle,
     'brand': brand,
     'currentValue': currentValue,
@@ -506,6 +530,30 @@ class EnStrings extends AppStrings {
   @override
   String get nibpAuto => 'Auto NIBP';
   @override
+  String get disconnectCircuit => 'Disconnect circuit';
+  @override
+  String get connectCircuit => 'Restore circuit';
+  @override
+  String get openCircuit => 'Circuit disconnected';
+  @override
+  String get circuitLeak => 'Circuit leak';
+  @override
+  String get inspHold => 'Insp. hold';
+  @override
+  String get expHold => 'Exp. hold';
+  @override
+  String get holdPending => 'Queued';
+  @override
+  String get holdActive => 'Hold';
+  @override
+  String get leadSelect => 'ECG lead';
+  @override
+  String get lowSat => 'Low SpO2';
+  @override
+  String get lowHr => 'Low HR';
+  @override
+  String get highHr => 'High HR';
+  @override
   String get ventStyle => 'HAMILTON-T1 style';
   @override
   String get brand => 'ResQSim';
@@ -721,6 +769,7 @@ class EnStrings extends AppStrings {
   String lungParamName(LungParam param) => switch (param) {
     LungParam.compliance => 'Compliance mL/cmH2O',
     LungParam.resistance => 'Resistance cmH2O/(L/s)',
+    LungParam.leak => 'Circuit leak %',
   };
   @override
   String timeConstant(String seconds) => 'Time constant R x C = $seconds s';

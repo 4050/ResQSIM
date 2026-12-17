@@ -180,3 +180,17 @@ Sensors toggles ECG, SpO2 and capnography locally. Choose a 3, 6 or 12 second
 sweep window and ECG gain. Start NIBP simulates an eight-second measurement
 and holds the last result. Auto repeats one, three or five simulation minutes
 after the previous measurement. Instructor pause freezes the measurement.
+
+### Circuit exercises and limb leads
+
+On the transport ventilator, tap an inspiratory or expiratory hold once
+to queue a two-second hold at the end of that phase. Tap again to cancel.
+The instructor can reduce delivered flow or pressure with the circuit leak
+control. This simplified fault scales delivery by the remaining fraction.
+A full disconnect stops delivery and clears stale measurements. Restore
+starts a fresh cycle. Holds are unavailable during leaks or standby.
+
+In Sensors, choose a simulated limb lead (I, II or III) and adjust the
+visual heart rate and SpO2 limits. Lead amplitudes use illustrative
+projections of a synthetic sinus beat. No diagnostic interpretation is
+intended. Alarm defaults are editable simulation examples.
