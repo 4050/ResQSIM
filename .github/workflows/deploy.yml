@@ -42,6 +42,14 @@ jobs:
           grep -o 'url:"[^"]*"' build/web/sw.js | sed 's/url:"//;s/"$//' \
             | (cd build/web && xargs du -cb) | tail -1 | awk '{printf "%.1f MB uncompressed\n", $1/1048576}' >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Save the web build before hosting
+        uses: actions/upload-artifact@v4
+        with:
+          name: resqsim-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/web/
+          if-no-files-found: error
+          retention-days: 7
+
       # Deploy to Netlify (free). Needs repository secrets NETLIFY_AUTH_TOKEN
       # and NETLIFY_SITE_ID, see README. main goes to the production URL; a
       # pull request gets its own preview URL, so it can be tried on iPads

@@ -2,6 +2,9 @@
 
 class Browser {
   bool transportStyle = false;
+  bool? _vent;
+  bool get ventTransport => _vent ?? transportStyle;
+  set ventTransport(bool value) => _vent = value;
   bool _sound = false;
 
   bool get soundEnabled => _sound;

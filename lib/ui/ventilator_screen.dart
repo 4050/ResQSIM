@@ -16,6 +16,7 @@ import 'display_style.dart';
 import 'sweep_trace.dart';
 import 'tap_counter.dart';
 import 'ventilator_controller.dart';
+import 'vent_loops.dart';
 
 /// Ventilator role: the ventilator fills the screen and the instructor's
 /// lung panel is hidden. A triple tap in the top-right corner opens it.
@@ -278,11 +279,16 @@ class VentilatorScreen extends StatefulWidget {
   State<VentilatorScreen> createState() => _VentilatorScreenState();
 }
 
+enum _Page { controls, monitoring, loops, alarms, modes }
+
 class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerProviderStateMixin {
   late final Browser _browser = widget.browser ?? Browser();
   late final Ticker _ticker;
   Duration _last = Duration.zero;
 
+  _Page _page = _Page.controls;
+  bool _stopRequested = false;
+  double _drag = 0;
   VentilatorController get _c => widget.controller;
 
   @override
@@ -307,7 +313,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
-    final transport = DisplayStyle.of(context)?.transport ?? false;
+    final transport = DisplayStyle.of(context)?.ventTransport ?? false;
     return ColoredBox(
       color: transport ? const Color(0xFF061724) : bgColor,
       child: SafeArea(
@@ -316,11 +322,25 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
           builder: (context, _) => Column(
             children: [
               if (transport) ColoredBox(color: const Color(0xFF17415B), child: _topBar()) else _topBar(),
+              if (transport) ...[
+                _toolbar(),
+                if (_c.pressureAlarm || _c.volumeAlarm)
+                  Container(
+                    color: const Color(0xFF982D24),
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.all(6),
+                    child: Text(
+                      [if (_c.pressureAlarm) strings.highPeak, if (_c.volumeAlarm) strings.lowVte].join('   ·   '),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+              ],
               Expanded(
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
                     if (transport)
-                      _transportCharts()
+                      _pageBody()
                     else
                       Row(
                         children: [
@@ -356,6 +376,174 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
         ),
       ),
     );
+  }
+
+  Widget _toolbar() => Row(
+    children: [
+      for (final (page, title) in [
+        (_Page.controls, strings.ventControls),
+        (_Page.monitoring, strings.ventMonitoring),
+        (_Page.loops, strings.ventLoops),
+        (_Page.alarms, strings.ventAlarms),
+        (_Page.modes, strings.ventModes),
+      ])
+        Expanded(
+          child: AppButton(
+            title,
+            () => setState(() {
+              _page = page;
+              _stopRequested = false;
+            }),
+            selected: _page == page,
+            key: Key('vent.page.${page.name}'),
+            minWidth: 0,
+          ),
+        ),
+      Expanded(
+        child: AppButton(
+          strings.standby,
+          () => setState(() {
+            _stopRequested = !_c.standby && !_stopRequested;
+            _page = _Page.controls;
+          }),
+          key: const Key('vent.standby'),
+          selected: _c.standby || _stopRequested,
+          minWidth: 0,
+        ),
+      ),
+    ],
+  );
+
+  Widget _pageBody() {
+    if (_stopRequested && !_c.standby) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(strings.stopVent, style: const TextStyle(fontSize: 24)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppButton(strings.cancel, () => setState(() => _stopRequested = false)),
+                AppButton(strings.confirm, () {
+                  _c.setStandby(true);
+                  setState(() => _stopRequested = false);
+                }, key: const Key('vent.stopConfirm')),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+    if (_c.standby && _page != _Page.alarms && _page != _Page.modes) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(strings.standby, style: const TextStyle(fontSize: 32, color: simColor)),
+            AppButton(
+              strings.startVent,
+              _c.hasDraft
+                  ? null
+                  : () {
+                      _c.setStandby(false);
+                      setState(() {
+                        _page = _Page.controls;
+                        _stopRequested = false;
+                      });
+                    },
+              key: const Key('vent.start'),
+              primary: true,
+            ),
+          ],
+        ),
+      );
+    }
+    return switch (_page) {
+      _Page.controls => _transportCharts(),
+      _Page.loops => VentLoops(_c.lastLoop),
+      _Page.monitoring => GridView.count(
+        crossAxisCount: 3,
+        childAspectRatio: 2.3,
+        padding: const EdgeInsets.all(12),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        children: [
+          for (final r in VentReading.values)
+            ColoredBox(
+              color: panelColor,
+              child: Column(
+                children: [
+                  Text(strings.ventReadingName(r), style: const TextStyle(color: dimColor)),
+                  Expanded(
+                    child: FittedBox(
+                      child: Text(
+                        _readingText(r, _c.measurements),
+                        key: Key('vent.reading.${r.name}'),
+                        style: TextStyle(color: _readingColor(r), fontWeight: FontWeight.w700, fontSize: 42),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+      _Page.alarms => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final pressure in [true, false])
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(width: 200, child: Text(pressure ? strings.highPeak : strings.lowVte)),
+                  AppButton('−', () => _c.adjustLimit(pressure, -1), key: Key('limit.minus.$pressure'), minWidth: 62),
+                  SizedBox(
+                    width: 96,
+                    child: Text(
+                      '${pressure ? _c.highPressure : _c.lowVolume}',
+                      key: Key('limit.$pressure'),
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontSize: 26),
+                    ),
+                  ),
+                  AppButton('+', () => _c.adjustLimit(pressure, 1), key: Key('limit.plus.$pressure'), minWidth: 62),
+                ],
+              ),
+            if (!_c.pressureAlarm && !_c.volumeAlarm && !_c.standby && _c.measurements != null) Text(strings.noAlarms),
+          ],
+        ),
+      ),
+      _Page.modes => Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${strings.ventActive} · ${strings.ventModeName(_c.active.mode)}',
+              style: const TextStyle(fontSize: 24),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (final m in VentMode.values)
+                  AppButton(
+                    strings.ventModeName(m),
+                    () => _c.editMode(m),
+                    selected: _c.draft.mode == m,
+                    key: Key('mode.pick.${m.name}'),
+                  ),
+              ],
+            ),
+            if (_c.hasDraft)
+              Text(
+                '${strings.ventDraft} · ${strings.ventModeName(_c.draft.mode)}',
+                style: const TextStyle(color: simColor),
+              ),
+          ],
+        ),
+      ),
+    };
   }
 
   Widget _topBar() {
@@ -525,21 +713,33 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             fit: BoxFit.scaleDown,
             child: Text(strings.ventSettingName(s), style: const TextStyle(fontSize: 15)),
           ),
-          Container(
-            height: 66,
-            width: 66,
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: canvasColor,
-              border: Border.all(color: tint, width: 3),
-            ),
-            padding: const EdgeInsets.all(8),
-            child: FittedBox(
-              child: Text(
-                formatSetting(s, value),
-                key: Key('vent.setting.${s.name}'),
-                style: TextStyle(color: tint, fontWeight: FontWeight.w700, fontSize: 26),
+          GestureDetector(
+            key: Key('dial.${s.name}'),
+            onVerticalDragStart: (_) => _drag = 0,
+            onVerticalDragUpdate: (event) {
+              _drag -= event.delta.dy;
+              final steps = (_drag / 8).truncate();
+              if (steps != 0) {
+                _drag -= steps * 8;
+                _c.editSetting(s, steps);
+              }
+            },
+            child: Container(
+              height: 66,
+              width: 66,
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: canvasColor,
+                border: Border.all(color: tint, width: 3),
+              ),
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                child: Text(
+                  formatSetting(s, value),
+                  key: Key('vent.setting.${s.name}'),
+                  style: TextStyle(color: tint, fontWeight: FontWeight.w700, fontSize: 26),
+                ),
               ),
             ),
           ),

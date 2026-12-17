@@ -82,6 +82,7 @@ class RoleHome extends StatefulWidget {
 
 class _RoleHomeState extends State<RoleHome> {
   late final _preferences = widget.browser ?? Browser();
+  late bool _ventTransport = _preferences.ventTransport;
   late bool _transport = _preferences.transportStyle;
   AppRole? _role;
   String? _invitation;
@@ -100,7 +101,14 @@ class _RoleHomeState extends State<RoleHome> {
   Widget build(BuildContext context) {
     return DisplayStyle(
       transport: _transport,
+      ventTransport: _ventTransport,
+      selectVent: (value) {
+        _preferences.ventTransport = value;
+        setState(() => _ventTransport = value);
+      },
       select: (value) {
+        // Persist the inherited legacy choice before changing the monitor.
+        _preferences.ventTransport = _ventTransport;
         _preferences.transportStyle = value;
         setState(() => _transport = value);
       },
@@ -682,11 +690,15 @@ class _InstructorHomeState extends State<InstructorHome> {
         children: [
           LungControls(lung: vent.lung, onChanged: vent.setLung, compact: true),
           Text(
-            st == null ? strings.ventWaiting : ventSettingsSummary(st.settings),
+            st == null
+                ? strings.ventWaiting
+                : st.standby
+                ? strings.standby
+                : ventSettingsSummary(st.settings),
             key: const Key('vent.settings'),
             style: const TextStyle(color: dimColor, fontSize: 13),
           ),
-          if (st != null)
+          if (st != null && !st.standby)
             Text(
               ventReadingsSummary(st.settings, st.measurements),
               key: const Key('vent.readings'),

@@ -135,8 +135,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): English descriptions, one branch per fea
 
 ### Display styles
 
-Choose **Classic** or **Transport** before selecting a role. Each browser
-stores its own choice. Select Transport on the instructor tablet as well
+Choose the monitor and ventilator layouts independently before selecting a role. Each browser
+stores its own choice. Select the corpuls3 style on the instructor tablet as well
 to see the matching monitor layout. The transport views take layout cues
 from corpuls3 and HAMILTON-T1. They are simulation interfaces with the
 same controls and patient model as Classic, intended for training only.
@@ -160,3 +160,23 @@ signs. Review the targets, select a duration and press Apply. Discard clears
 unapplied changes. Undo reverses the last applied group while keeping the
 clock, notes and earlier transitions running. Starting a new session clears
 undo history. Presets change numeric targets only and do not model rhythms.
+
+### Transport ventilator
+
+Drag the circular settings vertically or use the step buttons. Confirm applies
+a draft for the next breath. Monitoring expands the readings. Loops shows
+pressure–volume and flow–volume from the last complete simulated cycle.
+Alarms adjusts visual high peak pressure and low exhaled volume limits.
+These teaching thresholds are evaluated at breath completion only.
+Standby clears the current breath while preserving settings and lung state.
+The instructor's session pause remains independent.
+
+GitHub Actions retains a web build for seven days before attempting deployment.
+Serve the extracted files over HTTPS for tablet camera support.
+
+### Transport monitor
+
+Sensors toggles ECG, SpO2 and capnography locally. Choose a 3, 6 or 12 second
+sweep window and ECG gain. Start NIBP simulates an eight-second measurement
+and holds the last result. Auto repeats one, three or five simulation minutes
+after the previous measurement. Instructor pause freezes the measurement.

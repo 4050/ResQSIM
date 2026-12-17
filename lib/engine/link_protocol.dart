@@ -162,9 +162,10 @@ class LungMessage extends LinkMessage {
 /// Ventilator -> instructor: the settings in use and the last breath's
 /// measurements (null before the first complete breath).
 class VentStatusMessage extends LinkMessage {
-  const VentStatusMessage({required this.seq, required this.settings, this.measurements});
+  const VentStatusMessage({required this.seq, required this.settings, this.standby = false, this.measurements});
 
   final int seq;
+  final bool standby;
   final VentSettings settings;
   final BreathMeasurements? measurements;
 
@@ -173,6 +174,7 @@ class VentStatusMessage extends LinkMessage {
     final m = measurements;
     return {
       'type': 'vent',
+      if (standby) 'standby': true,
       'seq': seq,
       'mode': settings.mode.name,
       'settings': {for (final s in VentSetting.values) s.name: settings[s]},
@@ -218,7 +220,12 @@ class VentStatusMessage extends LinkMessage {
     } else if (m != null) {
       throw const FormatException('vent.measured is not an object');
     }
-    return VentStatusMessage(seq: _int(j, 'seq'), settings: settings, measurements: measured);
+    return VentStatusMessage(
+      seq: _int(j, 'seq'),
+      standby: j['standby'] == true,
+      settings: settings,
+      measurements: measured,
+    );
   }
 }
 

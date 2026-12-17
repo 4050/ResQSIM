@@ -7,6 +7,7 @@ import '../engine/patient.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import 'controls.dart';
+import 'cuff.dart';
 import 'display_style.dart';
 import 'monitor_feed.dart';
 import 'patient_source.dart';
@@ -45,12 +46,22 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   Timer? _statusTimer;
   Timer? _beatTimer;
 
+  final _cuff = Cuff();
+  bool _settings = false;
+  final _off = <Color>{};
+  @override
+  void didUpdateWidget(MonitorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) _cuff.reset();
+  }
+
   PatientSource get _c => widget.controller;
 
   @override
   void initState() {
     super.initState();
     widget.feed.onBeat = () {
+      if (_off.contains(ecgColor)) return;
       _beat.value = true;
       _browser.beep();
       _beatTimer?.cancel();
@@ -69,7 +80,10 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
 
     _c.advance(Duration(microseconds: (dt * 1e6).round()));
-    if (!_c.paused) widget.feed.generate(dt, _c.vitals);
+    if (!_c.paused) {
+      widget.feed.generate(dt, _c.vitals);
+      if (_cuff.update(_c.elapsed, _c.vitals)) setState(() {});
+    }
 
     _frames++;
     if (elapsed - _fpsWindowStart >= const Duration(seconds: 1)) {
@@ -126,7 +140,11 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                               decoration: const BoxDecoration(
                                 border: Border(bottom: BorderSide(color: borderColor)),
                               ),
-                              child: SweepTrace(buffer: buffer, label: label, color: color),
+                              child: _off.contains(color)
+                                  ? Center(
+                                      child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
+                                    )
+                                  : SweepTrace(buffer: buffer, label: label, color: color),
                             ),
                           ),
                       ],
@@ -155,6 +173,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                         ),
                       ],
                     ),
+                  if (transport && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
                     builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
@@ -215,7 +234,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
         for (final (label, value, color, flex) in [
           (strings.heartRate, r(Vital.heartRate), ecgColor, 3),
           (strings.spo2, r(Vital.spo2), plethColor, 3),
-          (strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor, 5),
+          (strings.nibp, _cuff.busy ? strings.measuring : (_cuff.reading ?? strings.noValue), nibpColor, 5),
           (strings.etco2, r(Vital.etco2), co2Color, 3),
           (strings.respRate, r(Vital.respRate), respColor, 2),
         ])
@@ -227,7 +246,12 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 color: const Color(0xFF0C1215),
                 border: Border(top: BorderSide(color: color, width: 3)),
               ),
-              child: _vital(label, value, color, heart: color == ecgColor),
+              child: _vital(
+                label,
+                _off.contains(color == respColor ? co2Color : color) ? strings.noValue : value,
+                color,
+                heart: color == ecgColor,
+              ),
             ),
           ),
       ],
@@ -301,12 +325,111 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     );
   }
 
+  Widget _sensorPanel() => ColoredBox(
+    color: panelColor,
+    child: SingleChildScrollView(
+      child: Column(
+        children: [
+          Row(
+            children: [
+              for (final (label, color, buffer) in [
+                (strings.ecgSensor, ecgColor, widget.feed.ecg),
+                (strings.spo2, plethColor, widget.feed.pleth),
+                (strings.etco2, co2Color, widget.feed.co2),
+              ])
+                Expanded(
+                  child: AppButton(
+                    label,
+                    () => setState(() {
+                      if (!_off.remove(color)) {
+                        _off.add(color);
+                      } else {
+                        buffer.clear();
+                      }
+                    }),
+                    selected: !_off.contains(color),
+                    key: Key('sensor.$label'),
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(child: Text(strings.sweep)),
+              for (final seconds in [3, 6, 12])
+                Expanded(
+                  child: AppButton(
+                    strings.duration(Duration(seconds: seconds)),
+                    () => setState(() => widget.feed.setSweep(seconds)),
+                    key: Key('sweep.$seconds'),
+                    selected: widget.feed.ecg.length == widget.feed.sampleRate * seconds,
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(child: Text(strings.gain)),
+              for (final gain in [.5, 1.0, 2.0])
+                Expanded(
+                  child: AppButton(
+                    '$gain×',
+                    () => setState(() {
+                      widget.feed.ecgGain = gain;
+                      widget.feed.ecg.clear();
+                    }),
+                    selected: widget.feed.ecgGain == gain,
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(child: Text(strings.nibpAuto)),
+              for (final minutes in [0, 1, 3, 5])
+                Expanded(
+                  child: AppButton(
+                    minutes == 0 ? strings.manualBp : strings.duration(Duration(minutes: minutes)),
+                    () => setState(() => _cuff.minutes = minutes),
+                    selected: _cuff.minutes == minutes,
+                    minWidth: 0,
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _controls() {
     return Padding(
       padding: const EdgeInsets.all(8),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
+          if (DisplayStyle.of(context)?.transport ?? false) ...[
+            Expanded(
+              child: AppButton(
+                strings.sensors,
+                () => setState(() => _settings = !_settings),
+                key: const Key('sensors'),
+                selected: _settings,
+                minWidth: 0,
+              ),
+            ),
+            Expanded(
+              child: AppButton(
+                _cuff.busy ? strings.measuring : strings.measureBp,
+                _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                key: const Key('measureBp'),
+                minWidth: 0,
+              ),
+            ),
+          ],
           Flexible(
             child: AppButton(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
               setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound());

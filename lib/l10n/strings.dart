@@ -60,6 +60,31 @@ abstract class AppStrings {
   String get classic;
   String get transport;
   String get monitorStyle;
+  String get ventControls;
+  String get ventModes;
+  String get ventAlarms;
+  String get ventMonitoring;
+  String get ventLoops;
+  String get standby;
+  String get startVent;
+  String get stopVent;
+  String get highPeak;
+  String get lowVte;
+  String get pvLoop;
+  String get fvLoop;
+  String get awaitBreath;
+  String get ventActive;
+  String get ventDraft;
+  String get noAlarms;
+  String get measureBp;
+  String get measuring;
+  String get manualBp;
+  String get sensors;
+  String get sweep;
+  String get gain;
+  String get sensorOff;
+  String get ecgSensor;
+  String get nibpAuto;
   String get ventStyle;
   String get brand;
   String get currentValue;
@@ -216,6 +241,31 @@ abstract class AppStrings {
     'classic': classic,
     'transport': transport,
     'monitorStyle': monitorStyle,
+    'ventControls': ventControls,
+    'ventModes': ventModes,
+    'ventAlarms': ventAlarms,
+    'ventMonitoring': ventMonitoring,
+    'ventLoops': ventLoops,
+    'standby': standby,
+    'startVent': startVent,
+    'stopVent': stopVent,
+    'highPeak': highPeak,
+    'lowVte': lowVte,
+    'pvLoop': pvLoop,
+    'fvLoop': fvLoop,
+    'awaitBreath': awaitBreath,
+    'ventActive': ventActive,
+    'ventDraft': ventDraft,
+    'noAlarms': noAlarms,
+    'measureBp': measureBp,
+    'measuring': measuring,
+    'manualBp': manualBp,
+    'sensors': sensors,
+    'sweep': sweep,
+    'gain': gain,
+    'sensorOff': sensorOff,
+    'ecgSensor': ecgSensor,
+    'nibpAuto': nibpAuto,
     'ventStyle': ventStyle,
     'brand': brand,
     'currentValue': currentValue,
@@ -405,6 +455,56 @@ class EnStrings extends AppStrings {
   String get transport => 'Transport';
   @override
   String get monitorStyle => 'corpuls3 style';
+  @override
+  String get ventControls => 'Controls';
+  @override
+  String get ventModes => 'Modes';
+  @override
+  String get ventAlarms => 'Alarms';
+  @override
+  String get ventMonitoring => 'Monitoring';
+  @override
+  String get ventLoops => 'Loops';
+  @override
+  String get standby => 'Standby';
+  @override
+  String get startVent => 'Start ventilation';
+  @override
+  String get stopVent => 'Stop ventilation?';
+  @override
+  String get highPeak => 'High Ppeak · cmH2O';
+  @override
+  String get lowVte => 'Low Vte · mL';
+  @override
+  String get pvLoop => 'Pressure (cmH2O) / Volume (mL)';
+  @override
+  String get fvLoop => 'Volume (mL) / Flow (L/min)';
+  @override
+  String get awaitBreath => 'Waiting for a complete breath';
+  @override
+  String get ventActive => 'Active';
+  @override
+  String get ventDraft => 'Pending';
+  @override
+  String get noAlarms => 'No active alarms';
+  @override
+  String get measureBp => 'Start NIBP';
+  @override
+  String get measuring => 'Measuring…';
+  @override
+  String get manualBp => 'Manual';
+  @override
+  String get sensors => 'Sensors';
+  @override
+  String get sweep => 'Sweep';
+  @override
+  String get gain => 'ECG gain';
+  @override
+  String get sensorOff => 'Sensor off';
+  @override
+  String get ecgSensor => 'ECG';
+  @override
+  String get nibpAuto => 'Auto NIBP';
   @override
   String get ventStyle => 'HAMILTON-T1 style';
   @override

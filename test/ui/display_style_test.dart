@@ -22,12 +22,34 @@ void main() {
       expect(browser.transportStyle, isFalse);
       await tap('style.transport');
       expect(browser.transportStyle, isTrue);
+      expect(browser.ventTransport, isFalse);
+      if (role == 'ventilator') {
+        await tap('style.vent.transport');
+        await tap('style.classic');
+        expect(browser.ventTransport, isTrue);
+      }
       await tester.pumpWidget(const SizedBox());
       await tester.pumpWidget(ResQSimApp(browser: browser));
       await tap('role.$role');
       expect(find.byType(SweepTrace), findsNWidgets(3));
       if (role == 'ventilator') {
         expect(find.byKey(const Key('transport.charts')), findsOneWidget);
+        await tap('vent.page.alarms');
+        await tap('limit.minus.true');
+        expect(find.text('39'), findsOneWidget);
+        await tap('vent.page.monitoring');
+        expect(find.byKey(const Key('vent.reading.peakPressure')), findsOneWidget);
+        await tap('vent.page.loops');
+        await tap('vent.page.modes');
+        await tap('mode.pick.pcCmv');
+        await tap('vent.cancel');
+        await tap('vent.standby');
+        await tap('vent.stopConfirm');
+        await tap('vent.start');
+        await tester.drag(find.byKey(const Key('dial.tidalVolume')), const Offset(0, -60));
+        await tester.pump();
+        expect(find.text('500'), findsNothing);
+        await tap('vent.cancel');
         await tap('vent.plus.tidalVolume');
         expect(find.text('510'), findsOneWidget);
         await tap('vent.cancel');
@@ -37,6 +59,18 @@ void main() {
         expect(find.byKey(const Key('vent.setting.inspPressure')), findsOneWidget);
       } else {
         expect(find.byKey(const Key('transport.vitals')), findsOneWidget);
+      }
+      if (role == 'monitor') {
+        await tap('measureBp');
+        await tap('sensors');
+        await tap('sensor.ECG');
+        await tap('sweep.3');
+        await tap('sensors');
+        expect(find.byType(SweepTrace), findsNWidgets(2));
+        await tap('sensors');
+        await tap('sensor.ECG');
+        await tap('sensors');
+        expect(find.byType(SweepTrace), findsNWidgets(3));
       }
       tester.view.physicalSize = const Size(768, 1024);
       await tester.pump();

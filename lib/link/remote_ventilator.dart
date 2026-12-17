@@ -63,16 +63,21 @@ class RemoteVentilator extends ChangeNotifier {
 
   /// Settings changes go out at once; measurements with the next report.
   void _onController() {
-    final key = (controller.active, controller.measurements);
+    final key = (controller.active, controller.measurements, controller.standby);
     if (key == _lastReported) return;
     _report();
   }
 
   void _report() {
     if (!_transport.isConnected) return;
-    _lastReported = (controller.active, controller.measurements);
+    _lastReported = (controller.active, controller.measurements, controller.standby);
     _transport.send(
-      VentStatusMessage(seq: _seq++, settings: controller.active, measurements: controller.measurements).encode(),
+      VentStatusMessage(
+        seq: _seq++,
+        standby: controller.standby,
+        settings: controller.active,
+        measurements: controller.measurements,
+      ).encode(),
     );
   }
 

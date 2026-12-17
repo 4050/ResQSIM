@@ -36,6 +36,42 @@ void main() {
     patient.dispose();
   });
 
+  test('standby, pause and restart remain independent across devices', () async {
+    await _flush();
+    vent.advance(const Duration(seconds: 6));
+    expect(vent.lastLoop, isNotEmpty);
+    expect(vent.lastLoop.any((v) => v.flow < 0), isTrue);
+    expect(vent.lastLoop.any((v) => v.flow > 0), isTrue);
+    vent.adjustLimit(true, -30);
+    vent.adjustLimit(false, 40);
+    expect(vent.pressureAlarm, isTrue);
+    expect(vent.volumeAlarm, isTrue);
+    vent.setStandby(true);
+    await _flush();
+    expect(link.status!.standby, isTrue);
+    expect(link.status!.measurements, isNull);
+    expect(vent.lastLoop, isEmpty);
+    expect(vent.pressureAlarm, isFalse);
+    final at = vent.elapsed;
+    vent.advance(const Duration(seconds: 5));
+    expect(vent.elapsed, at);
+    patient.togglePause();
+    await _flush();
+    expect(vent.paused, isTrue);
+    vent.setStandby(false);
+    await _flush();
+    expect(link.status!.standby, isFalse);
+    expect(vent.paused, isTrue);
+    patient.togglePause();
+    await _flush();
+    vent.advance(const Duration(seconds: 6));
+    expect(vent.lastLoop, isNotEmpty);
+    patient.reset();
+    await _flush();
+    expect(vent.lastLoop, isEmpty);
+    expect(vent.highPressure, 40);
+  });
+
   test('the instructor sees the ventilator and its settings', () async {
     await _flush();
     expect(link.ventilatorConnected, isTrue);
