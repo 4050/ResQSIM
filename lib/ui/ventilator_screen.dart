@@ -535,6 +535,33 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
           Expanded(child: VentLoops(_c.lastLoop, reference: _c.reference)),
         ],
       ),
+      _Page.monitoring => GridView.count(
+        crossAxisCount: 3,
+        childAspectRatio: 2.3,
+        padding: const EdgeInsets.all(12),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        children: [
+          for (final r in VentReading.values)
+            ColoredBox(
+              color: panelColor,
+              child: Column(
+                children: [
+                  Text(strings.ventReadingName(r), style: const TextStyle(color: dimColor)),
+                  Expanded(
+                    child: FittedBox(
+                      child: Text(
+                        _readingText(r, _c.measurements),
+                        key: Key('vent.reading.${r.name}'),
+                        style: TextStyle(color: _readingColor(r), fontWeight: FontWeight.w700, fontSize: 42),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
       _Page.alarms => ListView(
         children: [
           for (final entry in _c.alarms.limits.entries) _limitRow(entry.key, entry.value),
