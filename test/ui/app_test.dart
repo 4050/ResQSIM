@@ -50,6 +50,12 @@ void main() {
     await _pumpInstructor(tester);
     tester.view.physicalSize = const Size(1024, 768);
     await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('edit.heartRate')));
+    await tester.pump(_frame);
+    await tester.tap(find.byKey(const Key('rate.40')));
+    await tester.pump(_frame);
+    expect(_text(tester, 'pending.heartRate'), '40');
+    expect(_text(tester, 'current.heartRate'), '75');
     final scale = find.byKey(const Key('scale.heartRate'));
     await tester.drag(scale, const Offset(0, -40));
     await tester.pump(_frame);
@@ -68,7 +74,6 @@ void main() {
     expect(_text(tester, 'current.spo2'), '75');
     await tester.pumpWidget(const SizedBox());
   });
-
 
   testWidgets('instructor toggles student sensors while live targets remain available', (tester) async {
     await _pumpInstructor(tester);

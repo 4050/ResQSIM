@@ -287,6 +287,23 @@ class _InstructorPanelState extends State<InstructorPanel> {
             '${strings.vitalName(vital)}   ${vital.min.round()}–${vital.max.round()}',
             style: const TextStyle(color: dimColor),
           ),
+          if (vital == Vital.heartRate)
+            Row(
+              children: [
+                for (final (name, rate) in [(strings.brady, 40), (strings.tachy, 150)])
+                  Expanded(
+                    child: AppButton(
+                      '$name · $rate',
+                      () {
+                        _setPending(vital, rate.toDouble());
+                        setState(() => _editing = null);
+                      },
+                      key: Key('rate.$rate'),
+                      minWidth: 0,
+                    ),
+                  ),
+              ],
+            ),
           Text(_digits.isEmpty ? '–' : _digits, style: TextStyle(fontSize: 32, color: valid ? accentColor : simColor)),
           for (int i = 1; i <= 7; i += 3) Row(children: [for (int j = i; j < i + 3; j++) _digit(j)]),
           Row(
@@ -612,7 +629,18 @@ class _InstructorPanelState extends State<InstructorPanel> {
                     ),
                   ),
                   if (deck) ...[
-                    if (_hasChanges) _preview(),
+                    // Keep the scale under the finger when the first edit opens the summary.
+                    SizedBox(
+                      height: 56,
+                      child: _hasChanges
+                          ? _preview()
+                          : Center(
+                              child: Text(
+                                '${strings.currentValue}  →  ${strings.targetValue}     ·     ${strings.duration(_over)}',
+                                style: const TextStyle(color: dimColor, fontSize: 14),
+                              ),
+                            ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
                       child: Row(
