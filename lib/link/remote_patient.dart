@@ -45,6 +45,10 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
 
   VitalSigns _vitals = VitalSigns.initial();
   bool _paused = false;
+  @override
+  int session = 0;
+  @override
+  Set<SignalFault> faults = const {};
   Duration _elapsed = Duration.zero;
   int _lastSeq = -1;
   bool _versionMismatch = false;
@@ -89,6 +93,8 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
         _vitals = msg.vitals;
         _paused = msg.paused;
         _elapsed = msg.elapsed;
+        session = msg.session;
+        faults = msg.faults;
         notifyListeners();
       default: // ventilator messages are not for the monitor
     }

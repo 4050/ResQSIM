@@ -41,6 +41,18 @@ void main() {
     expect(remote.vitals[Vital.spo2], 85);
   });
 
+  test('combined signal faults reach monitor and clear on reset', () async {
+    controller.toggleFault(SignalFault.motion);
+    controller.toggleFault(SignalFault.perfusion);
+    await _flush();
+    expect(remote.faults, {SignalFault.motion, SignalFault.perfusion});
+    expect(remote.vitals, VitalSigns.initial());
+    controller.reset();
+    await _flush();
+    expect(remote.session, 1);
+    expect(remote.faults, isEmpty);
+  });
+
   test('pause reaches the monitor', () async {
     controller.togglePause();
     await _flush();

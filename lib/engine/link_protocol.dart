@@ -78,7 +78,16 @@ class HelloMessage extends LinkMessage {
 /// change and a few times a second as a heartbeat, so a monitor that
 /// (re)connects catches up with one message and a lost packet does no harm.
 class StateMessage extends LinkMessage {
-  const StateMessage({required this.seq, required this.vitals, required this.paused, required this.elapsed});
+  const StateMessage({
+    required this.seq,
+    required this.vitals,
+    required this.paused,
+    required this.elapsed,
+    this.session = 0,
+    this.faults = const {},
+  });
+  final int session;
+  final Set<SignalFault> faults;
 
   /// Increases with every state message; the monitor ignores older ones.
   final int seq;
@@ -95,6 +104,8 @@ class StateMessage extends LinkMessage {
     'vitals': {for (final v in Vital.values) v.name: vitals[v]},
     'paused': paused,
     'elapsedMs': elapsed.inMilliseconds,
+    'session': session,
+    'faults': [for (final f in faults) f.name],
   };
 
   factory StateMessage._fromJson(Map<String, Object?> j) {
@@ -110,6 +121,11 @@ class StateMessage extends LinkMessage {
     final paused = j['paused'];
     if (paused is! bool) throw const FormatException('state.paused missing');
     return StateMessage(
+      session: j.containsKey("session") ? _int(j, "session") : 0,
+      faults: {
+        for (final fault in SignalFault.values)
+          if (j["faults"] case List items when items.contains(fault.name)) fault,
+      },
       seq: _int(j, 'seq'),
       vitals: VitalSigns(values),
       paused: paused,

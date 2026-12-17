@@ -52,6 +52,18 @@ abstract class AppStrings {
   String get modeBrowser;
   String get muteAlarms;
   String get resumeAlarms;
+  String get freeze;
+  String get unfreeze;
+  String get frozen;
+  String get trends;
+  String get motion;
+  String get electrode;
+  String get perfusion;
+  String get signalPoor;
+  String get signalGood;
+  String get noReadings;
+  String get historyBp;
+  String get signalControls;
   String get soundOn;
   String get soundOff;
   String get keepScreenOn;
@@ -260,6 +272,18 @@ abstract class AppStrings {
     'modeBrowser': modeBrowser,
     'muteAlarms': muteAlarms,
     'resumeAlarms': resumeAlarms,
+    'freeze': freeze,
+    'unfreeze': unfreeze,
+    'frozen': frozen,
+    'trends': trends,
+    'motion': motion,
+    'electrode': electrode,
+    'perfusion': perfusion,
+    'signalPoor': signalPoor,
+    'signalGood': signalGood,
+    'noReadings': noReadings,
+    'historyBp': historyBp,
+    'signalControls': signalControls,
     'soundOn': soundOn,
     'soundOff': soundOff,
     'keepScreenOn': keepScreenOn,
@@ -492,6 +516,30 @@ class EnStrings extends AppStrings {
   String get muteAlarms => 'Mute 2 min';
   @override
   String get resumeAlarms => 'Unmute';
+  @override
+  String get freeze => 'Freeze';
+  @override
+  String get unfreeze => 'Resume traces';
+  @override
+  String get frozen => 'Frozen traces · values live';
+  @override
+  String get trends => 'Trends';
+  @override
+  String get motion => 'Motion';
+  @override
+  String get electrode => 'Loose ECG lead';
+  @override
+  String get perfusion => 'Low perfusion';
+  @override
+  String get signalPoor => 'Poor signal';
+  @override
+  String get signalGood => 'Signal OK';
+  @override
+  String get noReadings => 'No measurements yet';
+  @override
+  String get historyBp => 'NIBP history';
+  @override
+  String get signalControls => 'Signal effects · immediate';
   @override
   String get soundOn => 'Sound: on';
   @override

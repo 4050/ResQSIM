@@ -192,6 +192,23 @@ class _InstructorPanelState extends State<InstructorPanel> {
             padding: const EdgeInsets.all(10),
             child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
           ),
+          Text(strings.signalControls, style: const TextStyle(color: dimColor)),
+          Wrap(
+            children: [
+              for (final (fault, label) in [
+                (SignalFault.motion, strings.motion),
+                (SignalFault.electrode, strings.electrode),
+                (SignalFault.perfusion, strings.perfusion),
+              ])
+                AppButton(
+                  label,
+                  () => _c.toggleFault(fault),
+                  key: Key('fault.${fault.name}'),
+                  selected: _c.faults.contains(fault),
+                  minWidth: 0,
+                ),
+            ],
+          ),
           for (int i = 0; i < states.length; i += 2)
             Row(
               children: [

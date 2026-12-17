@@ -7,6 +7,7 @@ class Cuff {
   Duration? measuredAt;
   Duration? _last;
   int minutes = 0;
+  final history = <({Duration at, String value})>[];
   String? reading;
   bool get busy => _started != null;
 
@@ -17,6 +18,7 @@ class Cuff {
   void reset() {
     _started = null;
     measuredAt = null;
+    history.clear();
     reading = null;
     minutes = 0;
     _last = null;
@@ -36,6 +38,8 @@ class Cuff {
     if (!busy || now - _started! < cycle) return false;
     reading = '${vitals[Vital.systolic].round()}/${vitals[Vital.diastolic].round()}';
     measuredAt = now;
+    history.insert(0, (at: now, value: reading!));
+    if (history.length > 30) history.removeLast();
     _started = null;
     return true;
   }
