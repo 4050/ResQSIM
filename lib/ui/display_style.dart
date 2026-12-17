@@ -6,22 +6,23 @@ class DisplayStyle extends InheritedWidget {
     super.key,
     required this.monitorMode,
     required this.select,
-    required this.ventTransport,
+    required this.ventMode,
     required this.selectVent,
     required super.child,
   });
   final String monitorMode;
   bool get transport => monitorMode == 'transport';
   bool get pulse => monitorMode == 'pulse';
-  final bool ventTransport;
-  final ValueChanged<bool> selectVent;
+  final String ventMode;
+  bool get ventTransport => ventMode == 'transport';
+  final ValueChanged<String> selectVent;
   final ValueChanged<String> select;
 
   static DisplayStyle? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DisplayStyle>();
 
   @override
   bool updateShouldNotify(DisplayStyle oldWidget) =>
-      oldWidget.monitorMode != monitorMode || oldWidget.ventTransport != ventTransport;
+      oldWidget.monitorMode != monitorMode || oldWidget.ventMode != ventMode;
 }
 
 /// Draw scales in a separate layer so the sweep can repaint independently.
@@ -53,4 +54,31 @@ class ChartGrid extends CustomPainter {
 
   @override
   bool shouldRepaint(ChartGrid old) => old.low != low || old.high != high || old.interval != interval;
+}
+
+/// Common frame for waveforms and their matching readings.
+class SignalCard extends StatelessWidget {
+  const SignalCard({super.key, required this.child, this.tint, this.alarm = false});
+  final Widget child;
+  final Color? tint;
+  final bool alarm;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tint ?? const Color(0xFF60748D);
+    return Container(
+      margin: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: alarm
+            ? const Color(0xFF851D2E)
+            : tint == null
+            ? const Color(0xFF020609)
+            : Color.alphaBlend(color.withValues(alpha: .105), const Color(0xFF030913)),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: alarm ? const Color(0xFFFFA3A3) : color.withValues(alpha: .68)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    );
+  }
 }

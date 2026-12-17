@@ -10,9 +10,9 @@ class Browser {
   bool get transportStyle => monitorMode == 'transport';
   String get monitorMode {
     try {
-      return web.window.localStorage.getItem(_styleKey) ?? 'classic';
+      return web.window.localStorage.getItem(_styleKey) ?? 'native';
     } catch (_) {
-      return 'classic';
+      return 'native';
     }
   }
 
@@ -24,18 +24,18 @@ class Browser {
     }
   }
 
-  bool get ventTransport {
+  String get ventMode {
     try {
       final saved = web.window.localStorage.getItem('resqsim.ventStyle.v1');
-      return saved == null ? transportStyle : saved == 'transport';
+      return saved ?? (transportStyle ? 'transport' : 'native');
     } catch (_) {
-      return transportStyle;
+      return transportStyle ? 'transport' : 'native';
     }
   }
 
-  set ventTransport(bool enabled) {
+  set ventMode(String mode) {
     try {
-      web.window.localStorage.setItem('resqsim.ventStyle.v1', enabled ? 'transport' : 'classic');
+      web.window.localStorage.setItem('resqsim.ventStyle.v1', mode);
     } catch (_) {
       // The in-memory choice still works when storage is restricted.
     }

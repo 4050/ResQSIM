@@ -86,6 +86,7 @@ class RoleSelectScreen extends StatelessWidget {
                                 Wrap(
                                   children: [
                                     for (final (mode, label, width) in [
+                                      ('native', 'Native', 96.0),
                                       ('classic', strings.classic, 96.0),
                                       ('transport', vent ? strings.ventStyle : strings.monitorStyle, 164.0),
                                       if (!vent) ('pulse', 'Pulse', 90.0),
@@ -94,15 +95,11 @@ class RoleSelectScreen extends StatelessWidget {
                                         width: width,
                                         child: AppButton(
                                           label,
-                                          () => vent ? style.selectVent(mode == 'transport') : style.select(mode),
+                                          () => vent ? style.selectVent(mode) : style.select(mode),
                                           key: Key('style.${vent ? "vent." : ""}$mode'),
                                           minWidth: 0,
-                                          primary: vent
-                                              ? style.ventTransport == (mode == 'transport')
-                                              : style.monitorMode == mode,
-                                          selected: vent
-                                              ? style.ventTransport == (mode == 'transport')
-                                              : style.monitorMode == mode,
+                                          primary: vent ? style.ventMode == mode : style.monitorMode == mode,
+                                          selected: vent ? style.ventMode == mode : style.monitorMode == mode,
                                         ),
                                       ),
                                   ],
@@ -168,7 +165,12 @@ class _RoleCardState extends State<_RoleCard> {
     final style = DisplayStyle.of(context);
     final transport = (widget.role == AppRole.ventilator ? style?.ventTransport : style?.transport) ?? false;
     final pulse = widget.role == AppRole.monitor && style?.pulse == true;
-    final caption = pulse
+    final native = widget.role == AppRole.monitor
+        ? style?.monitorMode == 'native'
+        : widget.role == AppRole.ventilator && style?.ventMode == 'native';
+    final caption = native
+        ? 'ResQSim Native'
+        : pulse
         ? 'ResQSim Pulse'
         : transport
         ? switch (widget.role) {
@@ -179,7 +181,9 @@ class _RoleCardState extends State<_RoleCard> {
         : hint;
     final preview = AspectRatio(
       aspectRatio: 1.75,
-      child: CustomPaint(painter: _Preview(widget.role, color, transport, pulse)),
+      child: CustomPaint(
+        painter: _Preview(widget.role, color, transport, pulse || (native && widget.role == AppRole.monitor)),
+      ),
     );
     final heading = Text(
       title,
