@@ -383,7 +383,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
                           Row(
                             children: [
                               SizedBox(
-                                width: 100,
+                                width: 122,
                                 child: Text(
                                   strings.vitalsLabel,
                                   style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
@@ -677,7 +677,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
               Row(
                 children: [
                   SizedBox(
-                    width: 106,
+                    width: 128,
                     child: Text(strings.patient, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
                   ),
                   SizedBox(
@@ -779,14 +779,79 @@ class _InstructorPanelState extends State<InstructorPanel> {
       Vital.etco2 => co2Color,
       Vital.respRate => respColor,
     };
+    final sensor = switch (vital) {
+      Vital.heartRate => SignalFault.ecgOff,
+      Vital.spo2 => SignalFault.plethOff,
+      Vital.systolic || Vital.diastolic => SignalFault.cuffOff,
+      Vital.etco2 => SignalFault.capnoOff,
+      Vital.respRate => SignalFault.respirationOff,
+    };
+    final blocked = vital == Vital.respRate && _c.faults.contains(SignalFault.capnoOff);
+    final connected = !blocked && !_c.faults.contains(sensor);
+    final label = sensor == SignalFault.cuffOff ? strings.nibp : strings.vitalName(vital);
     final row = Row(
       children: [
+        Semantics(
+          label: blocked ? '$label · ${strings.etco2} · ${strings.sensorOff}' : label,
+          toggled: connected,
+          enabled: !blocked,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            key: Key('inline.${vital.name}'),
+            onTap: blocked ? null : () => _c.toggleFault(sensor),
+            child: SizedBox.square(
+              dimension: 48,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 140),
+                  width: 38,
+                  height: 23,
+                  alignment: connected ? Alignment.centerRight : Alignment.centerLeft,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    color: connected ? tint : canvasColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: connected
+                          ? tint
+                          : blocked
+                          ? borderColor
+                          : dimColor,
+                    ),
+                  ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: connected
+                          ? bgColor
+                          : blocked
+                          ? borderColor
+                          : dimColor,
+                    ),
+                    child: const SizedBox.square(dimension: 15),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
         SizedBox(
-          width: 100,
+          width: 74,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(strings.vitalName(vital), style: TextStyle(fontSize: 14, color: tint)),
+              Text(
+                strings.vitalName(vital),
+                style: TextStyle(fontSize: 14, color: connected ? tint : dimColor, fontWeight: FontWeight.w600),
+              ),
+              if (!connected)
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    blocked ? 'EtCO2 ${strings.sensorOff}' : strings.sensorOff,
+                    style: const TextStyle(fontSize: 11, color: dimColor),
+                  ),
+                ),
               if (progress != null) ...[
                 Text(
                   '→ ${_c.patient.targetOf(vital).round()} · ${strings.duration(Duration(seconds: (progress.remaining.inMicroseconds / 1000000).ceil()))}',
@@ -795,7 +860,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
                 ),
                 const SizedBox(height: 3),
                 SizedBox(
-                  width: 90,
+                  width: 70,
                   height: 3,
                   child: ColoredBox(
                     color: borderColor,
