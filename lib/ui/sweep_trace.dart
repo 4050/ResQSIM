@@ -5,8 +5,7 @@ import 'package:flutter/widgets.dart';
 /// Ring buffer for a sweeping trace: new samples overwrite old ones left to
 /// right, with an erase gap ahead of the pen, like a real monitor.
 class SweepBuffer extends ChangeNotifier {
-  SweepBuffer({required this.length, this.min = -1, this.max = 1})
-    : values = Float32List(length);
+  SweepBuffer({required this.length, this.min = -1, this.max = 1}) : values = Float32List(length);
 
   final int length;
   final double min;
@@ -14,6 +13,7 @@ class SweepBuffer extends ChangeNotifier {
   final Float32List values;
   int writeIndex = 0;
   int _sweep = 0;
+  int _generation = 0;
 
   bool get filledOnce => _sweep > 0;
 
@@ -27,13 +27,20 @@ class SweepBuffer extends ChangeNotifier {
     }
   }
 
+  void clear() {
+    values.fillRange(0, length, 0);
+    writeIndex = 0;
+    _sweep = 0;
+    _generation++;
+    notifyListeners();
+  }
+
   /// Tells the painter to repaint (once per frame).
   void commit() => notifyListeners();
 }
 
 class SweepPainter extends CustomPainter {
-  SweepPainter(this.buffer, {required this.color, this.eraseFraction = 0.04})
-    : super(repaint: buffer);
+  SweepPainter(this.buffer, {required this.color, this.eraseFraction = 0.04}) : super(repaint: buffer);
 
   final SweepBuffer buffer;
   final Color color;
@@ -42,6 +49,7 @@ class SweepPainter extends CustomPainter {
   final _fresh = Path();
   Size? _size;
   int _sweep = -1;
+  int _generation = -1;
   int _end = 0;
   late final _stroke = Paint()
     ..color = color
@@ -56,11 +64,11 @@ class SweepPainter extends CustomPainter {
     final gap = (n * eraseFraction).round();
     final dx = size.width / (n - 1);
     final range = b.max - b.min;
-    double y(int i) =>
-        size.height - (b.values[i] - b.min) / range * size.height;
+    double y(int i) => size.height - (b.values[i] - b.min) / range * size.height;
 
     // Only push() advances the sweep. A skipped frame can span a full turn.
-    if (_size != size || _sweep != b._sweep || _end > b.writeIndex) {
+    if (_generation != b._generation || _size != size || _sweep != b._sweep || _end > b.writeIndex) {
+      _generation = b._generation;
       _fresh.reset();
       _end = 0;
       _size = size;
@@ -87,19 +95,12 @@ class SweepPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SweepPainter old) =>
-      old.buffer != buffer ||
-      old.color != color ||
-      old.eraseFraction != eraseFraction;
+      old.buffer != buffer || old.color != color || old.eraseFraction != eraseFraction;
 }
 
 /// Trace widget with a channel label.
 class SweepTrace extends StatelessWidget {
-  const SweepTrace({
-    super.key,
-    required this.buffer,
-    required this.color,
-    required this.label,
-  });
+  const SweepTrace({super.key, required this.buffer, required this.color, required this.label});
 
   final SweepBuffer buffer;
   final Color color;

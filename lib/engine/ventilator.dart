@@ -379,10 +379,15 @@ class Ventilator {
   /// New session: initial settings and lung, empty lung, clock at zero.
   void reset() {
     settings = VentSettings.initial();
-    _breath = settings;
     lung = Lung.initial();
     _paused = false;
     _elapsed = Duration.zero;
+    restartBreath();
+  }
+
+  /// Drop the partial cycle on standby while preserving the simulation clock.
+  void restartBreath() {
+    _breath = settings;
     _carry = 0;
     _t = 0;
     _volume = 0;

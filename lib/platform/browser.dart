@@ -23,6 +23,23 @@ class Browser {
     }
   }
 
+  bool get ventTransport {
+    try {
+      final saved = web.window.localStorage.getItem('resqsim.ventStyle.v1');
+      return saved == null ? transportStyle : saved == 'transport';
+    } catch (_) {
+      return transportStyle;
+    }
+  }
+
+  set ventTransport(bool enabled) {
+    try {
+      web.window.localStorage.setItem('resqsim.ventStyle.v1', enabled ? 'transport' : 'classic');
+    } catch (_) {
+      // The in-memory choice still works when storage is restricted.
+    }
+  }
+
   web.AudioContext? _audio;
   web.WakeLockSentinel? _wakeLock;
 

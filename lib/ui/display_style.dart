@@ -2,14 +2,24 @@ import 'package:flutter/widgets.dart';
 
 /// A local preference, independent of patient state and pairing.
 class DisplayStyle extends InheritedWidget {
-  const DisplayStyle({super.key, required this.transport, required this.select, required super.child});
+  const DisplayStyle({
+    super.key,
+    required this.transport,
+    required this.select,
+    required this.ventTransport,
+    required this.selectVent,
+    required super.child,
+  });
   final bool transport;
+  final bool ventTransport;
+  final ValueChanged<bool> selectVent;
   final ValueChanged<bool> select;
 
   static DisplayStyle? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DisplayStyle>();
 
   @override
-  bool updateShouldNotify(DisplayStyle oldWidget) => oldWidget.transport != transport;
+  bool updateShouldNotify(DisplayStyle oldWidget) =>
+      oldWidget.transport != transport || oldWidget.ventTransport != ventTransport;
 }
 
 /// Draw scales in a separate layer so the sweep can repaint independently.

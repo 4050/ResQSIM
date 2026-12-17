@@ -49,9 +49,16 @@ class VentilatorController extends ChangeNotifier {
 
   /// Called once per frame by the ventilator screen.
   void advance(Duration dt) {
-    if (ventilator.paused) return;
+    if (ventilator.paused || standby) return;
     var breathEnded = false;
-    ventilator.advance(dt, onSample: _push, onBreath: () => breathEnded = true);
+    ventilator.advance(
+      dt,
+      onSample: _push,
+      onBreath: () {
+        _endPending = true;
+        breathEnded = true;
+      },
+    );
     pressure.commit();
     flow.commit();
     volume.commit();
@@ -63,9 +70,55 @@ class VentilatorController extends ChangeNotifier {
   }
 
   void _push(VentSample s) {
+    _samples.add(s);
+    if (_endPending) {
+      _finishLoop();
+      _endPending = false;
+    }
     pressure.push(s.pressure);
     flow.push(s.flow);
     volume.push(s.volume);
+  }
+
+  bool _standby = false;
+  bool get standby => _standby;
+  int highPressure = 40;
+  int lowVolume = 200;
+  bool get pressureAlarm => (measurements?.peakPressure ?? 0) > highPressure;
+  bool get volumeAlarm => measurements != null && measurements!.exhaledVolume < lowVolume;
+
+  void adjustLimit(bool pressure, int delta) {
+    if (pressure) {
+      highPressure = (highPressure + delta).clamp(5, 100).toInt();
+    } else {
+      lowVolume = (lowVolume + delta * 10).clamp(0, 1500).toInt();
+    }
+    notifyListeners();
+  }
+
+  void _clearDisplay() {
+    pressure.clear();
+    flow.clear();
+    volume.clear();
+    _endPending = false;
+    _samples.clear();
+    lastLoop = const [];
+  }
+
+  void setStandby(bool value) {
+    if (value == _standby) return;
+    _standby = value;
+    ventilator.restartBreath();
+    _clearDisplay();
+    notifyListeners();
+  }
+
+  bool _endPending = false;
+  final List<VentSample> _samples = [];
+  List<VentSample> lastLoop = const [];
+  void _finishLoop() {
+    lastLoop = List.unmodifiable(_samples);
+    _samples.clear();
   }
 
   // Student actions.
@@ -111,6 +164,10 @@ class VentilatorController extends ChangeNotifier {
 
   void reset() {
     ventilator.reset();
+    _standby = false;
+    highPressure = 40;
+    lowVolume = 200;
+    _clearDisplay();
     _draft = ventilator.settings;
     notifyListeners();
   }
