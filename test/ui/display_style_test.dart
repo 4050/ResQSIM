@@ -25,6 +25,16 @@ void main() {
     await tap('role.monitor');
     expect(find.byKey(const Key('pulse.display')), findsOneWidget);
     expect(find.byType(SweepTrace), findsNWidgets(3));
+    await tap('freeze');
+    final frozen = tester.widget<SweepTrace>(find.byType(SweepTrace).first).buffer;
+    final index = frozen.writeIndex;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(frozen.writeIndex, index);
+    await tap('freeze');
+    expect(tester.widget<SweepTrace>(find.byType(SweepTrace).first).buffer, isNot(same(frozen)));
+    await tap('trends');
+    expect(find.text('NIBP history'), findsOneWidget);
+    await tap('trends');
     await tap('measureBp');
     tester.view.physicalSize = const Size(768, 1024);
     await tester.pump();

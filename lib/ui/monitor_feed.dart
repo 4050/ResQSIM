@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import '../engine/capnography.dart';
 import '../engine/patient.dart';
 import '../engine/waveforms.dart';
@@ -21,6 +23,7 @@ class MonitorFeed {
   final SweepBuffer ecg;
   final SweepBuffer pleth;
   final SweepBuffer co2;
+  int _sample = 0;
   double _carry = 0;
   LimbLead get lead => _gen.lead;
   set lead(LimbLead value) {
@@ -40,16 +43,22 @@ class MonitorFeed {
   set onBeat(void Function()? f) => _gen.onBeat = f;
 
   /// Generates [seconds] of samples for [vitals] and repaints the traces.
-  void generate(double seconds, VitalSigns vitals) {
+  void generate(double seconds, VitalSigns vitals, {Set<SignalFault> faults = const {}}) {
     _gen.heartRate = vitals[Vital.heartRate];
     _capno.respRate = vitals[Vital.respRate];
     _capno.etco2 = vitals[Vital.etco2];
     _carry += seconds * sampleRate;
     final count = _carry.floor();
     _carry -= count;
+    final motion = faults.contains(SignalFault.motion);
+    final loose = faults.contains(SignalFault.electrode);
+    final weak = faults.contains(SignalFault.perfusion);
     _gen.generate(count, (e, p) {
-      ecg.push(e * ecgGain);
-      pleth.push(p);
+      final t = _sample++ / sampleRate;
+      final noise = motion ? .22 * math.sin(19 * t) + .11 * math.sin(47 * t) : 0.0;
+      final contact = loose && t % 2 < .85;
+      ecg.push(contact ? .07 * math.sin(314 * t) : e * ecgGain + noise);
+      pleth.push((weak ? .12 : 1) * p + noise);
     });
     _capno.generate(count, co2.push);
     ecg.commit();

@@ -8,6 +8,8 @@
 
 import 'session_log.dart';
 
+enum SignalFault { motion, electrode, perfusion }
+
 /// Vital signs shown on the monitor in stage 1.
 enum Vital {
   heartRate(min: 0, max: 250, step: 1),

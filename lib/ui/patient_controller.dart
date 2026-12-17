@@ -78,6 +78,17 @@ class PatientController extends ChangeNotifier implements PatientSource {
   }
 
   /// Counts [reset]s, so linked devices (the ventilator) can start over too.
+  Set<SignalFault> _faults = const {};
+  @override
+  Set<SignalFault> get faults => _faults;
+  void toggleFault(SignalFault fault) {
+    final next = {..._faults};
+    if (!next.remove(fault)) next.add(fault);
+    _faults = Set.unmodifiable(next);
+    notifyListeners();
+  }
+
+  @override
   int get session => _session;
   int _session = 0;
 
@@ -85,6 +96,7 @@ class PatientController extends ChangeNotifier implements PatientSource {
     _undo = null;
     patient.reset();
     _session++;
+    _faults = const {};
     notifyListeners();
   }
 }

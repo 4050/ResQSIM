@@ -61,6 +61,38 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   final _audio = MonitorAudio();
   int _remaining = 0;
   bool _settings = false;
+  bool _review = false;
+  int? _session;
+  final _snapshots = <SweepBuffer, SweepBuffer>{};
+  final _samples = <({Duration at, VitalSigns values})>[];
+  SweepBuffer _trace(SweepBuffer live) => _snapshots[live] ?? live;
+
+  void _thaw() {
+    for (final snapshot in _snapshots.values) {
+      snapshot.dispose();
+    }
+    _snapshots.clear();
+  }
+
+  void _clearReview() {
+    _cuff.reset();
+    _samples.clear();
+    _review = false;
+    _thaw();
+  }
+
+  void _toggleFreeze() => setState(() {
+    if (_snapshots.isNotEmpty) {
+      _thaw();
+      return;
+    }
+    _settings = false;
+    _review = false;
+    for (final buffer in [widget.feed.ecg, widget.feed.pleth, widget.feed.co2]) {
+      _snapshots[buffer] = buffer.snapshot();
+    }
+  });
+
   int _lowHr = 50, _highHr = 140, _lowSat = 90;
 
   bool _alarm(Color channel) {
@@ -82,7 +114,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   @override
   void didUpdateWidget(MonitorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) _cuff.reset();
+    if (widget.focus && !oldWidget.focus) {
+      _thaw();
+      _review = false;
+      _settings = false;
+    }
+    if (oldWidget.controller != widget.controller) {
+      _session = _c.session;
+      _clearReview();
+    }
   }
 
   PatientSource get _c => widget.controller;
@@ -90,6 +130,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
+    _session = _c.session;
     widget.feed.onBeat = () {
       if (_off.contains(ecgColor)) return;
       _beat.value = true;
@@ -110,8 +151,16 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
 
     _c.advance(Duration(microseconds: (dt * 1e6).round()));
+    if (_session != _c.session) {
+      _session = _c.session;
+      setState(_clearReview);
+    }
     if (!_c.paused) {
-      widget.feed.generate(dt, _c.vitals);
+      widget.feed.generate(dt, _c.vitals, faults: _c.faults);
+      if (_samples.isEmpty || _c.elapsed - _samples.first.at >= const Duration(seconds: 10)) {
+        _samples.insert(0, (at: _c.elapsed, values: _c.vitals));
+        if (_samples.length > 180) _samples.removeLast();
+      }
       if (_cuff.update(_c.elapsed, _c.vitals)) setState(() {});
     }
 
@@ -139,6 +188,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     _beatTimer?.cancel();
     _beat.dispose();
     _fps.dispose();
+    _thaw();
     widget.feed.onBeat = null;
     super.dispose();
   }
@@ -206,9 +256,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     Column(
                       children: [
                         for (final (buffer, label, color) in [
-                          (widget.feed.ecg, widget.feed.lead.label, ecgColor),
-                          (widget.feed.pleth, strings.pleth, plethColor),
-                          (widget.feed.co2, strings.co2Trace, co2Color),
+                          (_trace(widget.feed.ecg), widget.feed.lead.label, ecgColor),
+                          (_trace(widget.feed.pleth), strings.pleth, plethColor),
+                          (_trace(widget.feed.co2), strings.co2Trace, co2Color),
                         ])
                           Expanded(
                             child: Container(
@@ -232,13 +282,25 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                           child: Column(
                             children: [
                               Expanded(
-                                child: SweepTrace(buffer: widget.feed.ecg, color: ecgColor, label: strings.ecgLead),
+                                child: SweepTrace(
+                                  buffer: _trace(widget.feed.ecg),
+                                  color: ecgColor,
+                                  label: strings.ecgLead,
+                                ),
                               ),
                               Expanded(
-                                child: SweepTrace(buffer: widget.feed.pleth, color: plethColor, label: strings.pleth),
+                                child: SweepTrace(
+                                  buffer: _trace(widget.feed.pleth),
+                                  color: plethColor,
+                                  label: strings.pleth,
+                                ),
                               ),
                               Expanded(
-                                child: SweepTrace(buffer: widget.feed.co2, color: co2Color, label: strings.co2Trace),
+                                child: SweepTrace(
+                                  buffer: _trace(widget.feed.co2),
+                                  color: co2Color,
+                                  label: strings.co2Trace,
+                                ),
                               ),
                             ],
                           ),
@@ -249,6 +311,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                         ),
                       ],
                     ),
+                  if (_review) Positioned.fill(child: _history()),
                   if (!widget.focus && (transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
@@ -257,6 +320,54 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 ],
               ),
             ),
+            if (!widget.focus &&
+                (!widget.embedded ||
+                    MediaQuery.orientationOf(context) == Orientation.landscape ||
+                    _review ||
+                    _snapshots.isNotEmpty))
+              Row(
+                children: [
+                  Expanded(
+                    child: AppButton(
+                      _snapshots.isEmpty ? strings.freeze : strings.unfreeze,
+                      _toggleFreeze,
+                      key: const Key('freeze'),
+                      selected: _snapshots.isNotEmpty,
+                      minWidth: 0,
+                    ),
+                  ),
+                  Expanded(
+                    child: AppButton(
+                      strings.trends,
+                      () => setState(() {
+                        _review = !_review;
+                        _settings = false;
+                      }),
+                      key: const Key('trends'),
+                      selected: _review,
+                      minWidth: 0,
+                    ),
+                  ),
+                  Expanded(
+                    child: ListenableBuilder(
+                      listenable: _c,
+                      builder: (_, _) {
+                        final bad = _c.faults.isNotEmpty || _off.isNotEmpty;
+                        return Center(
+                          child: Text(
+                            _snapshots.isNotEmpty
+                                ? strings.frozen
+                                : bad
+                                ? strings.signalPoor
+                                : strings.signalGood,
+                            style: TextStyle(color: bad || _snapshots.isNotEmpty ? simColor : ecgColor, fontSize: 13),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
             if (widget.focus)
               _browser.soundEnabled ? _muteButton() : const SizedBox.shrink()
             else if (pulse)
@@ -276,9 +387,16 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       key: const Key('pulse.display'),
       children: [
         for (final (buffer, label, color, vital, name, limits) in [
-          (widget.feed.ecg, widget.feed.lead.label, ecgColor, Vital.heartRate, strings.heartRate, '$_lowHr - $_highHr'),
-          (widget.feed.pleth, strings.pleth, plethColor, Vital.spo2, strings.spo2, '>= $_lowSat'),
-          (widget.feed.co2, strings.co2Trace, co2Color, Vital.etco2, strings.etco2, ''),
+          (
+            _trace(widget.feed.ecg),
+            widget.feed.lead.label,
+            ecgColor,
+            Vital.heartRate,
+            strings.heartRate,
+            '$_lowHr - $_highHr',
+          ),
+          (_trace(widget.feed.pleth), strings.pleth, plethColor, Vital.spo2, strings.spo2, '>= $_lowSat'),
+          (_trace(widget.feed.co2), strings.co2Trace, co2Color, Vital.etco2, strings.etco2, ''),
         ])
           Expanded(
             flex: color == ecgColor ? 12 : 10,
@@ -517,7 +635,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   Widget _vital(String name, String value, Color color, {bool heart = false}) {
     return Padding(
-      padding: const EdgeInsets.all(8),
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: widget.embedded ? 2 : 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -658,6 +776,93 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     ),
   );
 
+  Widget _history() => ColoredBox(
+    color: canvasColor,
+    child: ListenableBuilder(
+      listenable: _c,
+      builder: (_, _) => Row(
+        children: [
+          Expanded(
+            flex: 3,
+            child: Column(
+              children: [
+                Text(strings.trends, style: const TextStyle(color: accentColor, fontSize: 18)),
+                Row(
+                  children: [
+                    for (final label in ['min:s', strings.heartRate, strings.spo2, strings.respRate, strings.etco2])
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(label, style: const TextStyle(color: dimColor)),
+                        ),
+                      ),
+                  ],
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: _samples.length,
+                    itemBuilder: (_, i) {
+                      final sample = _samples[i];
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Expanded(child: Center(child: Text(_stamp(sample.at)))),
+                            for (final (v, color) in [
+                              (Vital.heartRate, ecgColor),
+                              (Vital.spo2, plethColor),
+                              (Vital.respRate, respColor),
+                              (Vital.etco2, co2Color),
+                            ])
+                              Expanded(
+                                child: Center(
+                                  child: Text(sample.values[v].round().toString(), style: TextStyle(color: color)),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            flex: 2,
+            child: Column(
+              children: [
+                Text(strings.historyBp, style: const TextStyle(color: nibpColor, fontSize: 18)),
+                if (_cuff.history.isEmpty) Text(strings.noReadings, style: const TextStyle(color: dimColor)),
+                Expanded(
+                  child: ListView(
+                    children: [
+                      for (final r in _cuff.history)
+                        Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Text(
+                            '${_stamp(r.at)}    ${r.value}',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: nibpColor),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if ((DisplayStyle.of(context)?.monitorMode ?? 'classic') == 'classic')
+                  AppButton(
+                    _cuff.busy ? strings.measuring : strings.measureBp,
+                    _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                    minWidth: 0,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   Widget _muteButton() => AppButton(
     _remaining > 0 ? '${strings.resumeAlarms} ${_stamp(Duration(seconds: _remaining))}' : strings.muteAlarms,
     () => setState(() {
@@ -679,7 +884,11 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             Expanded(
               child: AppButton(
                 strings.sensors,
-                () => setState(() => _settings = !_settings),
+                () => setState(() {
+                  _review = false;
+                  _thaw();
+                  _settings = !_settings;
+                }),
                 key: const Key('sensors'),
                 selected: _settings,
                 minWidth: 0,

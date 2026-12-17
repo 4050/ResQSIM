@@ -6,6 +6,8 @@ import '../engine/patient.dart';
 /// ([PatientController]) or the state received from the instructor tablet
 /// ([RemotePatient]).
 abstract class PatientSource implements Listenable {
+  Set<SignalFault> get faults;
+  int get session;
   VitalSigns get vitals;
   bool get paused;
   Duration get elapsed;

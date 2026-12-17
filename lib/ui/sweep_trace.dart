@@ -7,6 +7,11 @@ import 'package:flutter/widgets.dart';
 class SweepBuffer extends ChangeNotifier {
   SweepBuffer({required int length, this.min = -1, this.max = 1}) : values = Float32List(length);
 
+  SweepBuffer snapshot() => SweepBuffer(length: length, min: min, max: max)
+    ..values.setAll(0, values)
+    ..writeIndex = writeIndex
+    .._sweep = _sweep;
+
   int get length => values.length;
   final double min;
   final double max;

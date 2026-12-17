@@ -80,6 +80,8 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
         vitals: controller.vitals,
         paused: controller.paused,
         elapsed: controller.elapsed,
+        session: controller.session,
+        faults: controller.faults,
       ).encode(),
     );
   }
