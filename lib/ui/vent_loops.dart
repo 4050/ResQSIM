@@ -8,8 +8,8 @@ import 'controls.dart';
 
 /// Render a single complete breath. Use raw samples rather than clipped sweep values.
 class VentLoops extends StatelessWidget {
-  const VentLoops(this.samples, {super.key});
-  final List<VentSample> samples;
+  const VentLoops(this.samples, {super.key, this.reference = const []});
+  final List<VentSample> samples, reference;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +29,7 @@ class VentLoops extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(46, 16, 28, 28),
-                      child: CustomPaint(size: Size.infinite, painter: _LoopPainter(samples, flow)),
+                      child: CustomPaint(size: Size.infinite, painter: _LoopPainter(samples, flow, reference)),
                     ),
                   ),
                 ],
@@ -42,13 +42,13 @@ class VentLoops extends StatelessWidget {
 }
 
 class _LoopPainter extends CustomPainter {
-  const _LoopPainter(this.samples, this.flow);
-  final List<VentSample> samples;
+  const _LoopPainter(this.samples, this.flow, this.reference);
+  final List<VentSample> samples, reference;
   final bool flow;
   @override
   void paint(Canvas canvas, Size size) {
     double pressure = 40, volume = 600, rate = 60;
-    for (final s in samples) {
+    for (final s in samples.followedBy(reference)) {
       pressure = math.max(pressure, (s.pressure / 10).ceil() * 10.0);
       volume = math.max(volume, (s.volume / 100).ceil() * 100.0);
       rate = math.max(rate, (s.flow.abs() / 20).ceil() * 20.0);
@@ -79,24 +79,29 @@ class _LoopPainter extends CustomPainter {
       label(y, pos(0, y), true);
     }
     canvas.drawLine(pos(0, 0), pos(xmax, 0), Paint()..color = dimColor);
-    final path = Path();
-    for (final (i, s) in samples.indexed) {
-      final p = flow ? pos(s.volume, s.flow) : pos(s.pressure, s.volume);
-      if (i == 0) {
-        path.moveTo(p.dx, p.dy);
-      } else {
-        path.lineTo(p.dx, p.dy);
+    void draw(List<VentSample> points, Color color) {
+      final path = Path();
+      for (final (i, s) in points.indexed) {
+        final p = flow ? pos(s.volume, s.flow) : pos(s.pressure, s.volume);
+        if (i == 0) {
+          path.moveTo(p.dx, p.dy);
+        } else {
+          path.lineTo(p.dx, p.dy);
+        }
       }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..color = color,
+      );
     }
-    canvas.drawPath(
-      path,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
-        ..color = flow ? flowColor : pressureColor,
-    );
+
+    if (reference.isNotEmpty) draw(reference, dimColor);
+    draw(samples, flow ? flowColor : pressureColor);
   }
 
   @override
-  bool shouldRepaint(_LoopPainter old) => old.samples != samples || old.flow != flow;
+  bool shouldRepaint(_LoopPainter old) => old.reference != reference || old.samples != samples || old.flow != flow;
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim/engine/vent_alarms.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/remote_ventilator.dart';
 import 'package:resqsim/link/ventilator_link.dart';
@@ -36,6 +37,59 @@ void main() {
     patient.dispose();
   });
 
+  test('Airway faults propagate independently of baseline settings', () async {
+    await _flush();
+    for (final fault in VentFault.values) {
+      link.toggleFault(fault);
+      await _flush();
+      expect(vent.lung.fault, fault);
+      vent.advance(const Duration(seconds: 10));
+      expect(vent.measurements!.peakPressure.isFinite, isTrue);
+      link.toggleFault(fault);
+      await _flush();
+      expect(vent.lung, Lung.initial());
+    }
+  });
+  test('Oxygen boost overrides confirmed oxygen and preserves later edits', () async {
+    await _flush();
+    vent.toggleBoost();
+    await _flush();
+    expect(link.status!.settings[VentSetting.fio2], 100);
+    vent.editSetting(VentSetting.fio2, 2);
+    vent.confirm();
+    vent.togglePause();
+    vent.advance(const Duration(seconds: 121));
+    expect(vent.boostSeconds, 120);
+    vent.togglePause();
+    vent.advance(const Duration(minutes: 2));
+    expect(vent.active, vent.draft);
+    expect(vent.boostSeconds, 0);
+  });
+  test('Manual breath starts during expiration and retains loop reference', () {
+    vent.manualBreath();
+    expect(vent.ventilator.breathCount, 0);
+    vent.advance(const Duration(seconds: 2));
+    vent.manualBreath();
+    expect(vent.ventilator.breathCount, 1);
+    expect(vent.ventilator.inInspiration, isTrue);
+    vent.toggleReference();
+    final saved = vent.lastLoop;
+    vent.advance(const Duration(seconds: 6));
+    expect(vent.reference, same(saved));
+  });
+  test('Disconnect, apnea, silence and alarm log follow simulation time', () {
+    vent.setLung(LungParam.leak, 100);
+    vent.toggleMute();
+    vent.advance(const Duration(seconds: 21));
+    expect(vent.muteSeconds, 99);
+    expect(vent.alarms.active, containsAll([VentAlarm.disconnect, VentAlarm.apnea]));
+    vent.setLung(LungParam.leak, 0);
+    vent.advance(const Duration(seconds: 1));
+    expect(vent.alarms.active, isEmpty);
+    expect(vent.alarms.history.length, 4);
+    vent.reset();
+    expect(vent.alarms.history, isEmpty);
+  });
   test('standby, pause and restart remain independent across devices', () async {
     await _flush();
     vent.advance(const Duration(seconds: 6));

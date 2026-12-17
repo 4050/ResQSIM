@@ -724,7 +724,7 @@ class _InstructorHomeState extends State<InstructorHome> {
         key: const Key('ventilatorSection'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LungControls(lung: vent.lung, onChanged: vent.setLung, compact: true),
+          LungControls(lung: vent.lung, onChanged: vent.setLung, onFault: vent.toggleFault, compact: true),
           Text(
             st == null
                 ? strings.ventWaiting

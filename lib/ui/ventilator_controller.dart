@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../engine/ventilator.dart';
+import '../engine/vent_alarms.dart';
 import 'sweep_trace.dart';
 
 /// Wraps the engine's [Ventilator] for the UI: owns the waveform buffers and
@@ -37,7 +38,8 @@ class VentilatorController extends ChangeNotifier {
   VentSettings get draft => _draft;
 
   /// Settings the machine uses.
-  VentSettings get active => ventilator.settings;
+  VentSettings get active =>
+      boostSeconds > 0 ? ventilator.settings.withValue(VentSetting.fio2, 100) : ventilator.settings;
 
   /// Whether the student changed something that is not confirmed yet.
   bool get hasDraft => _draft != ventilator.settings;
@@ -70,6 +72,7 @@ class VentilatorController extends ChangeNotifier {
   }
 
   void _push(VentSample s) {
+    if (s.flow > 0.1) alarms.lastFlow = elapsed;
     if (!lung.disconnected) _samples.add(s);
     if (_endPending) {
       _finishLoop();
@@ -82,19 +85,52 @@ class VentilatorController extends ChangeNotifier {
 
   bool _standby = false;
   bool get standby => _standby;
-  int highPressure = 40;
-  int lowVolume = 200;
-  bool get pressureAlarm => (measurements?.peakPressure ?? 0) > highPressure;
-  bool get volumeAlarm => measurements != null && measurements!.exhaledVolume < lowVolume;
-
-  void adjustLimit(bool pressure, int delta) {
-    if (pressure) {
-      highPressure = (highPressure + delta).clamp(5, 100).toInt();
-    } else {
-      lowVolume = (lowVolume + delta * 10).clamp(0, 1500).toInt();
-    }
+  VentAlarms alarms = VentAlarms();
+  int get highPressure => alarms.limits[VentAlarm.highPressure]!;
+  int get lowVolume => alarms.limits[VentAlarm.lowVolume]!;
+  bool get pressureAlarm => alarms.active.contains(VentAlarm.highPressure);
+  bool get volumeAlarm => alarms.active.contains(VentAlarm.lowVolume);
+  void adjustLimit(bool pressure, int delta) =>
+      adjustAlarm(pressure ? VentAlarm.highPressure : VentAlarm.lowVolume, delta);
+  void adjustAlarm(VentAlarm alarm, int delta) {
+    alarms.adjust(alarm, delta);
     notifyListeners();
   }
+
+  @override
+  void notifyListeners() {
+    alarms.update(ventilator, standby);
+    super.notifyListeners();
+  }
+
+  Duration _boostUntil = Duration.zero;
+  int _seconds(Duration until) => until <= elapsed ? 0 : ((until - elapsed).inMicroseconds / 1e6).ceil();
+  int get boostSeconds => _seconds(_boostUntil);
+  int get muteSeconds => _seconds(alarms.mutedUntil);
+  void toggleBoost() {
+    if (standby || paused) return;
+    _boostUntil = boostSeconds > 0 ? Duration.zero : elapsed + const Duration(minutes: 2);
+    notifyListeners();
+  }
+
+  void toggleMute() {
+    alarms.mutedUntil = muteSeconds > 0 ? Duration.zero : elapsed + const Duration(minutes: 2);
+    notifyListeners();
+  }
+
+  void manualBreath() {
+    if (standby || !ventilator.manualBreath()) return;
+    _finishLoop();
+    notifyListeners();
+  }
+
+  List<VentSample> reference = const [];
+  void toggleReference() {
+    reference = reference.isEmpty ? lastLoop : const [];
+    notifyListeners();
+  }
+
+  void toggleFault(VentFault fault) => setLungTo(lung.withFault(lung.fault == fault ? null : fault));
 
   void _clearDisplay() {
     pressure.clear();
@@ -108,6 +144,7 @@ class VentilatorController extends ChangeNotifier {
   void setStandby(bool value) {
     if (value == _standby) return;
     _standby = value;
+    _boostUntil = Duration.zero;
     ventilator.restartBreath();
     _clearDisplay();
     notifyListeners();
@@ -175,8 +212,9 @@ class VentilatorController extends ChangeNotifier {
   void reset() {
     ventilator.reset();
     _standby = false;
-    highPressure = 40;
-    lowVolume = 200;
+    alarms = VentAlarms();
+    _boostUntil = Duration.zero;
+    reference = const [];
     _clearDisplay();
     _draft = ventilator.settings;
     notifyListeners();

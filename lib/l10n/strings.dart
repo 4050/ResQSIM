@@ -84,6 +84,21 @@ abstract class AppStrings {
   String get standby;
   String get startVent;
   String get stopVent;
+  String get lowPeak;
+  String get highVte;
+  String get lowMinute;
+  String get highMinute;
+  String get ventApnea;
+  String get ventManual;
+  String get ventBoost;
+  String get ventHistory;
+  String get ventSave;
+  String get ventClear;
+  String get obstruction;
+  String get bronchospasm;
+  String get kink;
+  String get asynchrony;
+  String get cough;
   String get highPeak;
   String get lowVte;
   String get pvLoop;
@@ -304,6 +319,21 @@ abstract class AppStrings {
     'standby': standby,
     'startVent': startVent,
     'stopVent': stopVent,
+    'lowPeak': lowPeak,
+    'highVte': highVte,
+    'lowMinute': lowMinute,
+    'highMinute': highMinute,
+    'ventApnea': ventApnea,
+    'ventManual': ventManual,
+    'ventBoost': ventBoost,
+    'ventHistory': ventHistory,
+    'ventSave': ventSave,
+    'ventClear': ventClear,
+    'obstruction': obstruction,
+    'bronchospasm': bronchospasm,
+    'kink': kink,
+    'asynchrony': asynchrony,
+    'cough': cough,
     'highPeak': highPeak,
     'lowVte': lowVte,
     'pvLoop': pvLoop,
@@ -581,6 +611,36 @@ class EnStrings extends AppStrings {
   String get startVent => 'Start ventilation';
   @override
   String get stopVent => 'Stop ventilation?';
+  @override
+  String get lowPeak => 'Low Ppeak · cmH2O';
+  @override
+  String get highVte => 'High Vte · mL';
+  @override
+  String get lowMinute => 'Low MV · L/min';
+  @override
+  String get highMinute => 'High MV · L/min';
+  @override
+  String get ventApnea => 'Apnea · s';
+  @override
+  String get ventManual => 'Manual breath';
+  @override
+  String get ventBoost => 'O2 100%';
+  @override
+  String get ventHistory => 'Alarm history';
+  @override
+  String get ventSave => 'Save loop';
+  @override
+  String get ventClear => 'Clear reference';
+  @override
+  String get obstruction => 'Tube obstruction';
+  @override
+  String get bronchospasm => 'Bronchospasm';
+  @override
+  String get kink => 'Kink';
+  @override
+  String get asynchrony => 'Asynchrony';
+  @override
+  String get cough => 'Cough';
   @override
   String get highPeak => 'High Ppeak · cmH2O';
   @override
