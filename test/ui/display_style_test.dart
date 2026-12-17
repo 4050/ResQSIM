@@ -60,6 +60,18 @@ void main() {
       } else {
         expect(find.byKey(const Key('transport.vitals')), findsOneWidget);
       }
+      if (role == 'monitor') {
+        await tap('measureBp');
+        await tap('sensors');
+        await tap('sensor.ECG');
+        await tap('sweep.3');
+        await tap('sensors');
+        expect(find.byType(SweepTrace), findsNWidgets(2));
+        await tap('sensors');
+        await tap('sensor.ECG');
+        await tap('sensors');
+        expect(find.byType(SweepTrace), findsNWidgets(3));
+      }
       tester.view.physicalSize = const Size(768, 1024);
       await tester.pump();
       await tester.pumpWidget(const SizedBox());

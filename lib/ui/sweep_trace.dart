@@ -5,12 +5,18 @@ import 'package:flutter/widgets.dart';
 /// Ring buffer for a sweeping trace: new samples overwrite old ones left to
 /// right, with an erase gap ahead of the pen, like a real monitor.
 class SweepBuffer extends ChangeNotifier {
-  SweepBuffer({required this.length, this.min = -1, this.max = 1}) : values = Float32List(length);
+  SweepBuffer({required int length, this.min = -1, this.max = 1}) : values = Float32List(length);
 
-  final int length;
+  int get length => values.length;
   final double min;
   final double max;
-  final Float32List values;
+  Float32List values;
+  void resize(int samples) {
+    if (samples < 2 || length == samples) return;
+    values = Float32List(samples);
+    clear();
+  }
+
   int writeIndex = 0;
   int _sweep = 0;
   int _generation = 0;

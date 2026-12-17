@@ -173,3 +173,10 @@ The instructor's session pause remains independent.
 
 GitHub Actions retains a web build for seven days before attempting deployment.
 Serve the extracted files over HTTPS for tablet camera support.
+
+### Transport monitor
+
+Sensors toggles ECG, SpO2 and capnography locally. Choose a 3, 6 or 12 second
+sweep window and ECG gain. Start NIBP simulates an eight-second measurement
+and holds the last result. Auto repeats one, three or five simulation minutes
+after the previous measurement. Instructor pause freezes the measurement.

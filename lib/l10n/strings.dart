@@ -76,6 +76,15 @@ abstract class AppStrings {
   String get ventActive;
   String get ventDraft;
   String get noAlarms;
+  String get measureBp;
+  String get measuring;
+  String get manualBp;
+  String get sensors;
+  String get sweep;
+  String get gain;
+  String get sensorOff;
+  String get ecgSensor;
+  String get nibpAuto;
   String get ventStyle;
   String get brand;
   String get currentValue;
@@ -248,6 +257,15 @@ abstract class AppStrings {
     'ventActive': ventActive,
     'ventDraft': ventDraft,
     'noAlarms': noAlarms,
+    'measureBp': measureBp,
+    'measuring': measuring,
+    'manualBp': manualBp,
+    'sensors': sensors,
+    'sweep': sweep,
+    'gain': gain,
+    'sensorOff': sensorOff,
+    'ecgSensor': ecgSensor,
+    'nibpAuto': nibpAuto,
     'ventStyle': ventStyle,
     'brand': brand,
     'currentValue': currentValue,
@@ -469,6 +487,24 @@ class EnStrings extends AppStrings {
   String get ventDraft => 'Pending';
   @override
   String get noAlarms => 'No active alarms';
+  @override
+  String get measureBp => 'Start NIBP';
+  @override
+  String get measuring => 'Measuring…';
+  @override
+  String get manualBp => 'Manual';
+  @override
+  String get sensors => 'Sensors';
+  @override
+  String get sweep => 'Sweep';
+  @override
+  String get gain => 'ECG gain';
+  @override
+  String get sensorOff => 'Sensor off';
+  @override
+  String get ecgSensor => 'ECG';
+  @override
+  String get nibpAuto => 'Auto NIBP';
   @override
   String get ventStyle => 'HAMILTON-T1 style';
   @override
