@@ -104,6 +104,17 @@ abstract class AppStrings {
   String get quickPresets;
   String get undoTargets;
   String get undoLog;
+  String get stable;
+  String get deterioration;
+  String get arrest;
+  String get rosc;
+  String get patient;
+  String get timeline;
+  String get scenario;
+  String get focus;
+  String get exitFocus;
+  String get mirror;
+  String get monitorShort;
   String get brady;
   String get tachy;
   String get desat;
@@ -297,6 +308,17 @@ abstract class AppStrings {
     'quickPresets': quickPresets,
     'undoTargets': undoTargets,
     'undoLog': undoLog,
+    'stable': stable,
+    'deterioration': deterioration,
+    'arrest': arrest,
+    'rosc': rosc,
+    'patient': patient,
+    'timeline': timeline,
+    'scenario': scenario,
+    'focus': focus,
+    'exitFocus': exitFocus,
+    'mirror': mirror,
+    'monitorShort': monitorShort,
     'brady': brady,
     'tachy': tachy,
     'desat': desat,
@@ -567,6 +589,28 @@ class EnStrings extends AppStrings {
   String get undoTargets => 'Undo';
   @override
   String get undoLog => 'Last vital sign changes undone';
+  @override
+  String get stable => 'Stable';
+  @override
+  String get deterioration => 'Deterioration';
+  @override
+  String get arrest => 'Arrest';
+  @override
+  String get rosc => 'ROSC';
+  @override
+  String get patient => 'Patient';
+  @override
+  String get timeline => 'Timeline';
+  @override
+  String get scenario => 'Scenario';
+  @override
+  String get focus => 'Focus';
+  @override
+  String get exitFocus => 'Exit Focus';
+  @override
+  String get mirror => 'Left hand';
+  @override
+  String get monitorShort => 'Monitor';
   @override
   String get brady => 'Bradycardia';
   @override

@@ -121,6 +121,14 @@ class Patient {
   /// Whether [vital] is still moving towards its target.
   bool isMoving(Vital vital) => _transitions.containsKey(vital);
 
+  /// Uses the simulation clock so pause and trajectory restoration stay in sync.
+  ({double fraction, Duration remaining})? progressOf(Vital vital) {
+    final tr = _transitions[vital];
+    if (tr == null) return null;
+    final elapsed = _elapsed - tr.start;
+    return (fraction: elapsed.inMicroseconds / tr.duration.inMicroseconds, remaining: tr.duration - elapsed);
+  }
+
   /// Moves [vital] to [value] over [over]. A zero duration changes it at once.
   ///
   /// The value is clamped to the slider limits, and diastolic pressure is

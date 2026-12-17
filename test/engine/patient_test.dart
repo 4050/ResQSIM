@@ -5,6 +5,21 @@ import 'package:resqsim/engine/session_log.dart';
 const _s = Duration(seconds: 1);
 
 void main() {
+  test('transition progress follows pause, replacement and completion', () {
+    final p = Patient();
+    const v = Vital.heartRate;
+    p.setTarget(v, 140, over: _s * 10);
+    p.advance(_s * 4);
+    p.pause();
+    p.advance(_s * 3);
+    expect(p.progressOf(v), (fraction: 0.4, remaining: _s * 6));
+    p.resume();
+    p.setTarget(v, 80, over: _s * 2);
+    expect(p.progressOf(v), (fraction: 0.0, remaining: _s * 2));
+    p.advance(_s * 2);
+    expect(p.progressOf(v), isNull);
+  });
+
   group('Vital', () {
     test('clamps to slider limits', () {
       expect(Vital.heartRate.clamp(300), 250);
@@ -195,8 +210,7 @@ void main() {
 
     test('entries list is read-only', () {
       final log = SessionLog();
-      expect(() => log.entries.add(const LogEntry.paused(Duration.zero)),
-          throwsUnsupportedError);
+      expect(() => log.entries.add(const LogEntry.paused(Duration.zero)), throwsUnsupportedError);
     });
   });
 }

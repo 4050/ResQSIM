@@ -10,7 +10,7 @@ class LogEntry {
   const LogEntry._(this.at, this.kind, {this.vital, this.value, this.over, this.text});
 
   LogEntry.vitalChange(Duration at, Vital vital, double value, Duration over)
-      : this._(at, LogKind.vitalChange, vital: vital, value: value, over: over);
+    : this._(at, LogKind.vitalChange, vital: vital, value: value, over: over);
 
   const LogEntry.paused(Duration at) : this._(at, LogKind.paused);
 
@@ -36,6 +36,7 @@ class LogEntry {
 class SessionLog {
   final List<LogEntry> _entries = [];
 
+  LogEntry? get latest => _entries.lastOrNull;
   List<LogEntry> get entries => List.unmodifiable(_entries);
 
   int get length => _entries.length;

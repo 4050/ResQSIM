@@ -46,6 +46,39 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('Focus, mirror and navigation preserve staged changes until Apply', (tester) async {
+    await _pumpInstructor(tester);
+    Future<void> tap(String key) async {
+      await tester.tap(find.byKey(Key(key)));
+      await tester.pump(_frame);
+    }
+
+    await tap('plus.heartRate');
+    await tap('nav.devices');
+    await tap('mirror');
+    await tap('nav.timeline');
+    await tap('nav.patient');
+    expect(tester.getCenter(find.byKey(const Key('plus.heartRate'))).dx, lessThan(683));
+    await tap('edit.heartRate');
+    await tap('digit.9');
+    await tap('focus');
+    await tap('digit.8');
+    await tap('stageNumber');
+    expect(_text(tester, 'pending.heartRate'), '98');
+    await tap('discard');
+    await tap('plus.heartRate');
+    expect(find.byKey(const Key('nav.devices')), findsNothing);
+    expect(_text(tester, 'pending.heartRate'), '76');
+    await tap('focus.deterioration');
+    expect(_text(tester, 'current.heartRate'), '75');
+    await tap('focus');
+    expect(_text(tester, 'pending.heartRate'), '130');
+    await tap('over.0');
+    await tap('apply');
+    expect(_text(tester, 'current.heartRate'), '130');
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Presets and numeric input stage together, then Undo restores the monitor', (tester) async {
     await _pumpInstructor(tester);
     Future<void> tap(String key) async {
@@ -55,6 +88,19 @@ void main() {
       await tester.pump(_frame);
     }
 
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
+    await tap('presets');
+    for (final (id, hr) in [('arrest', '0'), ('rosc', '110'), ('deterioration', '130'), ('stable', '75')]) {
+      await tap('preset.$id');
+      expect(_text(tester, 'pending.heartRate'), hr);
+      expect(_text(tester, 'current.heartRate'), '75');
+      await tap('presets');
+    }
+    await tap('preset.lowBp');
+    expect(_text(tester, 'changes.systolic'), endsWith('→ 80'));
+    expect(_text(tester, 'changes.diastolic'), endsWith('→ 45'));
+    await tap('discard');
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
     await tap('presets');
     await tap('preset.desat');
     expect(_text(tester, 'current.spo2'), '98');
@@ -66,8 +112,13 @@ void main() {
     await tap('stageNumber');
     await tap('over.5');
     await tap('over.15');
+    expect(_text(tester, 'changes.duration'), strings.duration(const Duration(seconds: 15)));
+    expect(_text(tester, 'changes.spo2'), endsWith('98 → 82'));
+    expect(_text(tester, 'changes.heartRate'), endsWith('75 → 135'));
+    expect(find.byKey(const Key('changes.systolic')), findsNothing);
     await tap('over.0');
     await tap('apply');
+    expect(find.byKey(const Key('changes.preview')), findsNothing);
     expect(_text(tester, 'current.heartRate'), '135');
     expect(_text(tester, 'current.spo2'), '82');
     await tap('undo');

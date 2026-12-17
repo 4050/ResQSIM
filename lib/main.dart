@@ -536,30 +536,71 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   Widget _deviceRow(LinkRole role) {
     final link = _links[role];
-    Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Row(
-      children: [
-        SizedBox(width: 140, child: Text(strings.deviceName(role), style: const TextStyle(fontSize: 14))),
-        Expanded(
-          child: Text(
-            status,
-            key: Key('linkStatus.${role.name}'),
-            style: TextStyle(fontSize: 14, color: color),
+    Widget row(String status, Color color, {bool canConnect = true, Widget? extra}) => Container(
+      key: Key('device.${role.name}'),
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      constraints: const BoxConstraints(minHeight: 56),
+      decoration: BoxDecoration(
+        color: panelColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: .4)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
-        ),
-        ?extra,
-        if (canConnect && extra == null && _room?.code == null)
-          AppButton(
-            strings.directQr,
-            () {
-              _closeRoom();
-              setState(() => _directRole = role);
-            },
-            key: Key('direct.${role.name}'),
-            minWidth: 0,
+          const SizedBox(width: 9),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(strings.deviceName(role), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                Text(
+                  status,
+                  key: Key('linkStatus.${role.name}'),
+                  style: TextStyle(fontSize: 13, color: color),
+                ),
+              ],
+            ),
           ),
-        if (canConnect)
-          AppButton(strings.connect, () => _startPairing(role), key: Key('connect.${role.name}'), minWidth: 100),
-      ],
+          if (canConnect || extra != null)
+            Expanded(
+              flex: 4,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  if (extra != null) Flexible(child: extra),
+                  if (canConnect && extra == null && _room?.code == null)
+                    Flexible(
+                      child: AppButton(
+                        strings.directQr,
+                        () {
+                          _closeRoom();
+                          setState(() => _directRole = role);
+                        },
+                        key: Key('direct.${role.name}'),
+                        minWidth: 0,
+                      ),
+                    ),
+                  if (canConnect)
+                    Flexible(
+                      child: AppButton(
+                        strings.connect,
+                        () => _startPairing(role),
+                        key: Key('connect.${role.name}'),
+                        minWidth: 0,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
     if (link == null) {
       final room = _room;
@@ -669,12 +710,7 @@ class _InstructorHomeState extends State<InstructorHome> {
     listenable: Listenable.merge([_room]),
     builder: (_, _) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _roomHeader(),
-        _deviceRow(LinkRole.monitor),
-        _deviceRow(LinkRole.ventilator),
-        if (_links[LinkRole.ventilator] case final VentilatorLink vent) _ventilator(vent),
-      ],
+      children: [_roomHeader(), _deviceRow(LinkRole.monitor), _deviceRow(LinkRole.ventilator)],
     ),
   );
 
@@ -711,38 +747,62 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   @override
   Widget build(BuildContext context) {
-    final main = LayoutBuilder(
-      builder: (context, bounds) {
-        final stacked = bounds.maxWidth < 980;
-        return ColoredBox(
-          color: canvasColor,
-          child: Flex(
-            direction: stacked ? Axis.vertical : Axis.horizontal,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser),
-              ),
-              SizedBox(
-                width: stacked ? null : 560,
-                height: stacked ? bounds.maxHeight * .64 : null,
-                child: SafeArea(
-                  left: stacked,
-                  top: !stacked,
-                  child: InstructorPanel(
-                    key: const Key('instructorPanel'),
-                    controller: _controller,
-                    feed: _feed,
-                    showMirror: false,
-                    devices: _devices(),
-                    onChangeRole: widget.onChangeRole,
-                  ),
+    final vent = _links[LinkRole.ventilator];
+    final main = InstructorPanel(
+      key: const Key('instructorPanel'),
+      controller: _controller,
+      feed: _feed,
+      showMirror: false,
+      devices: _devices(),
+      onChangeRole: widget.onChangeRole,
+      monitor: (focus) =>
+          MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser, embedded: true, focus: focus),
+      linkSummary: ListenableBuilder(
+        listenable: Listenable.merge(_links.values.toList()),
+        builder: (_, _) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final role in [LinkRole.monitor, LinkRole.ventilator]) ...[
+              Container(
+                width: 10,
+                height: 10,
+                margin: const EdgeInsets.only(left: 14, right: 6),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: _links[role]?.deviceConnected == true
+                      ? ecgColor
+                      : _links.containsKey(role)
+                      ? simColor
+                      : dimColor,
                 ),
               ),
+              Text(
+                role == LinkRole.monitor ? strings.monitorShort : strings.roleVentilator,
+                style: const TextStyle(fontSize: 15),
+              ),
             ],
-          ),
-        );
-      },
+          ],
+        ),
+      ),
+      ventilation: vent is VentilatorLink ? _ventilator(vent) : null,
+      ventSummary: vent is VentilatorLink
+          ? ListenableBuilder(
+              listenable: vent,
+              builder: (_, _) {
+                final st = vent.status;
+                return Text(
+                  !vent.deviceConnected
+                      ? strings.linkLost
+                      : st == null
+                      ? strings.ventWaiting
+                      : st.standby
+                      ? strings.standby
+                      : '${strings.ventModeName(st.settings.mode)}     FiO2  ${st.settings[VentSetting.fio2].round()}%     PEEP  ${st.settings[VentSetting.peep].round()}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                );
+              },
+            )
+          : null,
     );
     if (_directRole case final role?) {
       return Stack(
