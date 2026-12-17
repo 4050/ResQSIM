@@ -4,22 +4,24 @@ import 'package:flutter/widgets.dart';
 class DisplayStyle extends InheritedWidget {
   const DisplayStyle({
     super.key,
-    required this.transport,
+    required this.monitorMode,
     required this.select,
     required this.ventTransport,
     required this.selectVent,
     required super.child,
   });
-  final bool transport;
+  final String monitorMode;
+  bool get transport => monitorMode == 'transport';
+  bool get pulse => monitorMode == 'pulse';
   final bool ventTransport;
   final ValueChanged<bool> selectVent;
-  final ValueChanged<bool> select;
+  final ValueChanged<String> select;
 
   static DisplayStyle? of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<DisplayStyle>();
 
   @override
   bool updateShouldNotify(DisplayStyle oldWidget) =>
-      oldWidget.transport != transport || oldWidget.ventTransport != ventTransport;
+      oldWidget.monitorMode != monitorMode || oldWidget.ventTransport != ventTransport;
 }
 
 /// Draw scales in a separate layer so the sweep can repaint independently.

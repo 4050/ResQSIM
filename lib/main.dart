@@ -83,7 +83,7 @@ class RoleHome extends StatefulWidget {
 class _RoleHomeState extends State<RoleHome> {
   late final _preferences = widget.browser ?? Browser();
   late bool _ventTransport = _preferences.ventTransport;
-  late bool _transport = _preferences.transportStyle;
+  late String _monitorMode = _preferences.monitorMode;
   AppRole? _role;
   String? _invitation;
   @override
@@ -100,7 +100,7 @@ class _RoleHomeState extends State<RoleHome> {
   @override
   Widget build(BuildContext context) {
     return DisplayStyle(
-      transport: _transport,
+      monitorMode: _monitorMode,
       ventTransport: _ventTransport,
       selectVent: (value) {
         _preferences.ventTransport = value;
@@ -109,8 +109,8 @@ class _RoleHomeState extends State<RoleHome> {
       select: (value) {
         // Persist the inherited legacy choice before changing the monitor.
         _preferences.ventTransport = _ventTransport;
-        _preferences.transportStyle = value;
-        setState(() => _transport = value);
+        _preferences.monitorMode = value;
+        setState(() => _monitorMode = value);
       },
       child: switch (_role) {
         null => RoleSelectScreen(onSelected: _choose, invitation: _invitation),

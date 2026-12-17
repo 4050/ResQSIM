@@ -1,7 +1,8 @@
 // No-op stand-in for [Browser] outside the browser (tests on the Dart VM).
 
 class Browser {
-  bool transportStyle = false;
+  String monitorMode = 'classic';
+  bool get transportStyle => monitorMode == 'transport';
   bool? _vent;
   bool get ventTransport => _vent ?? transportStyle;
   set ventTransport(bool value) => _vent = value;
