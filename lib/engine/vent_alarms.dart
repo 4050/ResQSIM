@@ -40,9 +40,11 @@ class VentAlarms {
       if (!standby) ...[
         if (vent.lung.disconnected) VentAlarm.disconnect else if (vent.lung.leak > 0) VentAlarm.leak,
         if ((now - lastFlow).inSeconds >= limits[VentAlarm.apnea]!) VentAlarm.apnea,
+        if (vent.currentPeak > limits[VentAlarm.highPressure]! ||
+            (m?.peakPressure ?? 0) > limits[VentAlarm.highPressure]!)
+          VentAlarm.highPressure,
         if (m != null) ...[
-          if (m.peakPressure > limits[VentAlarm.highPressure]!) VentAlarm.highPressure,
-          if (m.peakPressure < limits[VentAlarm.lowPressure]!) VentAlarm.lowPressure,
+          if (m.peakPressure < limits[VentAlarm.lowPressure]! && vent.currentPeak < limits[VentAlarm.lowPressure]!) VentAlarm.lowPressure,
           if (m.exhaledVolume < limits[VentAlarm.lowVolume]!) VentAlarm.lowVolume,
           if (m.exhaledVolume > limits[VentAlarm.highVolume]!) VentAlarm.highVolume,
           if (m.minuteVolume < limits[VentAlarm.lowMinute]!) VentAlarm.lowMinute,

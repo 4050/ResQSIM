@@ -143,9 +143,9 @@ enum LungParam {
 enum VentFault { obstruction, bronchospasm, kink, asynchrony, cough }
 
 class Lung {
-  const Lung({required this.compliance, required this.resistance, this.leak = 0,this.fault});
+  const Lung({required this.compliance, required this.resistance, this.leak = 0, this.fault});
   final VentFault? fault;
-  Lung withFault(VentFault? value)=>Lung(compliance:compliance,resistance:resistance,leak:leak,fault:value);
+  Lung withFault(VentFault? value) => Lung(compliance: compliance, resistance: resistance, leak: leak, fault: value);
 
   /// TODO(clinician): review. Placeholder values for a ventilated adult
   /// without lung disease.
@@ -168,9 +168,9 @@ class Lung {
   };
 
   Lung withValue(LungParam p, double v) => switch (p) {
-    LungParam.compliance => Lung(fault:fault, compliance: p.clamp(v), resistance: resistance, leak: leak),
-    LungParam.resistance => Lung(fault:fault, compliance: compliance, resistance: p.clamp(v), leak: leak),
-    LungParam.leak => Lung(fault:fault, compliance: compliance, resistance: resistance, leak: p.clamp(v)),
+    LungParam.compliance => Lung(fault: fault, compliance: p.clamp(v), resistance: resistance, leak: leak),
+    LungParam.resistance => Lung(fault: fault, compliance: compliance, resistance: p.clamp(v), leak: leak),
+    LungParam.leak => Lung(fault: fault, compliance: compliance, resistance: resistance, leak: p.clamp(v)),
   };
 
   /// Time constant R * C, s.
@@ -178,10 +178,14 @@ class Lung {
 
   @override
   bool operator ==(Object other) =>
-      other is Lung && other.compliance == compliance && other.resistance == resistance && other.leak == leak && other.fault==fault;
+      other is Lung &&
+      other.compliance == compliance &&
+      other.resistance == resistance &&
+      other.leak == leak &&
+      other.fault == fault;
 
   @override
-  int get hashCode => Object.hash(compliance, resistance, leak,fault);
+  int get hashCode => Object.hash(compliance, resistance, leak, fault);
 }
 
 enum BreathHold { inspiration, expiration }
@@ -301,6 +305,7 @@ class Ventilator {
   double _volume = 0; // L above the PEEP volume
   double _startVolume = 0; // L at breath start
   double _peak = 0;
+  double get currentPeak => _peak;
   double _endInspVolume = 0;
   double _pressureIntegral = 0;
   bool _inspDone = false;
@@ -321,10 +326,10 @@ class Ventilator {
   /// Whether the current breath is in inspiration.
   bool get inInspiration => _t < _breath.effectiveInspTime;
 
-  bool get canTrigger => !_paused && !lung.disconnected && _inspDone && _requested==null;
-  bool manualBreath(){
-    if(!canTrigger)return false;
-    _endBreath(lung.compliance/1000,manual:true);
+  bool get canTrigger => !_paused && !lung.disconnected && _inspDone && _requested == null;
+  bool manualBreath() {
+    if (!canTrigger) return false;
+    _endBreath(lung.compliance / 1000, manual: true);
     return true;
   }
 
@@ -358,15 +363,17 @@ class Ventilator {
       _sample = const VentSample(0, 0, 0);
       return false;
     }
-    final retained = (1 - lung.leak / 100)*(lung.fault==VentFault.kink?.25:1.0);
+    final retained = (1 - lung.leak / 100) * (lung.fault == VentFault.kink ? 0.25 : 1.0);
     final c = lung.compliance / 1000; // L/cmH2O
     // Illustrative airway loads and patient effort, independent of baseline controls.
-    final r = lung.resistance * switch(lung.fault){
-      VentFault.obstruction=>6.0,
-      VentFault.bronchospasm=>inInspiration?2.0:5.0,
-      VentFault.kink=>12.0,
-      _=>1.0,
-    };
+    final r =
+        lung.resistance *
+        switch (lung.fault) {
+          VentFault.obstruction => 6.0,
+          VentFault.bronchospasm => inInspiration ? 2.0 : 5.0,
+          VentFault.kink => 12.0,
+          _ => 1.0,
+        };
     final tau = r * c;
     final peep = _breath[VentSetting.peep] * (1 - lung.leak / 100);
     final ti = _breath.effectiveInspTime;
@@ -417,14 +424,14 @@ class Ventilator {
       pressure = peep;
     }
 
-    if(lung.fault==VentFault.cough || lung.fault==VentFault.asynchrony){
-      final cough=lung.fault==VentFault.cough;
-      final phase=(_t-ti*(cough?.65:.25))/(cough?.18:.38);
-      if(phase>=0 && phase<1){
-        final effort=(cough?35.0:-10.0)*math.sin(math.pi*phase);
-        pressure+=effort;
-        _volume=math.max(0.0,_volume-effort/r*h);
-        _peak=math.max(_peak,pressure);
+    if (lung.fault == VentFault.cough || lung.fault == VentFault.asynchrony) {
+      final cough = lung.fault == VentFault.cough;
+      final phase = (_t - ti * (cough ? 0.65 : 0.25)) / (cough ? 0.18 : 0.38);
+      if (phase >= 0 && phase < 1) {
+        final effort = (cough ? 35.0 : -10.0) * math.sin(math.pi * phase);
+        pressure += effort;
+        _volume = math.max(0.0, _volume - effort / r * h);
+        _peak = math.max(_peak, pressure);
       }
     }
     final flowLps = (_volume - v0) / h;
@@ -446,7 +453,7 @@ class Ventilator {
     return false;
   }
 
-  void _endBreath(double c,{bool manual=false}) {
+  void _endBreath(double c, {bool manual = false}) {
     final peep = _breath[VentSetting.peep] * (1 - lung.leak / 100);
     final rate = manual || _held > 0 ? 60 / (_t + _held) : _breath[VentSetting.rate];
     final vte = (_endInspVolume - _volume) * 1000;
