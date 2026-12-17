@@ -55,6 +55,12 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   /// Last report from the ventilator, null until the first one.
   VentStatusMessage? get status => _status;
 
+  void toggleFault(VentFault fault) {
+    _lung = _lung.withFault(_lung.fault == fault ? null : fault);
+    _send();
+    notifyListeners();
+  }
+
   void setLung(LungParam param, double value) {
     final next = _lung.withValue(param, value.roundToDouble());
     if (next == _lung) return;

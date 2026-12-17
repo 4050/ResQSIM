@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/link_protocol.dart';
 import '../engine/ventilator.dart';
+import '../engine/vent_alarms.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import '../link/code_pairing.dart';
@@ -288,7 +289,19 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
 
   _Page _page = _Page.controls;
   bool _stopRequested = false;
+  Duration? _nextTone;
   double _drag = 0;
+  String _label(VentAlarm alarm) => switch (alarm) {
+    VentAlarm.highPressure => strings.highPeak,
+    VentAlarm.lowPressure => strings.lowPeak,
+    VentAlarm.highVolume => strings.highVte,
+    VentAlarm.lowVolume => strings.lowVte,
+    VentAlarm.highMinute => strings.highMinute,
+    VentAlarm.lowMinute => strings.lowMinute,
+    VentAlarm.apnea => strings.ventApnea,
+    VentAlarm.disconnect => strings.openCircuit,
+    VentAlarm.leak => strings.circuitLeak,
+  };
   VentilatorController get _c => widget.controller;
 
   @override
@@ -303,6 +316,12 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     // Don't catch up on seconds after the tab was hidden.
     if (dt > const Duration(milliseconds: 100)) dt = const Duration(milliseconds: 100);
     _c.advance(dt);
+    if (!_browser.soundEnabled || _c.paused || _c.muteSeconds > 0 || _c.alarms.active.isEmpty) {
+      _nextTone = null;
+    } else if (_nextTone == null || elapsed >= _nextTone!) {
+      _browser.beep(frequency: 1100, seconds: .23);
+      _nextTone = elapsed + const Duration(seconds: 2);
+    }
   }
 
   @override
@@ -322,18 +341,15 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
           builder: (context, _) => Column(
             children: [
               if (transport) ColoredBox(color: const Color(0xFF17415B), child: _topBar()) else _topBar(),
-              if (transport) ...[_toolbar(), if (_page == _Page.controls && !_c.standby && !_stopRequested) _holds()],
-              if (!_c.standby && (_c.lung.leak > 0 || transport && (_c.pressureAlarm || _c.volumeAlarm)))
+              _toolbar(),
+              if (_page == _Page.controls && !_c.standby && !_stopRequested) _holds(),
+              if (_c.alarms.active.isNotEmpty)
                 Container(
                   color: const Color(0xFF982D24),
                   alignment: Alignment.center,
                   padding: const EdgeInsets.all(6),
                   child: Text(
-                    [
-                      if (_c.lung.disconnected) strings.openCircuit else if (_c.lung.leak > 0) strings.circuitLeak,
-                      if (transport && _c.pressureAlarm) strings.highPeak,
-                      if (transport && _c.volumeAlarm) strings.lowVte,
-                    ].join('   ·   '),
+                    _c.alarms.active.map(_label).join('   ·   '),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
@@ -341,7 +357,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (transport)
+                    if (transport || _page != _Page.controls || _stopRequested || _c.standby)
                       _pageBody()
                     else
                       Row(
@@ -384,6 +400,23 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     final engine = _c.ventilator;
     return Row(
       children: [
+        Expanded(
+          child: AppButton(
+            strings.ventManual,
+            engine.canTrigger ? _c.manualBreath : null,
+            key: const Key('vent.manual'),
+            minWidth: 0,
+          ),
+        ),
+        Expanded(
+          child: AppButton(
+            _c.boostSeconds > 0 ? '${strings.ventBoost} · ${_c.boostSeconds}s' : strings.ventBoost,
+            _c.paused ? null : _c.toggleBoost,
+            selected: _c.boostSeconds > 0,
+            key: const Key('vent.boost'),
+            minWidth: 0,
+          ),
+        ),
         for (final phase in BreathHold.values)
           Expanded(
             child: AppButton(
@@ -492,7 +525,16 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     }
     return switch (_page) {
       _Page.controls => _transportCharts(),
-      _Page.loops => VentLoops(_c.lastLoop),
+      _Page.loops => Column(
+        children: [
+          AppButton(
+            _c.reference.isEmpty ? strings.ventSave : strings.ventClear,
+            _c.lastLoop.isEmpty && _c.reference.isEmpty ? null : _c.toggleReference,
+            key: const Key('vent.reference'),
+          ),
+          Expanded(child: VentLoops(_c.lastLoop, reference: _c.reference)),
+        ],
+      ),
       _Page.monitoring => GridView.count(
         crossAxisCount: 3,
         childAspectRatio: 2.3,
@@ -520,32 +562,17 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             ),
         ],
       ),
-      _Page.alarms => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final pressure in [true, false])
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(width: 200, child: Text(pressure ? strings.highPeak : strings.lowVte)),
-                  AppButton('−', () => _c.adjustLimit(pressure, -1), key: Key('limit.minus.$pressure'), minWidth: 62),
-                  SizedBox(
-                    width: 96,
-                    child: Text(
-                      '${pressure ? _c.highPressure : _c.lowVolume}',
-                      key: Key('limit.$pressure'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 26),
-                    ),
-                  ),
-                  AppButton('+', () => _c.adjustLimit(pressure, 1), key: Key('limit.plus.$pressure'), minWidth: 62),
-                ],
-              ),
-            if (_c.lung.leak == 0 && !_c.pressureAlarm && !_c.volumeAlarm && !_c.standby && _c.measurements != null)
-              Text(strings.noAlarms),
-          ],
-        ),
+      _Page.alarms => ListView(
+        children: [
+          for (final entry in _c.alarms.limits.entries) _limitRow(entry.key, entry.value),
+          if (_c.alarms.active.isEmpty) Text(strings.noAlarms, textAlign: TextAlign.center),
+          Text(strings.ventHistory, style: const TextStyle(color: accentColor, fontSize: 18)),
+          for (final event in _c.alarms.history)
+            Text(
+              '${event.at.inMinutes}:${(event.at.inSeconds % 60).toString().padLeft(2, "0")}  ${event.active ? "+" : "−"}  ${_label(event.alarm)}',
+              style: TextStyle(color: event.active ? simColor : dimColor),
+            ),
+        ],
       ),
       _Page.modes => Center(
         child: Column(
@@ -578,6 +605,31 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     };
   }
 
+  Widget _limitRow(VentAlarm alarm, int value) {
+    final id = switch (alarm) {
+      VentAlarm.highPressure => 'true',
+      VentAlarm.lowVolume => 'false',
+      _ => alarm.name,
+    };
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Flexible(child: SizedBox(width: 200, child: Text(_label(alarm)))),
+        AppButton('−', () => _c.adjustAlarm(alarm, -1), key: Key('limit.minus.$id'), minWidth: 62),
+        SizedBox(
+          width: 96,
+          child: Text(
+            '$value',
+            key: Key('limit.$id'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 24),
+          ),
+        ),
+        AppButton('+', () => _c.adjustAlarm(alarm, 1), key: Key('limit.plus.$id'), minWidth: 62),
+      ],
+    );
+  }
+
   Widget _topBar() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -600,6 +652,26 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const Spacer(),
+          if (_c.boostSeconds > 0 && _page != _Page.controls)
+            Flexible(
+              child: Text('${strings.ventBoost} · ${_c.boostSeconds}s', style: const TextStyle(color: simColor)),
+            ),
+          Flexible(
+            child: AppButton(
+              _browser.soundEnabled ? strings.soundOn : strings.soundOff,
+              () => setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound()),
+              minWidth: 0,
+            ),
+          ),
+          if (_browser.soundEnabled)
+            Flexible(
+              child: AppButton(
+                _c.muteSeconds > 0 ? '${strings.resumeAlarms} ${_c.muteSeconds}s' : strings.muteAlarms,
+                _c.toggleMute,
+                selected: _c.muteSeconds > 0,
+                minWidth: 0,
+              ),
+            ),
           AppButton(_browser.wakeLockActive ? strings.screenKeptOn : strings.keepScreenOn, () async {
             await _browser.requestWakeLock();
             if (mounted) setState(() {});
@@ -735,7 +807,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
 
   Widget _settingTile(VentSetting s, bool transport) {
     final value = _c.draft[s];
-    final changed = value != _c.active[s] || _c.draft.mode != _c.active.mode;
+    final changed = value != _c.ventilator.settings[s] || _c.draft.mode != _c.active.mode;
     if (transport) {
       final tint = changed ? simColor : accentColor;
       return Column(
@@ -749,7 +821,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             key: Key('dial.${s.name}'),
             onVerticalDragStart: (_) => _drag = 0,
             onVerticalDragUpdate: (event) {
-              _drag -= event.delta.dy;
+              _drag -= event.delta.dy * (event.delta.dy.abs() > 12 ? 2 : 1);
               final steps = (_drag / 8).truncate();
               if (steps != 0) {
                 _drag -= steps * 8;
@@ -861,8 +933,7 @@ class LungPanel extends StatelessWidget {
       builder: (context, _) => Container(
         color: panelColor,
         padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: ListView(
           children: [
             Row(
               children: [
@@ -899,7 +970,7 @@ class LungPanel extends StatelessWidget {
                 style: const TextStyle(color: dimColor, fontSize: 14),
               )
             else ...[
-              LungControls(lung: c.lung, onChanged: c.setLung),
+              LungControls(lung: c.lung, onChanged: c.setLung, onFault: c.toggleFault),
               const SizedBox(height: 4),
               Text(
                 strings.timeConstant(c.lung.timeConstant.toStringAsFixed(2)),
@@ -923,7 +994,6 @@ class LungPanel extends StatelessWidget {
               ),
             ],
             if (onChangeRole != null) AppButton(strings.changeRole, onChangeRole, key: const Key('vent.changeRole')),
-            const Spacer(),
           ],
         ),
       ),
@@ -935,7 +1005,14 @@ class LungPanel extends StatelessWidget {
 /// ventilator's own panel and, for a linked ventilator, on the instructor
 /// tablet.
 class LungControls extends StatelessWidget {
-  const LungControls({super.key, required this.lung, required this.onChanged, this.compact = false});
+  final ValueChanged<VentFault> onFault;
+  const LungControls({
+    super.key,
+    required this.onFault,
+    required this.lung,
+    required this.onChanged,
+    this.compact = false,
+  });
 
   final Lung lung;
   final void Function(LungParam param, double value) onChanged;
@@ -953,6 +1030,24 @@ class LungControls extends StatelessWidget {
         () => onChanged(LungParam.leak, lung.disconnected ? 0 : 100),
         key: const Key('lung.disconnect'),
         selected: lung.disconnected,
+      ),
+      Wrap(
+        children: [
+          for (final (fault, label) in [
+            (VentFault.obstruction, strings.obstruction),
+            (VentFault.bronchospasm, strings.bronchospasm),
+            (VentFault.kink, strings.kink),
+            (VentFault.asynchrony, strings.asynchrony),
+            (VentFault.cough, strings.cough),
+          ])
+            AppButton(
+              label,
+              () => onFault(fault),
+              key: Key('lung.fault.${fault.name}'),
+              selected: lung.fault == fault,
+              minWidth: 0,
+            ),
+        ],
       ),
     ],
   );

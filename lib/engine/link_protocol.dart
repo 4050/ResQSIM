@@ -156,6 +156,7 @@ class LungMessage extends LinkMessage {
     'compliance': lung.compliance,
     'resistance': lung.resistance,
     if (lung.leak > 0) 'leak': lung.leak,
+    if (lung.fault != null) 'fault': lung.fault!.name,
     'paused': paused,
     'session': session,
   };
@@ -167,6 +168,7 @@ class LungMessage extends LinkMessage {
       seq: _int(j, 'seq'),
       // Kept within the panel limits, like the vitals.
       lung: Lung(
+        fault: VentFault.values.where((f) => f.name == j["fault"]).firstOrNull,
         compliance: LungParam.compliance.clamp(_num(j, 'compliance')),
         resistance: LungParam.resistance.clamp(_num(j, 'resistance')),
         leak: j.containsKey('leak') ? LungParam.leak.clamp(_num(j, 'leak')) : 0,
