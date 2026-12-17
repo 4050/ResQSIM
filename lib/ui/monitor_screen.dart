@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../engine/monitor_audio.dart';
 import '../engine/patient.dart';
 import '../engine/waveforms.dart';
 import '../l10n/strings.dart';
@@ -57,6 +58,8 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   Timer? _beatTimer;
 
   final _cuff = Cuff();
+  final _audio = MonitorAudio();
+  int _remaining = 0;
   bool _settings = false;
   int _lowHr = 50, _highHr = 140, _lowSat = 90;
 
@@ -90,7 +93,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     widget.feed.onBeat = () {
       if (_off.contains(ecgColor)) return;
       _beat.value = true;
-      _browser.beep();
+      _browser.beep(frequency: MonitorAudio.pitch(_off.contains(plethColor) ? null : _c.vitals[Vital.spo2]));
       _beatTimer?.cancel();
       _beatTimer = Timer(const Duration(milliseconds: 120), () => _beat.value = false);
     };
@@ -112,6 +115,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       if (_cuff.update(_c.elapsed, _c.vitals)) setState(() {});
     }
 
+    final now = _c.elapsed;
+    final tone = _audio.tick(
+      now,
+      elapsed,
+      audible: _browser.soundEnabled && !_c.paused && (_alarm(ecgColor) || _alarm(plethColor)),
+    );
+    if (tone != null) _browser.beep(frequency: tone, seconds: .14, volume: .18);
+    final remaining = _audio.remaining(now);
+    if (remaining != _remaining) setState(() => _remaining = remaining);
     _frames++;
     if (elapsed - _fpsWindowStart >= const Duration(seconds: 1)) {
       _fps.value = _frames;
@@ -246,7 +258,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
               ),
             ),
             if (widget.focus)
-              const SizedBox.shrink()
+              _browser.soundEnabled ? _muteButton() : const SizedBox.shrink()
             else if (pulse)
               ColoredBox(color: canvasColor, child: _controls())
             else if (transport)
@@ -470,8 +482,25 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(flex: 3, child: _vital(strings.heartRate, r(Vital.heartRate), ecgColor, heart: true)),
-        Expanded(flex: 3, child: _vital(strings.spo2, r(Vital.spo2), plethColor)),
+        Expanded(
+          flex: 3,
+          child: ColoredBox(
+            color: _alarm(ecgColor) ? const Color(0xFF721C22) : bgColor,
+            child: _vital(
+              _alarm(ecgColor) ? '! ${strings.heartRate}' : strings.heartRate,
+              r(Vital.heartRate),
+              ecgColor,
+              heart: true,
+            ),
+          ),
+        ),
+        Expanded(
+          flex: 3,
+          child: ColoredBox(
+            color: _alarm(plethColor) ? const Color(0xFF721C22) : bgColor,
+            child: _vital(_alarm(plethColor) ? '! ${strings.spo2}' : strings.spo2, r(Vital.spo2), plethColor),
+          ),
+        ),
         Expanded(flex: 2, child: _vital(strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor)),
         Expanded(
           flex: 2,
@@ -629,6 +658,17 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     ),
   );
 
+  Widget _muteButton() => AppButton(
+    _remaining > 0 ? '${strings.resumeAlarms} ${_stamp(Duration(seconds: _remaining))}' : strings.muteAlarms,
+    () => setState(() {
+      _audio.toggle(_c.elapsed);
+      _remaining = _audio.remaining(_c.elapsed);
+    }),
+    key: const Key('muteAlarms'),
+    selected: _remaining > 0,
+    minWidth: 0,
+  );
+
   Widget _controls() {
     return Padding(
       padding: const EdgeInsets.all(8),
@@ -654,6 +694,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
               ),
             ),
           ],
+          if (_browser.soundEnabled) Flexible(child: _muteButton()),
           Flexible(
             child: AppButton(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
               setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound());

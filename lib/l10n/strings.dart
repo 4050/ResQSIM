@@ -50,6 +50,8 @@ abstract class AppStrings {
   String get offlineNotReady;
   String get modePwa;
   String get modeBrowser;
+  String get muteAlarms;
+  String get resumeAlarms;
   String get soundOn;
   String get soundOff;
   String get keepScreenOn;
@@ -256,6 +258,8 @@ abstract class AppStrings {
     'offlineNotReady': offlineNotReady,
     'modePwa': modePwa,
     'modeBrowser': modeBrowser,
+    'muteAlarms': muteAlarms,
+    'resumeAlarms': resumeAlarms,
     'soundOn': soundOn,
     'soundOff': soundOff,
     'keepScreenOn': keepScreenOn,
@@ -484,6 +488,10 @@ class EnStrings extends AppStrings {
   String get modePwa => 'PWA';
   @override
   String get modeBrowser => 'browser';
+  @override
+  String get muteAlarms => 'Mute 2 min';
+  @override
+  String get resumeAlarms => 'Unmute';
   @override
   String get soundOn => 'Sound: on';
   @override

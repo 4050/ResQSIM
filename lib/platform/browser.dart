@@ -70,6 +70,10 @@ class Browser {
     osc.connect(gain);
     gain.connect(ctx.destination);
     final now = ctx.currentTime;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(volume, now + seconds * .08);
+    gain.gain.setValueAtTime(volume, now + seconds * .8);
+    gain.gain.linearRampToValueAtTime(0, now + seconds);
     osc.start(now);
     osc.stop(now + seconds);
   }
