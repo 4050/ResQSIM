@@ -15,6 +15,12 @@ class Cuff {
     _started = now;
   }
 
+  void disconnect() {
+    _started = null;
+    measuredAt = null;
+    reading = null;
+  }
+
   void reset() {
     _started = null;
     measuredAt = null;

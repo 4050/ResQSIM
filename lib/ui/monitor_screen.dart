@@ -64,7 +64,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   bool _review = false;
   int? _session;
   final _snapshots = <SweepBuffer, SweepBuffer>{};
-  final _samples = <({Duration at, VitalSigns values})>[];
+  final _samples = <({Duration at, VitalSigns values, Set<Color> missing})>[];
   SweepBuffer _trace(SweepBuffer live) => _snapshots[live] ?? live;
 
   void _thaw() {
@@ -110,7 +110,40 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       AppButton('+', value < max ? () => setState(() => update(value + 1)) : null, minWidth: 52),
     ],
   );
-  final _off = <Color>{};
+  final _localOff = <Color>{};
+  final _remoteOff = <Color>{};
+  Set<Color> get _off =>
+      _localOff.isEmpty ? _remoteOff : {..._localOff, ..._remoteOff, if (_localOff.contains(co2Color)) respColor};
+
+  void _syncSensors() {
+    final faults = _c.faults;
+    if (faults.isEmpty && _remoteOff.isEmpty) return;
+    final next = <Color>{
+      if (faults.contains(SignalFault.ecgOff)) ecgColor,
+      if (faults.contains(SignalFault.plethOff)) plethColor,
+      if (faults.contains(SignalFault.cuffOff)) nibpColor,
+      if (faults.contains(SignalFault.capnoOff)) co2Color,
+      if (faults.contains(SignalFault.capnoOff) || faults.contains(SignalFault.respirationOff)) respColor,
+    };
+    if (next.length == _remoteOff.length && next.containsAll(_remoteOff)) return;
+    for (final (color, buffer) in [
+      (ecgColor, widget.feed.ecg),
+      (plethColor, widget.feed.pleth),
+      (co2Color, widget.feed.co2),
+    ]) {
+      if (_remoteOff.contains(color) != next.contains(color)) {
+        buffer.clear();
+        _thaw();
+      }
+    }
+    if (next.contains(nibpColor)) _cuff.disconnect();
+    setState(() {
+      _remoteOff
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
   @override
   void didUpdateWidget(MonitorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -155,13 +188,14 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       _session = _c.session;
       setState(_clearReview);
     }
+    _syncSensors();
     if (!_c.paused) {
       widget.feed.generate(dt, _c.vitals, faults: _c.faults);
       if (_samples.isEmpty || _c.elapsed - _samples.first.at >= const Duration(seconds: 10)) {
-        _samples.insert(0, (at: _c.elapsed, values: _c.vitals));
+        _samples.insert(0, (at: _c.elapsed, values: _c.vitals, missing: {..._off}));
         if (_samples.length > 180) _samples.removeLast();
       }
-      if (_cuff.update(_c.elapsed, _c.vitals)) setState(() {});
+      if (!_remoteOff.contains(nibpColor) && _cuff.update(_c.elapsed, _c.vitals)) setState(() {});
     }
 
     final now = _c.elapsed;
@@ -282,25 +316,46 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                           child: Column(
                             children: [
                               Expanded(
-                                child: SweepTrace(
-                                  buffer: _trace(widget.feed.ecg),
-                                  color: ecgColor,
-                                  label: strings.ecgLead,
-                                ),
+                                child: _off.contains(ecgColor)
+                                    ? Center(
+                                        child: Text(
+                                          '${strings.ecgLead} · ${strings.sensorOff}',
+                                          style: TextStyle(color: ecgColor),
+                                        ),
+                                      )
+                                    : SweepTrace(
+                                        buffer: _trace(widget.feed.ecg),
+                                        color: ecgColor,
+                                        label: strings.ecgLead,
+                                      ),
                               ),
                               Expanded(
-                                child: SweepTrace(
-                                  buffer: _trace(widget.feed.pleth),
-                                  color: plethColor,
-                                  label: strings.pleth,
-                                ),
+                                child: _off.contains(plethColor)
+                                    ? Center(
+                                        child: Text(
+                                          '${strings.pleth} · ${strings.sensorOff}',
+                                          style: TextStyle(color: plethColor),
+                                        ),
+                                      )
+                                    : SweepTrace(
+                                        buffer: _trace(widget.feed.pleth),
+                                        color: plethColor,
+                                        label: strings.pleth,
+                                      ),
                               ),
                               Expanded(
-                                child: SweepTrace(
-                                  buffer: _trace(widget.feed.co2),
-                                  color: co2Color,
-                                  label: strings.co2Trace,
-                                ),
+                                child: _off.contains(co2Color)
+                                    ? Center(
+                                        child: Text(
+                                          '${strings.co2Trace} · ${strings.sensorOff}',
+                                          style: TextStyle(color: co2Color),
+                                        ),
+                                      )
+                                    : SweepTrace(
+                                        buffer: _trace(widget.feed.co2),
+                                        color: co2Color,
+                                        label: strings.co2Trace,
+                                      ),
                               ),
                             ],
                           ),
@@ -358,7 +413,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                             _snapshots.isNotEmpty
                                 ? strings.frozen
                                 : bad
-                                ? strings.signalPoor
+                                ? _off.isNotEmpty
+                                      ? strings.probeMissing
+                                      : strings.signalPoor
                                 : strings.signalGood,
                             style: TextStyle(color: bad || _snapshots.isNotEmpty ? simColor : ecgColor, fontSize: 13),
                           ),
@@ -441,6 +498,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                                     : off
                                     ? dimColor
                                     : color,
+                                channel: color,
                                 heart: color == ecgColor && !off,
                               ),
                               if (limits.isNotEmpty && !off)
@@ -633,7 +691,12 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     );
   }
 
-  Widget _vital(String name, String value, Color color, {bool heart = false}) {
+  Widget _vital(String name, String value, Color color, {bool heart = false, Color? channel}) {
+    if (_off.contains(channel ?? color)) {
+      value = strings.noValue;
+      heart = false;
+      name = '$name · ${strings.sensorOff}';
+    }
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 8, vertical: widget.embedded ? 2 : 8),
       child: Column(
@@ -693,13 +756,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 Expanded(
                   child: AppButton(
                     label,
-                    () => setState(() {
-                      if (!_off.remove(color)) {
-                        _off.add(color);
-                      } else {
-                        buffer.clear();
-                      }
-                    }),
+                    _remoteOff.contains(color)
+                        ? null
+                        : () => setState(() {
+                            if (!_localOff.remove(color)) {
+                              _localOff.add(color);
+                            } else {
+                              buffer.clear();
+                            }
+                          }),
                     selected: !_off.contains(color),
                     key: Key('sensor.$label'),
                     minWidth: 0,
@@ -816,7 +881,12 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                             ])
                               Expanded(
                                 child: Center(
-                                  child: Text(sample.values[v].round().toString(), style: TextStyle(color: color)),
+                                  child: Text(
+                                    sample.missing.contains(color)
+                                        ? strings.noValue
+                                        : sample.values[v].round().toString(),
+                                    style: TextStyle(color: color),
+                                  ),
                                 ),
                               ),
                           ],
@@ -852,7 +922,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 if ((DisplayStyle.of(context)?.monitorMode ?? 'classic') == 'classic')
                   AppButton(
                     _cuff.busy ? strings.measuring : strings.measureBp,
-                    _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                    _remoteOff.contains(nibpColor) || _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
                     minWidth: 0,
                   ),
               ],
@@ -897,7 +967,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             Expanded(
               child: AppButton(
                 _cuff.busy ? strings.measuring : strings.measureBp,
-                _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                _remoteOff.contains(nibpColor) || _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
                 key: const Key('measureBp'),
                 minWidth: 0,
               ),
