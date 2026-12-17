@@ -5,6 +5,35 @@ import 'package:resqsim/platform/platform.dart';
 import 'package:resqsim/ui/sweep_trace.dart';
 
 void main() {
+  for (final role in ['monitor', 'ventilator']) {
+    testWidgets('Native $role keeps three curves after rotation and Classic stays selectable', (tester) async {
+      final browser = Browser();
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1024, 768);
+      addTearDown(tester.view.reset);
+      for (final classic in [false, true]) {
+        await tester.pumpWidget(ResQSimApp(browser: browser));
+        if (classic) {
+          final button = find.byKey(Key(role == 'monitor' ? 'style.classic' : 'style.vent.classic'));
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pump();
+        }
+        final tile = find.byKey(Key('role.$role'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pump();
+        for (final size in [const Size(1024, 768), const Size(768, 1024)]) {
+          tester.view.physicalSize = size;
+          await tester.pump();
+          expect(find.byKey(Key('native.$role')), classic ? findsNothing : findsOneWidget);
+          expect(find.byType(SweepTrace), findsNWidgets(3));
+        }
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  }
+
   testWidgets('Pulse remembers monitor choice and follows CO2 disconnection after rotation', (tester) async {
     final browser = Browser();
     tester.view.devicePixelRatio = 1;

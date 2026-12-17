@@ -233,6 +233,12 @@ void main() {
     for (final label in [strings.heartRate, strings.spo2, strings.nibp, strings.respRate, strings.etco2]) {
       expect(find.text(label), findsOneWidget, reason: label);
     }
+    expect(find.byKey(const Key('native.monitor')), findsOneWidget);
+    expect(find.text(strings.noValue), findsOneWidget);
+    await tester.tap(find.byKey(const Key('measureBp')));
+    for (var i = 0; i < 82; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('120/80'), findsOneWidget);
     expect(find.text(strings.instructorTitle), findsNothing);
   });

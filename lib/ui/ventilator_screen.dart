@@ -333,15 +333,20 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
   @override
   Widget build(BuildContext context) {
     final transport = DisplayStyle.of(context)?.ventTransport ?? false;
+    final native = DisplayStyle.of(context)?.ventMode == 'native';
     return ColoredBox(
-      color: transport ? const Color(0xFF061724) : bgColor,
+      color: transport
+          ? const Color(0xFF061724)
+          : native
+          ? canvasColor
+          : bgColor,
       child: SafeArea(
         child: ListenableBuilder(
           listenable: _c,
           builder: (context, _) => Column(
             children: [
               if (transport) ColoredBox(color: const Color(0xFF17415B), child: _topBar()) else _topBar(),
-              _toolbar(),
+              if (!native) _toolbar(),
               if (_page == _Page.controls && !_c.standby && !_stopRequested) _holds(),
               if (_c.alarms.active.isNotEmpty)
                 Container(
@@ -359,6 +364,8 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                   children: [
                     if (transport || _page != _Page.controls || _stopRequested || _c.standby)
                       _pageBody()
+                    else if (native)
+                      _nativeCharts()
                     else
                       Row(
                         children: [
@@ -388,7 +395,8 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                   ],
                 ),
               ),
-              _settingsBar(transport),
+              _settingsBar(transport, native),
+              if (native) _toolbar(),
             ],
           ),
         ),
@@ -734,6 +742,96 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     _ => const Color(0xFFFFFFFF),
   };
 
+  Widget _nativeCharts() {
+    Widget metric(VentReading r, Color color, {bool small = false}) {
+      final name = Text(
+        strings.ventReadingName(r),
+        style: TextStyle(fontSize: small ? 14 : 18, color: respColor, fontWeight: FontWeight.w600),
+      );
+      final value = Text(
+        _readingText(r, _c.measurements),
+        key: Key('vent.reading.${r.name}'),
+        style: TextStyle(fontSize: small ? 18 : 64, height: 1.05, color: color, fontWeight: FontWeight.w700),
+      );
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: small
+              ? FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Row(children: [name, const SizedBox(width: 8), value]),
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(
+                      flex: 1,
+                      child: FittedBox(fit: BoxFit.scaleDown, child: name),
+                    ),
+                    Expanded(flex: 3, child: FittedBox(child: value)),
+                  ],
+                ),
+        ),
+      );
+    }
+
+    return Column(
+      key: const Key('native.ventilator'),
+      children: [
+        for (final (buffer, label, color, interval, left, right) in [
+          (_c.pressure, strings.pressureTrace, pressureColor, 10.0, VentReading.peakPressure, VentReading.peep),
+          (_c.flow, strings.flowTrace, flowColor, 45.0, VentReading.minuteVolume, VentReading.rate),
+          (_c.volume, strings.volumeTrace, volumeColor, 300.0, VentReading.exhaledVolume, VentReading.ieRatio),
+        ])
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  flex: 68,
+                  child: SignalCard(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(40, 10, 10, 10),
+                      child: CustomPaint(
+                        painter: ChartGrid(buffer.min, buffer.max, interval),
+                        child: SweepTrace(buffer: buffer, label: label, color: color),
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  flex: 32,
+                  child: SignalCard(
+                    tint: color,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          metric(left, color),
+                          Container(width: 1, color: color.withValues(alpha: .4)),
+                          metric(right, color),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        SizedBox(
+          height: 32,
+          child: Row(
+            children: [
+              metric(VentReading.plateauPressure, pressureColor, small: true),
+              metric(VentReading.meanPressure, pressureColor, small: true),
+              metric(VentReading.fio2, respColor, small: true),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _transportCharts() => Row(
     key: const Key('transport.charts'),
     children: [
@@ -764,7 +862,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     ],
   );
 
-  Widget _settingsBar(bool transport) {
+  Widget _settingsBar(bool transport, bool native) {
     final settings = [
       for (final s in VentSetting.values)
         if (s.usedIn(_c.draft.mode)) s,
@@ -787,7 +885,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
                 ),
             ],
           ),
-          for (final s in settings) Expanded(child: _settingTile(s, transport)),
+          for (final s in settings) Expanded(child: _settingTile(s, transport, native)),
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -805,7 +903,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     );
   }
 
-  Widget _settingTile(VentSetting s, bool transport) {
+  Widget _settingTile(VentSetting s, bool transport, bool native) {
     final value = _c.draft[s];
     final changed = value != _c.ventilator.settings[s] || _c.draft.mode != _c.active.mode;
     if (transport) {
@@ -867,32 +965,52 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: BoxDecoration(
+        color: native ? canvasColor : null,
         border: Border.all(color: changed ? accentColor : borderColor, width: changed ? 2 : 1),
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(strings.ventSettingName(s), style: const TextStyle(color: dimColor, fontSize: 14)),
-          Text(
-            formatSetting(s, value),
-            key: Key('vent.setting.${s.name}'),
-            style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: changed ? accentColor : null),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              strings.ventSettingName(s),
+              style: TextStyle(color: native ? respColor : dimColor, fontSize: native ? 16 : 14),
+            ),
+          ),
+          if (native)
+            Container(
+              height: 2,
+              margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              color: changed ? simColor : accentColor,
+            ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              formatSetting(s, value),
+              key: Key('vent.setting.${s.name}'),
+              style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: changed ? accentColor : null),
+            ),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              AppButton(
-                '−',
-                value > s.min ? () => _c.editSetting(s, -1) : null,
-                key: Key('vent.minus.${s.name}'),
-                minWidth: 52,
+              Expanded(
+                child: AppButton(
+                  '−',
+                  value > s.min ? () => _c.editSetting(s, -1) : null,
+                  key: Key('vent.minus.${s.name}'),
+                  minWidth: 0,
+                ),
               ),
-              AppButton(
-                '+',
-                value < s.max ? () => _c.editSetting(s, 1) : null,
-                key: Key('vent.plus.${s.name}'),
-                minWidth: 52,
+              Expanded(
+                child: AppButton(
+                  '+',
+                  value < s.max ? () => _c.editSetting(s, 1) : null,
+                  key: Key('vent.plus.${s.name}'),
+                  minWidth: 0,
+                ),
               ),
             ],
           ),

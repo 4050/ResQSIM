@@ -82,7 +82,7 @@ class RoleHome extends StatefulWidget {
 
 class _RoleHomeState extends State<RoleHome> {
   late final _preferences = widget.browser ?? Browser();
-  late bool _ventTransport = _preferences.ventTransport;
+  late String _ventMode = _preferences.ventMode;
   late String _monitorMode = _preferences.monitorMode;
   AppRole? _role;
   String? _invitation;
@@ -101,14 +101,14 @@ class _RoleHomeState extends State<RoleHome> {
   Widget build(BuildContext context) {
     return DisplayStyle(
       monitorMode: _monitorMode,
-      ventTransport: _ventTransport,
+      ventMode: _ventMode,
       selectVent: (value) {
-        _preferences.ventTransport = value;
-        setState(() => _ventTransport = value);
+        _preferences.ventMode = value;
+        setState(() => _ventMode = value);
       },
       select: (value) {
         // Persist the inherited legacy choice before changing the monitor.
-        _preferences.ventTransport = _ventTransport;
+        _preferences.ventMode = _ventMode;
         _preferences.monitorMode = value;
         setState(() => _monitorMode = value);
       },
