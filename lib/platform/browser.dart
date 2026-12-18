@@ -7,7 +7,9 @@ import 'dart:math' as math;
 import 'package:web/web.dart' as web;
 
 @JS('resqRelaySetup')
-external void configureRelay();
+external void _configureRelay();
+
+void configureRelay() => _configureRelay();
 
 class Browser {
   static const _styleKey = 'resqsim.display.v1';
