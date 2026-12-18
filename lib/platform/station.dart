@@ -96,7 +96,7 @@ class IPadStation extends ChangeNotifier {
       final result = await stationChannel.invokeMethod<Object?>(method, {
         'epoch': epoch,
         'role': id.name,
-        if (text != null) 'text': text,
+        'text': ?text,
       });
       if (!_closed && method == 'show' && states[id] == 'pairing' && result is Uint8List) {
         qr = result;
