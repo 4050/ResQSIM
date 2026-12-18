@@ -25,3 +25,5 @@ class Browser {
   bool get offlineReady => false;
   bool get standalone => false;
 }
+
+void configureRelay() {}

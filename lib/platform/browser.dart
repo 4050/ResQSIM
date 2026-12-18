@@ -6,6 +6,9 @@ import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
+@JS('resqRelaySetup')
+external void configureRelay();
+
 class Browser {
   static const _styleKey = 'resqsim.display.v1';
   bool get transportStyle => monitorMode == 'transport';

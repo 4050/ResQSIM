@@ -1,7 +1,4 @@
-// WebRTC data channel between iPads. No TURN: the iPads must share a Wi-Fi
-// network (or one iPad's hotspot); STUN only helps them find each other. The offer and answer travel once
-// through the pairing relay (relay_web.dart).
-
+// WebRTC data channel. Direct QR pairing always stays local.
 import 'dart:async';
 import 'dart:js_interop';
 
@@ -14,6 +11,11 @@ import '../link/signal_codec.dart';
 
 export 'relay_web.dart' show createRelay;
 
+@JS('resqIce')
+external JSPromise<JSString> _configureIce(web.RTCPeerConnection pc);
+@JS('resqRoute')
+external JSPromise<JSString> _routeStats(web.RTCPeerConnection pc);
+
 PeerConnector? createPeerConnector() => _WebPeerConnector();
 
 PeerConnector? createOfflineConnector() => _WebPeerConnector(offline: true);
@@ -25,7 +27,8 @@ const _stun = 'stun:stun.l.google.com:19302';
 
 class _WebPeerConnector implements PeerConnector {
   _WebPeerConnector({bool offline = false})
-    : _pc = web.RTCPeerConnection(
+    : _offline = offline,
+      _pc = web.RTCPeerConnection(
         web.RTCConfiguration(iceServers: <web.RTCIceServer>[if (!offline) web.RTCIceServer(urls: _stun.toJS)].toJS),
       ) {
     // Negotiated channel with a fixed id: both sides open it themselves, so
@@ -34,6 +37,17 @@ class _WebPeerConnector implements PeerConnector {
     _transport = _DataChannelTransport(_pc, _channel);
     _pc.oniceconnectionstatechange = ((web.Event _) => _log?.call('ice ${_pc.iceConnectionState}')).toJS;
     _transport.onState = (s) => _log?.call('connection $s');
+  }
+
+  final bool _offline;
+  Future<void> _prepare() async {
+    if (_offline) return;
+    try {
+      final status = await _configureIce(_pc).toDart;
+      _log?.call(status.toDart);
+    } catch (_) {
+      _log?.call('Direct only · TURN unavailable');
+    }
   }
 
   void Function(String message)? _log;
@@ -64,11 +78,14 @@ class _WebPeerConnector implements PeerConnector {
 
   Future<String> _localSdp() async {
     await _gathered();
-    return _pc.localDescription!.sdp;
+    final sdp = _pc.localDescription!.sdp;
+    if (!_offline) _log?.call(sdp.contains(' typ relay') ? 'TURN candidate available' : 'No TURN candidate');
+    return sdp;
   }
 
   @override
   Future<String> createOffer(LinkRole role) async {
+    await _prepare();
     final offer = (await _pc.createOffer().toDart)!;
     await _pc.setLocalDescription(web.RTCLocalSessionDescriptionInit(type: offer.type, sdp: offer.sdp)).toDart;
     return Signal.fromSdp(await _localSdp(), SignalType.offer, role).encode();
@@ -81,6 +98,7 @@ class _WebPeerConnector implements PeerConnector {
 
   @override
   Future<String> answerOffer(Signal offer, LinkRole myRole) async {
+    await _prepare();
     await _pc.setRemoteDescription(web.RTCSessionDescriptionInit(type: 'offer', sdp: offer.toSdp())).toDart;
     final answer = (await _pc.createAnswer().toDart)!;
     await _pc.setLocalDescription(web.RTCLocalSessionDescriptionInit(type: answer.type, sdp: answer.sdp)).toDart;
@@ -91,7 +109,7 @@ class _WebPeerConnector implements PeerConnector {
   Future<void> close() => _transport.close();
 }
 
-class _DataChannelTransport implements LinkTransport {
+class _DataChannelTransport implements LinkTransport, RouteDiagnostics {
   _DataChannelTransport(this._pc, this._channel) {
     _channel.onopen = ((web.Event _) => _set(true)).toJS;
     _channel.onclose = ((web.Event _) => _set(false)).toJS;
@@ -116,9 +134,37 @@ class _DataChannelTransport implements LinkTransport {
   final _connection = StreamController<bool>.broadcast();
   bool _connected = false;
 
+  Timer? _timer;
+  final _routes = StreamController<String>.broadcast();
+  @override
+  String get route => _route;
+  String _route = '';
+  @override
+  Stream<String> get routeChanges => _routes.stream;
+
+  Future<void> _refreshRoute(int generation) async {
+    var result = '';
+    try {
+      result = (await _routeStats(_pc).toDart.timeout(const Duration(seconds: 3))).toDart;
+    } catch (_) {
+      // Some WebKit versions omit candidate pair details.
+    }
+    if (!_connected || generation != _generation) return;
+    if (result != _route) _routes.add(_route = result);
+    _timer = Timer(const Duration(seconds: 3), () => _refreshRoute(generation));
+  }
+
+  int _generation = 0;
   void _set(bool up) {
     if (_connected == up) return;
     _connected = up;
+    _generation++;
+    _timer?.cancel();
+    if (up) {
+      unawaited(_refreshRoute(_generation));
+    } else {
+      _route = '';
+    }
     _connection.add(up);
   }
 

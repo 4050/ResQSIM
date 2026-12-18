@@ -841,7 +841,7 @@ class EnStrings extends AppStrings {
   @override
   String get pairingLogTitle => 'Link log (send a screenshot if linking fails):';
   @override
-  String get pairingTimeout => 'Could not connect. Both iPads must be on the same Wi-Fi.';
+  String get pairingTimeout => 'Connection timed out. Check internet access, Wi-Fi isolation and TURN setup.';
   @override
   String get pairingUnsupported => 'This browser cannot link devices.';
   @override

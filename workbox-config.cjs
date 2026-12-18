@@ -14,7 +14,7 @@ module.exports = {
     'flutter.js',
     'flutter_bootstrap.js',
     'main.dart.js',
-    'qr.js',
+    'qr.js', 'connectivity.js',
     'vendor/qr.min.js',
     'canvaskit/canvaskit.js',
     'canvaskit/canvaskit.wasm',

@@ -28,7 +28,7 @@ Individual **Connect** buttons remain available for single-device pairing. While
 
 Requirements and limits:
 
-- both iPads on the **same Wi-Fi** network, with internet while pairing;
+- internet for room pairing, and either a direct route between devices or a configured TURN service;
 - the app must be served over **HTTPS** (WebRTC needs it), e.g. Netlify;
 - the monitor does not keep its own patient: while linked it shows exactly what the instructor sets, waveforms are drawn locally from the numbers;
 - paired devices try to reconnect automatically after a drop. If needed, press **Reconnect** on both sides (instructor: in the device row; monitor: in the hidden panel). They pair again with the same code, nothing to type; the monitor keeps the last values on screen meanwhile. The device keeps resending for 15 s, so the order of the presses does not matter much;
@@ -42,6 +42,13 @@ flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peer
 ```
 
 Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
+
+### Shared Wi-Fi and TURN
+
+1. Create a dedicated Cloudflare Realtime TURN key. In Netlify set production Functions environment variables `TURN_KEY_ID`, `TURN_KEY_API_TOKEN` and a separate random `RESQSIM_RELAY_CODE` (for example `openssl rand -hex 24`). Redeploy with the function. Keep provider secrets out of Flutter, logs and public previews.
+2. On each trusted iPad open **TURN** on the role screen once. Enter only the enrollment code. This is saved in local storage for this origin. Submit an empty value to remove it. Rotate the server code when a tablet is lost. Anyone holding this code can obtain temporary credentials and incur relay usage. Monitor usage and restrict distribution.
+3. Join by room code or online QR. Both endpoints gather direct and relay candidates. The instructor sees Direct or TURN and round-trip time when WebRTC exposes the selected pair. A successful enrollment only checks credential issuance. Verify TURN on an isolated network with a real settings change. Offline QR bypasses this service.
+4. If the enrollment check fails, verify Netlify function deployment and environment scope. If pairing fails, check the pairing log for a relay candidate. The network must still allow the signaling service and a route to TURN. Credentials last two hours. Reconnect to get fresh credentials for longer sessions.
 
 ### QR pairing
 
