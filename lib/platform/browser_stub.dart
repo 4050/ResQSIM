@@ -17,12 +17,13 @@ class Browser {
 
   void enableSound() {
     _sound = true;
-    if (onIPad)
+    if (onIPad) {
       unawaited(
         stationChannel.invokeMethod<void>('sound', {'enabled': true}).catchError((Object e) {
           _sound = false;
         }),
       );
+    }
   }
 
   void disableSound() {
@@ -39,10 +40,11 @@ class Browser {
 
   void stopAirflow() => airflow(0);
   void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {
-    if (onIPad && _sound)
+    if (onIPad && _sound) {
       unawaited(
         stationChannel.invokeMethod<void>('beep', {'frequency': frequency, 'seconds': seconds, 'volume': volume}),
       );
+    }
   }
 
   Future<bool> requestWakeLock() async {
