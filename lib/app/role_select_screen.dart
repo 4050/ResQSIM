@@ -3,10 +3,11 @@ import 'package:flutter/widgets.dart';
 
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
-import 'controls.dart';
-import 'display_style.dart';
+import '../ui/core/controls.dart';
+import '../ui/core/display_style.dart';
+import 'role_view_model.dart';
 
-enum AppRole { monitor, ventilator, instructor }
+export 'role_view_model.dart' show AppRole;
 
 class RoleSelectScreen extends StatelessWidget {
   const RoleSelectScreen({super.key, required this.onSelected, this.invitation});

@@ -1,17 +1,17 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../engine/vent_alarms.dart';
-import '../engine/vent_audio.dart';
-import '../engine/ventilator.dart';
-import '../l10n/strings.dart';
-import '../platform/platform.dart';
-import 'controls.dart';
-import 'display_style.dart';
-import 'paused_banner.dart';
-import 'sweep_trace.dart';
+import '../../engine/vent_alarms.dart';
+import '../../engine/vent_audio.dart';
+import '../../engine/ventilator.dart';
+import '../../l10n/strings.dart';
+import '../../platform/platform.dart';
+import '../../state/ventilator_controller.dart';
+import '../core/controls.dart';
+import '../core/display_style.dart';
+import '../core/paused_banner.dart';
+import '../core/sweep_trace.dart';
 import 'vent_loops.dart';
-import 'ventilator_controller.dart';
 
 /// What the students see: pressure, flow and volume curves, measured values
 /// and the settings bar.

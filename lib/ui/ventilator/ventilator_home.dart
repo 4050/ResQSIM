@@ -1,19 +1,19 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/link_protocol.dart';
-import '../l10n/strings.dart';
-import '../link/code_pairing.dart';
-import '../link/link_keeper.dart';
-import '../link/link_transport.dart';
-import '../link/remote_ventilator.dart';
-import '../link_factories.dart';
-import '../platform/platform.dart';
-import '../platform/station.dart';
-import 'code_pairing_screen.dart';
-import 'controls.dart';
+import '../../engine/link_protocol.dart';
+import '../../l10n/strings.dart';
+import '../../link/code_pairing.dart';
+import '../../link/link_keeper.dart';
+import '../../link/link_transport.dart';
+import '../../link/remote_ventilator.dart';
+import '../../link_factories.dart';
+import '../../platform/platform.dart';
+import '../../platform/station.dart';
+import '../../state/ventilator_controller.dart';
+import '../core/controls.dart';
+import '../core/tap_counter.dart';
+import '../pairing/code_pairing_screen.dart';
 import 'lung_controls.dart';
-import 'tap_counter.dart';
-import 'ventilator_controller.dart';
 import 'ventilator_display.dart';
 
 /// Ventilator role: the ventilator fills the screen and the instructor's

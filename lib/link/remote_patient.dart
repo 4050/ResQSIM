@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
-import '../ui/patient_source.dart';
+import '../state/patient_source.dart';
 import 'link_transport.dart';
 
 /// Monitor side of the link: shows the patient state sent by the instructor

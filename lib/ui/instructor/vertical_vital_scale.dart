@@ -1,8 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/patient.dart';
-import '../l10n/strings.dart';
-import 'controls.dart';
+import '../../engine/patient.dart';
+import '../../l10n/strings.dart';
+import '../core/controls.dart';
 
 class VerticalVitalScale extends StatelessWidget {
   const VerticalVitalScale({

@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 
-import '../engine/ventilator.dart';
 import '../engine/vent_alarms.dart';
-import 'sweep_trace.dart';
+import '../engine/ventilator.dart';
+import 'sweep_buffer.dart';
 
 /// Wraps the engine's [Ventilator] for the UI: owns the waveform buffers and
 /// the student's not yet confirmed settings ([draft]).

@@ -2,28 +2,28 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../engine/link_protocol.dart';
-import '../engine/ventilator.dart';
-import '../l10n/strings.dart';
-import '../link/code_pairing.dart';
-import '../link/device_link.dart';
-import '../link/instructor_link.dart';
-import '../link/link_keeper.dart';
-import '../link/link_transport.dart';
-import '../link/pairing_room.dart';
-import '../link/qr_payload.dart';
-import '../link/ventilator_link.dart';
-import '../link_factories.dart';
-import '../platform/platform.dart';
-import '../platform/station.dart';
-import 'code_pairing_screen.dart';
-import 'controls.dart';
+import '../../engine/link_protocol.dart';
+import '../../engine/ventilator.dart';
+import '../../l10n/strings.dart';
+import '../../link/code_pairing.dart';
+import '../../link/device_link.dart';
+import '../../link/instructor_link.dart';
+import '../../link/link_keeper.dart';
+import '../../link/link_transport.dart';
+import '../../link/pairing_room.dart';
+import '../../link/qr_payload.dart';
+import '../../link/ventilator_link.dart';
+import '../../link_factories.dart';
+import '../../platform/platform.dart';
+import '../../platform/station.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_controller.dart';
+import '../core/controls.dart';
+import '../monitor/monitor_screen.dart';
+import '../pairing/code_pairing_screen.dart';
+import '../pairing/qr_pairing.dart';
 import 'instructor_panel.dart';
 import 'instructor_ventilator.dart';
-import 'monitor_feed.dart';
-import 'monitor_screen.dart';
-import 'patient_controller.dart';
-import 'qr_pairing.dart';
 
 /// Instructor tablet, device pairing and remote controls.
 class InstructorHome extends StatefulWidget {

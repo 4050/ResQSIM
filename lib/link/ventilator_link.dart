@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../engine/link_protocol.dart';
 import '../engine/vent_alarms.dart';
 import '../engine/ventilator.dart';
-import '../ui/patient_controller.dart';
+import '../state/patient_controller.dart';
 import 'device_link.dart';
 import 'link_transport.dart';
 

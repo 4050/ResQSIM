@@ -1,21 +1,21 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/link_protocol.dart';
-import '../l10n/strings.dart';
-import '../link/code_pairing.dart';
-import '../link/link_keeper.dart';
-import '../link/link_transport.dart';
-import '../link/remote_patient.dart';
-import '../link_factories.dart';
-import '../platform/platform.dart';
-import '../platform/station.dart';
-import 'code_pairing_screen.dart';
-import 'controls.dart';
-import 'instructor_panel.dart';
-import 'monitor_feed.dart';
+import '../../engine/link_protocol.dart';
+import '../../l10n/strings.dart';
+import '../../link/code_pairing.dart';
+import '../../link/link_keeper.dart';
+import '../../link/link_transport.dart';
+import '../../link/remote_patient.dart';
+import '../../link_factories.dart';
+import '../../platform/platform.dart';
+import '../../platform/station.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_controller.dart';
+import '../core/controls.dart';
+import '../core/tap_counter.dart';
+import '../instructor/instructor_panel.dart';
+import '../pairing/code_pairing_screen.dart';
 import 'monitor_screen.dart';
-import 'patient_controller.dart';
-import 'tap_counter.dart';
 
 /// Patient monitor role (one-iPad mode): the monitor fills the screen and the
 /// instructor panel is hidden. A triple tap in the top-right corner opens it.

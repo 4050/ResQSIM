@@ -1,54 +1,8 @@
-import 'dart:typed_data';
-
 import 'package:flutter/widgets.dart';
 
-/// Ring buffer for a sweeping trace: new samples overwrite old ones left to
-/// right, with an erase gap ahead of the pen, like a real monitor.
-class SweepBuffer extends ChangeNotifier {
-  SweepBuffer({required int length, this.min = -1, this.max = 1}) : values = Float32List(length);
+import '../../state/sweep_buffer.dart';
 
-  SweepBuffer snapshot() => SweepBuffer(length: length, min: min, max: max)
-    ..values.setAll(0, values)
-    ..writeIndex = writeIndex
-    .._sweep = _sweep;
-
-  int get length => values.length;
-  final double min;
-  final double max;
-  Float32List values;
-  void resize(int samples) {
-    if (samples < 2 || length == samples) return;
-    values = Float32List(samples);
-    clear();
-  }
-
-  int writeIndex = 0;
-  int _sweep = 0;
-  int _generation = 0;
-
-  bool get filledOnce => _sweep > 0;
-
-  /// Adds one sample. Values outside [min]..[max] are drawn at the edge.
-  void push(double v) {
-    values[writeIndex] = v.clamp(min, max);
-    writeIndex++;
-    if (writeIndex >= length) {
-      writeIndex = 0;
-      _sweep++;
-    }
-  }
-
-  void clear() {
-    values.fillRange(0, length, 0);
-    writeIndex = 0;
-    _sweep = 0;
-    _generation++;
-    notifyListeners();
-  }
-
-  /// Tells the painter to repaint (once per frame).
-  void commit() => notifyListeners();
-}
+export '../../state/sweep_buffer.dart';
 
 class SweepPainter extends CustomPainter {
   SweepPainter(this.buffer, {required this.color, this.eraseFraction = 0.04}) : super(repaint: buffer);
@@ -78,12 +32,12 @@ class SweepPainter extends CustomPainter {
     double y(int i) => size.height - (b.values[i] - b.min) / range * size.height;
 
     // Only push() advances the sweep. A skipped frame can span a full turn.
-    if (_generation != b._generation || _size != size || _sweep != b._sweep || _end > b.writeIndex) {
-      _generation = b._generation;
+    if (_generation != b.generation || _size != size || _sweep != b.sweep || _end > b.writeIndex) {
+      _generation = b.generation;
       _fresh.reset();
       _end = 0;
       _size = size;
-      _sweep = b._sweep;
+      _sweep = b.sweep;
     }
     for (var i = _end; i < b.writeIndex; i++) {
       i == 0 ? _fresh.moveTo(0, y(0)) : _fresh.lineTo(i * dx, y(i));

@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
-import '../engine/ventilator.dart';
-import '../l10n/strings.dart';
-import 'controls.dart';
+import '../../engine/ventilator.dart';
+import '../../l10n/strings.dart';
+import '../core/controls.dart';
 
 /// Render a single complete breath. Use raw samples rather than clipped sweep values.
 class VentLoops extends StatelessWidget {

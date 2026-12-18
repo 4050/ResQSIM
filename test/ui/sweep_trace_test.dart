@@ -1,8 +1,10 @@
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/ui/sweep_trace.dart';
+
+import 'package:resqsim/ui/core/sweep_trace.dart';
 
 Future<List<int>> pixels(void Function(Canvas, Size) paint, Size size) async {
   final r = PictureRecorder();

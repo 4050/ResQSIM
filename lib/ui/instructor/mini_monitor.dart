@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/patient.dart';
-import '../l10n/strings.dart';
-import 'controls.dart';
-import 'monitor_feed.dart';
-import 'patient_controller.dart';
-import 'sweep_trace.dart';
+import '../../engine/patient.dart';
+import '../../l10n/strings.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_controller.dart';
+import '../core/controls.dart';
+import '../core/sweep_trace.dart';
 
 /// Small copy of the students' monitor for the instructor: the same traces
 /// and numbers, so the instructor sees what the students see while the

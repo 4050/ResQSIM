@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/link_protocol.dart';
 import '../link/link_transport.dart';
-import '../ui/controls.dart';
+import '../ui/core/controls.dart';
 
 bool get onIPad => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 const stationChannel = MethodChannel('resqsim/station');

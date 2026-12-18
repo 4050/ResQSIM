@@ -3,18 +3,18 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../engine/monitor_audio.dart';
-import '../engine/patient.dart';
-import '../engine/waveforms.dart';
-import '../l10n/strings.dart';
-import '../platform/platform.dart';
-import 'controls.dart';
+import '../../engine/monitor_audio.dart';
+import '../../engine/patient.dart';
+import '../../engine/waveforms.dart';
+import '../../l10n/strings.dart';
+import '../../platform/platform.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_source.dart';
+import '../core/controls.dart';
+import '../core/display_style.dart';
+import '../core/paused_banner.dart';
+import '../core/sweep_trace.dart';
 import 'cuff.dart';
-import 'display_style.dart';
-import 'monitor_feed.dart';
-import 'patient_source.dart';
-import 'paused_banner.dart';
-import 'sweep_trace.dart';
 
 /// Patient monitor: ECG, pleth and CO2 traces plus HR, SpO2, NIBP, RR and
 /// EtCO2 numbers. Values come from [controller]; while the session is

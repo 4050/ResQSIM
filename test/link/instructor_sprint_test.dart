@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/link/instructor_link.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/remote_patient.dart';
 import 'package:resqsim/link/remote_ventilator.dart';
 import 'package:resqsim/link/ventilator_link.dart';
-import 'package:resqsim/ui/patient_controller.dart';
-import 'package:resqsim/ui/ventilator_controller.dart';
+import 'package:resqsim/state/patient_controller.dart';
+import 'package:resqsim/state/ventilator_controller.dart';
 
 void main() {
   test('Undo restores an interrupted transition without rewinding time or erasing notes', () {

@@ -1,9 +1,9 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/ventilator.dart';
-import '../l10n/strings.dart';
-import 'controls.dart';
-import 'ventilator_controller.dart';
+import '../../engine/ventilator.dart';
+import '../../l10n/strings.dart';
+import '../../state/ventilator_controller.dart';
+import '../core/controls.dart';
 
 /// Hidden instructor panel on the ventilator: lung compliance and
 /// resistance, pause and a new session. Lung changes take effect at once.

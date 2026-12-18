@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/patient.dart';
-import '../engine/session_log.dart';
-import '../l10n/strings.dart';
-import 'controls.dart';
+import '../../engine/patient.dart';
+import '../../engine/session_log.dart';
+import '../../l10n/strings.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_controller.dart';
+import '../core/controls.dart';
 import 'mini_monitor.dart';
-import 'monitor_feed.dart';
-import 'patient_controller.dart';
 import 'vertical_vital_scale.dart';
 
 export 'mini_monitor.dart';

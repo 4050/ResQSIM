@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
-import '../ui/ventilator_controller.dart';
+import '../state/ventilator_controller.dart';
 import 'link_transport.dart';
 
 /// Ventilator side of the link: applies the lung, pause and new session

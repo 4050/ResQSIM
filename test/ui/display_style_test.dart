@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/main.dart';
+
+import 'package:resqsim/app/resqsim_app.dart';
 import 'package:resqsim/platform/platform.dart';
-import 'package:resqsim/ui/sweep_trace.dart';
+import 'package:resqsim/ui/core/sweep_trace.dart';
 
 void main() {
   for (final role in ['monitor', 'ventilator']) {

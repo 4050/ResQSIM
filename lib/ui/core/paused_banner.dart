@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-import '../l10n/strings.dart';
+import '../../l10n/strings.dart';
 import 'controls.dart';
 
 class PausedBanner extends StatelessWidget {

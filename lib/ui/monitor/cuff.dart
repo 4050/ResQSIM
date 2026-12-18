@@ -1,4 +1,4 @@
-import '../engine/patient.dart';
+import '../../engine/patient.dart';
 
 /// Local cuff timing follows simulation time, including instructor pauses.
 class Cuff {

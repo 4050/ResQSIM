@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-import '../engine/vent_alarms.dart';
-import '../engine/ventilator.dart';
-import '../l10n/strings.dart';
-import '../link/ventilator_link.dart';
-import 'controls.dart';
-import 'ventilator_screen.dart';
+import '../../engine/vent_alarms.dart';
+import '../../engine/ventilator.dart';
+import '../../l10n/strings.dart';
+import '../../link/ventilator_link.dart';
+import '../core/controls.dart';
+import '../ventilator/ventilator_screen.dart';
 
 Widget _alarmControls(VentilatorLink vent) {
   final report = vent.status;
