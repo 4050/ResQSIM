@@ -13,6 +13,7 @@ import 'cuff.dart';
 import 'display_style.dart';
 import 'monitor_feed.dart';
 import 'patient_source.dart';
+import 'paused_banner.dart';
 import 'sweep_trace.dart';
 
 /// Patient monitor: ECG, pleth and CO2 traces plus HR, SpO2, NIBP, RR and
@@ -373,7 +374,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   if (!widget.focus && (transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
-                    builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
+                    builder: (_, _) => _c.paused ? const PausedBanner() : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -1146,28 +1147,6 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             }, minWidth: 0),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PausedBanner extends StatelessWidget {
-  const _PausedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-        decoration: BoxDecoration(
-          color: const Color(0xCC000000),
-          border: Border.all(color: simColor, width: 2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          strings.paused,
-          style: const TextStyle(color: simColor, fontSize: 48, fontWeight: FontWeight.w700),
-        ),
       ),
     );
   }

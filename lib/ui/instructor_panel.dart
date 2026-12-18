@@ -4,9 +4,12 @@ import '../engine/patient.dart';
 import '../engine/session_log.dart';
 import '../l10n/strings.dart';
 import 'controls.dart';
+import 'mini_monitor.dart';
 import 'monitor_feed.dart';
 import 'patient_controller.dart';
-import 'sweep_trace.dart';
+import 'vertical_vital_scale.dart';
+
+export 'mini_monitor.dart';
 
 /// Transition times the instructor can pick.
 const transitionChoices = [
@@ -978,7 +981,12 @@ class _InstructorPanelState extends State<InstructorPanel> {
               ),
             ),
             Expanded(
-              child: _VerticalScale(vital: vital, value: pending, color: tint, onChanged: (x) => _setPending(vital, x)),
+              child: VerticalVitalScale(
+                vital: vital,
+                value: pending,
+                color: tint,
+                onChanged: (x) => _setPending(vital, x),
+              ),
             ),
             Text(strings.targetValue, style: const TextStyle(color: dimColor, fontSize: 12)),
             Padding(padding: const EdgeInsets.all(4), child: editor),
@@ -1253,88 +1261,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
   }
 }
 
-/// Small copy of the students' monitor for the instructor: the same traces
-/// and numbers, so the instructor sees what the students see while the
-/// panel covers part of the screen.
-class MiniMonitor extends StatelessWidget {
-  const MiniMonitor({super.key, required this.controller, required this.feed});
-
-  final PatientController controller;
-  final MonitorFeed feed;
-
-  @override
-  Widget build(BuildContext context) {
-    final v = controller.vitals;
-    String r(Vital x) => v[x].round().toString();
-    Widget number(String label, String value, Color color, String key) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: TextStyle(color: color, fontSize: 12)),
-          Text(
-            value,
-            key: Key(key),
-            style: TextStyle(color: color, fontSize: 24, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-    return Container(
-      key: const Key('miniMonitor'),
-      height: 150,
-      decoration: BoxDecoration(
-        color: bgColor,
-        border: Border.all(color: borderColor),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: SweepTrace(buffer: feed.ecg, color: ecgColor, label: strings.ecgLead),
-                    ),
-                    Expanded(
-                      child: SweepTrace(buffer: feed.pleth, color: plethColor, label: strings.pleth),
-                    ),
-                    Expanded(
-                      child: SweepTrace(buffer: feed.co2, color: co2Color, label: strings.co2Trace),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: 190,
-                child: Wrap(
-                  children: [
-                    number(strings.heartRate, r(Vital.heartRate), ecgColor, 'mini.hr'),
-                    number(strings.spo2, r(Vital.spo2), plethColor, 'mini.spo2'),
-                    number(strings.nibp, '${r(Vital.systolic)}/${r(Vital.diastolic)}', nibpColor, 'mini.nibp'),
-                    number(strings.etco2, r(Vital.etco2), co2Color, 'mini.etco2'),
-                    number(strings.respRate, r(Vital.respRate), respColor, 'mini.rr'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          if (controller.paused)
-            Center(
-              child: Text(
-                strings.paused,
-                style: const TextStyle(color: simColor, fontSize: 24, fontWeight: FontWeight.w700),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Human-readable text of a log entry, in the current UI language.
 String logText(LogEntry e) => switch (e.kind) {
   LogKind.vitalChange => strings.logVitalChange(e.vital!, '${e.value!.round()}', e.over!),
@@ -1342,83 +1268,3 @@ String logText(LogEntry e) => switch (e.kind) {
   LogKind.resumed => strings.logResumed,
   LogKind.note => strings.logNote(e.text!),
 };
-
-class _VerticalScale extends StatelessWidget {
-  const _VerticalScale({required this.vital, required this.value, required this.color, required this.onChanged});
-  final Vital vital;
-  final double value;
-  final Color color;
-  final ValueChanged<double> onChanged;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (_, box) {
-      final span = vital.max - vital.min;
-      final height = box.maxHeight - 28;
-      if (height <= 0) return const SizedBox.shrink();
-      final y = height * (vital.max - value) / span;
-      final divisions = height >= 130 ? 5 : 2;
-      void move(double dy) => onChanged(vital.clamp(vital.max - (dy - 14) * span / height).roundToDouble());
-      return Semantics(
-        label: strings.vitalName(vital),
-        value: '${value.round()}',
-        increasedValue: '${vital.clamp(value + vital.step).round()}',
-        decreasedValue: '${vital.clamp(value - vital.step).round()}',
-        onIncrease: () => onChanged(vital.clamp(value + vital.step)),
-        onDecrease: () => onChanged(vital.clamp(value - vital.step)),
-        child: GestureDetector(
-          key: Key('scale.${vital.name}'),
-          behavior: HitTestBehavior.opaque,
-          onTapUp: (d) => move(d.localPosition.dy),
-          onVerticalDragStart: (d) => move(d.localPosition.dy),
-          onVerticalDragUpdate: (d) => move(d.localPosition.dy),
-          child: Center(
-            child: SizedBox(
-              width: 72,
-              height: box.maxHeight,
-              child: Stack(
-                children: [
-                  Positioned(left: 14, top: 14, bottom: 14, width: 6, child: ColoredBox(color: borderColor)),
-                  Positioned(
-                    left: 14,
-                    top: y + 14,
-                    bottom: 14,
-                    width: 6,
-                    child: ColoredBox(color: color),
-                  ),
-                  for (int i = 0; i <= divisions; i++)
-                    Positioned(
-                      left: 32,
-                      top: height * i / divisions,
-                      height: 28,
-                      right: 0,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          '– ${(vital.max - span * i / divisions).round()}',
-                          style: const TextStyle(color: dimColor, fontSize: 12),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: 4,
-                    top: y,
-                    child: Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: respColor,
-                        border: Border.all(color: color, width: 3),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    },
-  );
-}
