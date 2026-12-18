@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import '../l10n/strings.dart';
@@ -59,7 +60,7 @@ class RoleSelectScreen extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const AppButton('TURN', configureRelay, key: Key('relay.setup'), minWidth: 72),
+                        if (kIsWeb) const AppButton('TURN', configureRelay, key: Key('relay.setup'), minWidth: 72),
                         Text(
                           strings.simulationLabel,
                           style: const TextStyle(

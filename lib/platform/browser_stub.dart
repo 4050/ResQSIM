@@ -1,4 +1,6 @@
-// No-op stand-in for [Browser] outside the browser (tests on the Dart VM).
+import 'dart:async';
+
+import 'station.dart';
 
 class Browser {
   String monitorMode = 'native';
@@ -11,18 +13,47 @@ class Browser {
   bool _sound = false;
 
   bool get soundEnabled => _sound;
-  bool get wakeLockActive => false;
+  bool wakeLockActive = false;
 
-  void enableSound() => _sound = true;
-  void disableSound() => _sound = false;
+  void enableSound() {
+    _sound = true;
+    if (onIPad) {
+      unawaited(
+        stationChannel.invokeMethod<void>('sound', {'enabled': true}).catchError((Object e) {
+          _sound = false;
+        }),
+      );
+    }
+  }
 
-  void airflow(double flow) {}
-  void stopAirflow() {}
-  void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {}
+  void disableSound() {
+    _sound = false;
+    if (onIPad) unawaited(stationChannel.invokeMethod<void>('sound', {'enabled': false}));
+  }
 
-  Future<bool> requestWakeLock() async => false;
+  double _flow = 0;
+  void airflow(double flow) {
+    if (!onIPad || !_sound || _flow == flow) return;
+    _flow = flow;
+    unawaited(stationChannel.invokeMethod<void>('flow', {'flow': flow}));
+  }
 
-  bool get offlineReady => false;
+  void stopAirflow() => airflow(0);
+  void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {
+    if (onIPad && _sound) {
+      unawaited(
+        stationChannel.invokeMethod<void>('beep', {'frequency': frequency, 'seconds': seconds, 'volume': volume}),
+      );
+    }
+  }
+
+  Future<bool> requestWakeLock() async {
+    if (!onIPad) return false;
+    await stationChannel.invokeMethod<void>('awake');
+    return wakeLockActive = true;
+  }
+
+  bool get offlineReady => onIPad;
   bool get standalone => false;
 }
 

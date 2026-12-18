@@ -1,0 +1,30 @@
+name: iPad
+on:
+  pull_request:
+    paths: ['ios/**', 'lib/**', 'pubspec.*', '.github/workflows/ipad.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipad:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --simulator --debug
+      - name: Verify trusted and foreign peers on loopback
+        run: |
+          xcrun swiftc -swift-version 5 ios/Runner/Station.swift test/native/main.swift -o "$RUNNER_TEMP/station-test"
+          "$RUNNER_TEMP/station-test"
+      - run: ditto -c -k --keepParent build/ios/iphonesimulator/Runner.app ResQSim-simulator.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ResQSim-simulator
+          path: ResQSim-simulator.zip
+          retention-days: 7
