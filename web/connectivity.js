@@ -11,9 +11,28 @@
       else localStorage.setItem(key, value.trim());
     } catch { alert('Storage unavailable. Direct connection only.'); return; }
     if (value.trim()) {
-      const pc = new RTCPeerConnection();
-      globalThis.resqIce(pc).then(status => { pc.close(); alert(status); });
+      globalThis.resqCheckTurn().then(status => alert(status));
     }
+  };
+  globalThis.resqCheckTurn = async () => {
+    let pc, timer;
+    try {
+      pc = new RTCPeerConnection({iceTransportPolicy:'relay'});
+      const status = await globalThis.resqIce(pc);
+      if (!pc.getConfiguration().iceServers?.length) return status;
+      pc.createDataChannel('relay-check');
+      const gathered = new Promise(resolve => {
+        pc.onicecandidate = ({candidate}) => {
+          if (!candidate) resolve(false);
+          else if (candidate.type === 'relay' || candidate.candidate?.includes(' typ relay')) resolve(true);
+        };
+        timer = setTimeout(() => resolve(false), 6000);
+      });
+      await pc.setLocalDescription(await pc.createOffer());
+      return await gathered ? 'TURN relay candidate available. Pair devices to test the link.'
+        : 'Credentials accepted, but no TURN candidate. Check network access.';
+    } catch { return 'Unable to check WebRTC relay access.'; }
+    finally { clearTimeout(timer); pc?.close(); }
   };
   globalThis.resqIce = async pc => {
     const code = relayCode();

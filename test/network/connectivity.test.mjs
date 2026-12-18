@@ -45,3 +45,20 @@ test('authorization, credential filtering and local fallback', async t=>{
   provider.mock.mockImplementation(async()=>{throw Error('offline');});
   assert.match(await resqIce(pc),/Direct only/);
 });
+
+test('setup verifies an actual relay candidate, not only credential issuance', async t => {
+  let candidate = null;
+  let closed = 0;
+  globalThis.RTCPeerConnection = class {
+    getConfiguration(){ return {iceServers:[{}]}; }
+    createDataChannel(){}
+    createOffer(){ return {}; }
+    setLocalDescription(){ this.onicecandidate({candidate}); }
+    close(){ closed++; }
+  };
+  t.mock.method(globalThis, 'resqIce', async ()=>'credentials received');
+  assert.match(await resqCheckTurn(),/no TURN candidate/);
+  candidate = {type:'relay'};
+  assert.match(await resqCheckTurn(),/candidate available/);
+  assert.equal(closed,2);
+});
