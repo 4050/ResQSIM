@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim/engine/vent_alarms.dart';
+import 'package:resqsim/engine/vent_audio.dart';
 import 'package:resqsim/l10n/strings.dart';
 import 'package:resqsim/main.dart';
 import 'package:resqsim/ui/ventilator_controller.dart';
@@ -43,6 +45,48 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  test('Alarm sequences stop on mute and a higher priority alarm starts immediately', () {
+    final audio = VentAudio();
+    expect(VentTone.select({}), isNull);
+    expect(VentTone.select({VentAlarm.lowMinute}), VentTone.volume);
+    expect(VentTone.select({VentAlarm.lowVolume, VentAlarm.disconnect}), VentTone.circuit);
+    expect(audio.tick(Duration.zero, VentTone.pressure), 730);
+    expect(audio.tick(const Duration(milliseconds: 100), VentTone.pressure), isNull);
+    expect(audio.tick(const Duration(milliseconds: 190), VentTone.pressure), 980);
+    expect(audio.tick(const Duration(milliseconds: 210), VentTone.circuit), 1050);
+    expect(audio.tick(const Duration(milliseconds: 400), null), isNull);
+    expect(audio.tick(const Duration(milliseconds: 410), VentTone.circuit), 1050);
+  });
+
+  test('Audio flow follows inspiration and expiration', () {
+    final c = VentilatorController();
+    addTearDown(c.dispose);
+    final flow = <double>[];
+    for (int i = 0; i < 100; i++) {
+      c.advance(const Duration(milliseconds: 50));
+      flow.add(c.ventilator.currentFlow);
+    }
+    expect(flow.any((v) => v > 0), isTrue);
+    expect(flow.any((v) => v < 0), isTrue);
+  });
+
+  testWidgets('Airflow can be silenced separately from alarms', (tester) async {
+    await _pumpVentilator(tester);
+    for (final size in [const Size(1024, 768), const Size(768, 1024)]) {
+      tester.view.physicalSize = size;
+      await tester.pump(_frame);
+      await tester.tap(find.byKey(const Key('vent.sound')));
+      await tester.pump(_frame);
+      await tester.tap(find.byKey(const Key('vent.airflow')));
+      await tester.pump(_frame);
+      expect(find.text(strings.soundOn), findsOneWidget);
+      await tester.tap(find.byKey(const Key('vent.sound')));
+      await tester.pump(_frame);
+      expect(find.byKey(const Key('vent.airflow')), findsNothing);
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   group('VentilatorController', () {
     test('draft settings reach the machine only on confirm', () {
       final c = VentilatorController();

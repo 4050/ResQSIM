@@ -355,6 +355,7 @@ class Ventilator {
     }
   }
 
+  double get currentFlow => _sample.flow;
   late VentSample _sample = VentSample(_breath[VentSetting.peep], 0, 0);
 
   /// One integration step of [h] seconds. Returns true when a breath ended.

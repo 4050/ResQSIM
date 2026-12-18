@@ -16,6 +16,8 @@ class Browser {
   void enableSound() => _sound = true;
   void disableSound() => _sound = false;
 
+  void airflow(double flow) {}
+  void stopAirflow() {}
   void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {}
 
   Future<bool> requestWakeLock() async => false;
