@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../engine/link_protocol.dart';
 import '../engine/ventilator.dart';
 import '../engine/vent_alarms.dart';
+import '../engine/vent_audio.dart';
 import '../l10n/strings.dart';
 import '../platform/platform.dart';
 import '../link/code_pairing.dart';
@@ -297,14 +298,27 @@ class VentilatorScreen extends StatefulWidget {
 
 enum _Page { controls, monitoring, loops, alarms, modes }
 
-class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerProviderStateMixin {
+class _VentilatorScreenState extends State<VentilatorScreen>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final Browser _browser = widget.browser ?? Browser();
   late final Ticker _ticker;
   Duration _last = Duration.zero;
 
   _Page _page = _Page.controls;
   bool _stopRequested = false;
-  Duration? _nextTone;
+  final _audio = VentAudio();
+  bool _breaths = true;
+  bool _foreground = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
+      _browser.stopAirflow();
+      _audio.tick(Duration.zero, null);
+    }
+  }
+
   double _drag = 0;
   String _label(VentAlarm alarm) => switch (alarm) {
     VentAlarm.highPressure => strings.highPeak,
@@ -322,6 +336,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _ticker = createTicker(_onTick)..start();
   }
 
@@ -331,16 +346,22 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     // Don't catch up on seconds after the tab was hidden.
     if (dt > const Duration(milliseconds: 100)) dt = const Duration(milliseconds: 100);
     _c.advance(dt);
-    if (!_browser.soundEnabled || _c.paused || _c.muteSeconds > 0 || _c.alarms.active.isEmpty) {
-      _nextTone = null;
-    } else if (_nextTone == null || elapsed >= _nextTone!) {
-      _browser.beep(frequency: 1100, seconds: .23);
-      _nextTone = elapsed + const Duration(seconds: 2);
+    final playing = _foreground && _browser.soundEnabled && !_c.paused && !_c.standby;
+    final tone = playing && _c.muteSeconds == 0 ? VentTone.select(_c.alarms.active) : null;
+    final note = _audio.tick(elapsed, tone);
+    if (note != null) _browser.beep(frequency: note, seconds: .12, volume: .12);
+    if (playing && _breaths) {
+      _browser.airflow(_c.ventilator.currentFlow);
+    } else {
+      _browser.stopAirflow();
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _browser.stopAirflow();
+    if (widget.browser == null) _browser.disableSound();
     _ticker.dispose();
     super.dispose();
   }
@@ -440,6 +461,16 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             minWidth: 0,
           ),
         ),
+        if (_browser.soundEnabled)
+          Expanded(
+            child: AppButton(
+              _breaths ? 'Airflow: on' : 'Airflow: off',
+              () => setState(() => _breaths = !_breaths),
+              key: const Key('vent.airflow'),
+              selected: _breaths,
+              minWidth: 0,
+            ),
+          ),
         for (final phase in BreathHold.values)
           Expanded(
             child: AppButton(
@@ -704,6 +735,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
             child: AppButton(
               _browser.soundEnabled ? strings.soundOn : strings.soundOff,
               () => setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound()),
+              key: const Key("vent.sound"),
               minWidth: 0,
             ),
           ),

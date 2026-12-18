@@ -2,6 +2,7 @@
 // The project targets the web only, so package:web is imported directly.
 
 import 'dart:js_interop';
+import 'dart:math' as math;
 
 import 'package:web/web.dart' as web;
 
@@ -55,8 +56,63 @@ class Browser {
   }
 
   void disableSound() {
+    stopAirflow();
     _audio?.close();
     _audio = null;
+  }
+
+  web.AudioBufferSourceNode? _noise;
+  web.BiquadFilterNode? _filter;
+  web.GainNode? _level;
+  double _lastFlow = 0;
+
+  /// One reusable filtered noise source. No sound files or network requests.
+  void airflow(double flow) {
+    final ctx = _audio;
+    if (ctx == null || !flow.isFinite) return;
+    if (flow.abs() < .5) flow = 0;
+    if (flow == _lastFlow) return;
+    _lastFlow = flow;
+    if (_noise == null) {
+      final rate = ctx.sampleRate;
+      final buffer = ctx.createBuffer(1, (rate * 2).round(), rate);
+      final samples = buffer.getChannelData(0).toDart;
+      final random = math.Random(43);
+      for (var i = 0; i < samples.length; i++) {
+        samples[i] = random.nextDouble() * 2 - 1;
+      }
+      final noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+      noise.loop = true;
+      final filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = .8;
+      final level = ctx.createGain();
+      level.gain.value = 0;
+      noise.connect(filter);
+      filter.connect(level);
+      level.connect(ctx.destination);
+      noise.start();
+      _noise = noise;
+      _filter = filter;
+      _level = level;
+    }
+    final strength = math.sqrt((flow.abs() / 65).clamp(0.0, 1.0));
+    final now = ctx.currentTime;
+    final inhale = flow > 0;
+    _filter!.frequency.setTargetAtTime((inhale ? 850 : 360) + strength * (inhale ? 900 : 530), now, .04);
+    _level!.gain.setTargetAtTime(strength * (inhale ? .18 : .14), now, .035);
+  }
+
+  void stopAirflow() {
+    _noise?.stop();
+    _noise?.disconnect();
+    _filter?.disconnect();
+    _level?.disconnect();
+    _noise = null;
+    _filter = null;
+    _level = null;
+    _lastFlow = 0;
   }
 
   /// Short tone, e.g. on every QRS.
