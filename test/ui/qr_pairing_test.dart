@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
+
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/l10n/strings.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/qr_payload.dart';
 import 'package:resqsim/link/signal_codec.dart';
-import 'package:resqsim/ui/qr_pairing.dart';
+import 'package:resqsim/ui/pairing/qr_pairing.dart';
 
 import '../link/fakes.dart';
 

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/ui/tap_counter.dart';
+
+import 'package:resqsim/ui/core/tap_counter.dart';
 
 Duration ms(int v) => Duration(milliseconds: v);
 

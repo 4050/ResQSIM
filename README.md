@@ -128,10 +128,12 @@ lib/
   engine/     pure Dart, no Flutter: patient state, session log, ECG/pleth/CO2 generators
   engine/link_protocol.dart  messages between iPads (pure Dart)
   link/       pairing by code, compact WebRTC offer/answer, instructor/monitor link
-  ui/         monitor screen, instructor panel, code pairing screen, sweeping trace on CustomPainter
+  app/        app composition, role selection and display preferences
+  state/      patient and ventilator controllers, monitor feed and sweep buffer
+  ui/         monitor, instructor, ventilator and pairing views with shared widgets in core/
   platform/   browser bridge (sound, Wake Lock, offline status, WebRTC, pairing relay) and no-op stubs for tests
   l10n/       user-facing strings (English now, Ukrainian later)
-  main.dart   role choice at launch, one-iPad mode, instructor tablet with linked devices
+  main.dart   Flutter entry point
 test/         unit and widget tests
 web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ```

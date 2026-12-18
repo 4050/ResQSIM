@@ -2,14 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../engine/link_protocol.dart';
-import '../l10n/strings.dart';
-import '../link/link_transport.dart';
-import '../link/peer_connector.dart';
-import '../link/qr_payload.dart';
-import '../platform/link_platform.dart';
-import '../platform/qr.dart';
-import 'controls.dart';
+import '../../engine/link_protocol.dart';
+import '../../l10n/strings.dart';
+import '../../link/link_transport.dart';
+import '../../link/peer_connector.dart';
+import '../../link/qr_payload.dart';
+import '../../platform/link_platform.dart';
+import '../../platform/qr.dart';
+import '../core/controls.dart';
 
 /// Render a four-module quiet zone and snap each cell to an integer pixel.
 class _QrPainter extends CustomPainter {

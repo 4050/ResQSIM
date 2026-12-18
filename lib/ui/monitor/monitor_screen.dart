@@ -3,17 +3,18 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
-import '../engine/monitor_audio.dart';
-import '../engine/patient.dart';
-import '../engine/waveforms.dart';
-import '../l10n/strings.dart';
-import '../platform/platform.dart';
-import 'controls.dart';
+import '../../engine/monitor_audio.dart';
+import '../../engine/patient.dart';
+import '../../engine/waveforms.dart';
+import '../../l10n/strings.dart';
+import '../../platform/platform.dart';
+import '../../state/monitor_feed.dart';
+import '../../state/patient_source.dart';
+import '../core/controls.dart';
+import '../core/display_style.dart';
+import '../core/paused_banner.dart';
+import '../core/sweep_trace.dart';
 import 'cuff.dart';
-import 'display_style.dart';
-import 'monitor_feed.dart';
-import 'patient_source.dart';
-import 'sweep_trace.dart';
 
 /// Patient monitor: ECG, pleth and CO2 traces plus HR, SpO2, NIBP, RR and
 /// EtCO2 numbers. Values come from [controller]; while the session is
@@ -373,7 +374,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   if (!widget.focus && (transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
                   ListenableBuilder(
                     listenable: _c,
-                    builder: (_, _) => _c.paused ? const _PausedBanner() : const SizedBox.shrink(),
+                    builder: (_, _) => _c.paused ? const PausedBanner() : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -1146,28 +1147,6 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             }, minWidth: 0),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PausedBanner extends StatelessWidget {
-  const _PausedBanner();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-        decoration: BoxDecoration(
-          color: const Color(0xCC000000),
-          border: Border.all(color: simColor, width: 2),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Text(
-          strings.paused,
-          style: const TextStyle(color: simColor, fontSize: 48, fontWeight: FontWeight.w700),
-        ),
       ),
     );
   }

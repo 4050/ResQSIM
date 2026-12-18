@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
-import '../ui/patient_controller.dart';
+import '../state/patient_controller.dart';
 import 'device_link.dart';
 import 'link_transport.dart';
 

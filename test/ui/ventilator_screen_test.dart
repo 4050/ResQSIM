@@ -1,11 +1,13 @@
 import 'package:flutter/widgets.dart';
+
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/ventilator.dart';
+
+import 'package:resqsim/app/resqsim_app.dart';
 import 'package:resqsim/engine/vent_alarms.dart';
 import 'package:resqsim/engine/vent_audio.dart';
+import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/l10n/strings.dart';
-import 'package:resqsim/main.dart';
-import 'package:resqsim/ui/ventilator_controller.dart';
+import 'package:resqsim/state/ventilator_controller.dart';
 
 const _frame = Duration(milliseconds: 16);
 

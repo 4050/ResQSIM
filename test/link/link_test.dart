@@ -1,10 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/link/instructor_link.dart';
 import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/remote_patient.dart';
-import 'package:resqsim/ui/patient_controller.dart';
+import 'package:resqsim/state/patient_controller.dart';
 
 Future<void> _flush() => Future<void>.delayed(Duration.zero);
 

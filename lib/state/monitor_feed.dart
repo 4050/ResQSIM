@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import '../engine/capnography.dart';
 import '../engine/patient.dart';
 import '../engine/waveforms.dart';
-import 'sweep_trace.dart';
+import 'sweep_buffer.dart';
 
 /// Waveform buffers shared by the students' monitor and the instructor's
 /// mirror, so both show exactly the same traces.

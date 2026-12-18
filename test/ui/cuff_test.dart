@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/ui/cuff.dart';
-import 'package:resqsim/ui/monitor_feed.dart';
+import 'package:resqsim/state/monitor_feed.dart';
+import 'package:resqsim/ui/monitor/cuff.dart';
 
 void main() {
   test('Cuff samples only at completion, repeats and clears on session rewind', () {

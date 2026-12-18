@@ -1,7 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/engine/session_log.dart';
-import 'package:resqsim/ui/patient_controller.dart';
+import 'package:resqsim/state/patient_controller.dart';
 
 void main() {
   test('advance notifies at most once per refresh interval', () {

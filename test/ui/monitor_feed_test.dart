@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/ui/monitor_feed.dart';
+import 'package:resqsim/state/monitor_feed.dart';
 
 void main() {
   test('generate fills all three traces at the sample rate', () {

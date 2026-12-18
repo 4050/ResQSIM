@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-import '../l10n/strings.dart';
-import '../link/code_pairing.dart';
-import '../link/link_transport.dart';
-import '../platform/qr.dart';
-import '../link/qr_payload.dart';
+import '../../l10n/strings.dart';
+import '../../link/code_pairing.dart';
+import '../../link/link_transport.dart';
+import '../../link/qr_payload.dart';
+import '../../platform/qr.dart';
+import '../core/controls.dart';
 import 'qr_pairing.dart';
-import 'controls.dart';
 
 /// Full-screen pairing by code: the instructor sees the code, the device
 /// types it. Calls [onConnected] with the open channel.

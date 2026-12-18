@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/ui/sweep_trace.dart';
+
+import 'package:resqsim/state/sweep_buffer.dart';
 
 void main() {
   test('writes samples left to right and wraps around', () {
