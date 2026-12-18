@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import 'platform/station.dart';
+
 import 'engine/link_protocol.dart';
 import 'l10n/strings.dart';
 import 'link_factories.dart';
@@ -180,10 +182,18 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   /// Pairs again with the same code after the link dropped.
   LinkKeeper? _keeper;
 
+  IPadStation? _station;
+  bool _welcome = true;
   bool _fromInvitation = false;
   @override
   void initState() {
     super.initState();
+    if (onIPad) {
+      _station = IPadStation(LinkRole.monitor, (_, link) => _linked(link), (_) {
+        if (_remote != null) setState(_disposeRemote);
+      })..start();
+      return;
+    }
     if (widget.initialCode != null) {
       _fromInvitation = true;
       _pairing = widget.link.deviceFlow(LinkRole.monitor);
@@ -195,6 +205,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
 
   @override
   void dispose() {
+    _station?.dispose();
     _pairing?.dispose();
     _disposeRemote();
     _controller.dispose();
@@ -256,6 +267,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
                 old.close();
               },
             )..watch(transport));
+      _welcome = false;
       _panelOpen = false;
     });
   }
@@ -314,6 +326,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             key: const Key('remoteStatus'),
             style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
           ),
+          if (_station != null) StationPanel(_station!),
           if (!remote.isConnected && _keeper != null) ...[
             const SizedBox(height: 8),
             Row(
@@ -327,7 +340,8 @@ class _OneIpadHomeState extends State<OneIpadHome> {
           const SizedBox(height: 12),
           Row(
             children: [
-              Expanded(child: AppButton(strings.disconnect, _disconnect, key: const Key('disconnect'), minWidth: 0)),
+              if (_station == null)
+                Expanded(child: AppButton(strings.disconnect, _disconnect, key: const Key('disconnect'), minWidth: 0)),
               if (widget.onChangeRole != null)
                 Expanded(child: AppButton(strings.changeRole, widget.onChangeRole, minWidth: 0)),
             ],
@@ -368,6 +382,8 @@ class _OneIpadHomeState extends State<OneIpadHome> {
             onTap: _cornerTap,
           ),
         ),
+        if (_station != null && _welcome && !_panelOpen)
+          StationWelcome(_station!, () => setState(() => _welcome = false)),
         if (_panelOpen)
           Positioned(
             top: 0,
@@ -380,7 +396,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
                   : InstructorPanel(
                       controller: _controller,
                       feed: _feed,
-                      devices: _devices(),
+                      devices: _station == null ? _devices() : StationPanel(_station!),
                       onClose: () => setState(() => _panelOpen = false),
                       onChangeRole: widget.onChangeRole,
                     ),
@@ -433,6 +449,18 @@ class _InstructorHomeState extends State<InstructorHome> {
   bool _showInvitation = false;
   LinkRole? _directRole;
 
+  IPadStation? _station;
+
+  @override
+  void initState() {
+    super.initState();
+    if (onIPad) {
+      _station = IPadStation(LinkRole.instructor, (role, link) => _attachDevice(role, link, null), (role) {
+        if (_links.containsKey(role)) setState(() => _disposeLink(role));
+      })..start();
+    }
+  }
+
   void _openRoom() {
     final vacant = {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys);
     if (vacant.isEmpty) return;
@@ -467,6 +495,7 @@ class _InstructorHomeState extends State<InstructorHome> {
 
   @override
   void dispose() {
+    _station?.dispose();
     _room?.dispose();
     _pairing?.dispose();
     for (final role in [..._links.keys]) {
@@ -833,7 +862,7 @@ class _InstructorHomeState extends State<InstructorHome> {
       controller: _controller,
       feed: _feed,
       showMirror: false,
-      devices: _devices(),
+      devices: _station == null ? _devices() : StationPanel(_station!),
       onChangeRole: widget.onChangeRole,
       monitor: (focus) =>
           MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser, embedded: true, focus: focus),

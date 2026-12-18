@@ -1,6 +1,8 @@
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
+import '../platform/station.dart';
+
 import '../engine/link_protocol.dart';
 import '../engine/ventilator.dart';
 import '../engine/vent_alarms.dart';
@@ -61,10 +63,18 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   RemoteVentilator? _remote;
   LinkKeeper? _keeper;
 
+  IPadStation? _station;
+  bool _welcome = true;
   bool _fromInvitation = false;
   @override
   void initState() {
     super.initState();
+    if (onIPad) {
+      _station = IPadStation(LinkRole.ventilator, (_, link) => _linked(link), (_) {
+        if (_remote != null) setState(_disposeRemote);
+      })..start();
+      return;
+    }
     if (widget.initialCode != null) {
       _fromInvitation = true;
       _pairing = widget.link.deviceFlow(LinkRole.ventilator);
@@ -76,6 +86,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
 
   @override
   void dispose() {
+    _station?.dispose();
     _pairing?.dispose();
     _disposeRemote();
     _controller.dispose();
@@ -132,6 +143,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
                 old.close();
               },
             )..watch(transport));
+      _welcome = false;
       _panelOpen = false;
     });
   }
@@ -242,6 +254,8 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             onTap: _cornerTap,
           ),
         ),
+        if (_station != null && _welcome && !_panelOpen)
+          StationWelcome(_station!, () => setState(() => _welcome = false)),
         if (_panelOpen)
           Positioned(
             top: 0,
@@ -253,7 +267,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
                 key: const Key('lungPanel'),
                 controller: _controller,
                 linked: _remote != null,
-                link: _linkSection(),
+                link: _station == null ? _linkSection() : StationPanel(_station!),
                 onClose: () => setState(() => _panelOpen = false),
                 onChangeRole: widget.onChangeRole,
               ),
