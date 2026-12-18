@@ -215,7 +215,7 @@ void main() {
     expect(il, contains('relay: got OFFER from resqsim-v1-device-'));
     expect(il, contains('relay: ANSWER -> resqsim-v1-device-'));
     expect(il, contains('webrtc: ice checking'), reason: 'connector events reach the log');
-    expect(il, contains('direct channel open'));
+    expect(il, contains('data channel open'));
     expect(dl, contains('relay: OFFER -> ${instructorRelayId(i.code!)}'));
     expect(dl, contains('relay: got ANSWER'));
     expect(dl, contains('candidates '));
@@ -304,7 +304,7 @@ void main() {
     second.dispose();
   });
 
-  test('direct channel that never opens times out', () async {
+  test('data channel that never opens times out', () async {
     final i = instructor(connectTimeout: const Duration(milliseconds: 30));
     await i.start();
     final d = device();
