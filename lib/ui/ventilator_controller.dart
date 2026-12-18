@@ -92,6 +92,12 @@ class VentilatorController extends ChangeNotifier {
   bool get volumeAlarm => alarms.active.contains(VentAlarm.lowVolume);
   void adjustLimit(bool pressure, int delta) =>
       adjustAlarm(pressure ? VentAlarm.highPressure : VentAlarm.lowVolume, delta);
+  void setManualAlarms(Set<VentAlarm> next) {
+    if (alarms.manual.length == next.length && alarms.manual.containsAll(next)) return;
+    alarms.manual = Set.unmodifiable(next);
+    notifyListeners();
+  }
+
   void adjustAlarm(VentAlarm alarm, int delta) {
     alarms.adjust(alarm, delta);
     notifyListeners();

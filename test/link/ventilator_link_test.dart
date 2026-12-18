@@ -37,6 +37,49 @@ void main() {
     patient.dispose();
   });
 
+  test('Remote alarms are independent, acknowledged and reset without changing measurements', () async {
+    await _flush();
+    final baseline = vent.lung;
+    for (final alarm in VentAlarms.manualChoices) {
+      link.toggleAlarm(alarm);
+      await _flush();
+      expect(link.status!.manual, link.manual);
+      expect(vent.alarms.active, link.manual);
+    }
+    expect(vent.lung, baseline);
+    expect(vent.alarms.history.length, 4);
+    link.toggleAlarm(VentAlarm.disconnect);
+    await _flush();
+    expect(vent.alarms.active, isNot(contains(VentAlarm.disconnect)));
+    expect(vent.pressureAlarm, isTrue);
+    link.clearAlarms();
+    await _flush();
+    expect(vent.alarms.active, isEmpty);
+    expect(vent.alarms.history.length, 8);
+    link.toggleAlarm(VentAlarm.lowVolume);
+    await _flush();
+    patient.reset();
+    await _flush();
+    expect(link.manual, isEmpty);
+    expect(vent.alarms.active, isEmpty);
+  });
+
+  test('Clearing a forced alarm leaves threshold alarms and standby intact', () async {
+    await _flush();
+    vent.adjustAlarm(VentAlarm.highPressure, -25);
+    vent.advance(const Duration(seconds: 6));
+    expect(vent.pressureAlarm, isTrue);
+    link.toggleAlarm(VentAlarm.highPressure);
+    await _flush();
+    link.clearAlarms();
+    await _flush();
+    expect(vent.pressureAlarm, isTrue);
+    vent.setStandby(true);
+    link.toggleAlarm(VentAlarm.lowVolume);
+    await _flush();
+    expect(vent.alarms.active, isEmpty);
+  });
+
   test('Airway faults propagate independently of baseline settings', () async {
     await _flush();
     for (final fault in VentFault.values) {

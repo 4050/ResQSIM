@@ -12,6 +12,7 @@
 import 'dart:convert';
 
 import 'patient.dart';
+import 'vent_alarms.dart';
 import 'ventilator.dart';
 
 /// Bumped on any incompatible change. Devices with different versions
@@ -137,7 +138,14 @@ class StateMessage extends LinkMessage {
 /// Instructor -> ventilator: the simulated lung and the session, sent on
 /// every change and as a heartbeat (like [StateMessage]).
 class LungMessage extends LinkMessage {
-  const LungMessage({required this.seq, required this.lung, required this.paused, required this.session});
+  final Set<VentAlarm> manual;
+  const LungMessage({
+    required this.seq,
+    this.manual = const {},
+    required this.lung,
+    required this.paused,
+    required this.session,
+  });
 
   final int seq;
   final Lung lung;
@@ -152,6 +160,7 @@ class LungMessage extends LinkMessage {
   @override
   Map<String, Object?> toJson() => {
     'type': 'lung',
+    if (manual.isNotEmpty) 'manual': manual.map((a) => a.name).toList(),
     'seq': seq,
     'compliance': lung.compliance,
     'resistance': lung.resistance,
@@ -165,6 +174,7 @@ class LungMessage extends LinkMessage {
     final paused = j['paused'];
     if (paused is! bool) throw const FormatException('lung.paused missing');
     return LungMessage(
+      manual: _manual(j),
       seq: _int(j, 'seq'),
       // Kept within the panel limits, like the vitals.
       lung: Lung(
@@ -182,7 +192,14 @@ class LungMessage extends LinkMessage {
 /// Ventilator -> instructor: the settings in use and the last breath's
 /// measurements (null before the first complete breath).
 class VentStatusMessage extends LinkMessage {
-  const VentStatusMessage({required this.seq, required this.settings, this.standby = false, this.measurements});
+  final Set<VentAlarm>? manual;
+  const VentStatusMessage({
+    this.manual,
+    required this.seq,
+    required this.settings,
+    this.standby = false,
+    this.measurements,
+  });
 
   final int seq;
   final bool standby;
@@ -194,6 +211,7 @@ class VentStatusMessage extends LinkMessage {
     final m = measurements;
     return {
       'type': 'vent',
+      if (manual != null) 'manual': manual!.map((a) => a.name).toList(),
       if (standby) 'standby': true,
       'seq': seq,
       'mode': settings.mode.name,
@@ -241,12 +259,20 @@ class VentStatusMessage extends LinkMessage {
       throw const FormatException('vent.measured is not an object');
     }
     return VentStatusMessage(
+      manual: j.containsKey("manual") ? _manual(j) : null,
       seq: _int(j, 'seq'),
       standby: j['standby'] == true,
       settings: settings,
       measurements: measured,
     );
   }
+}
+
+Set<VentAlarm> _manual(Map<String, Object?> j) {
+  final raw = j['manual'];
+  if (raw == null) return const {};
+  if (raw is! List) throw const FormatException('Invalid alarm list');
+  return Set.unmodifiable(VentAlarms.manualChoices.where((a) => raw.contains(a.name)));
 }
 
 double _num(Map<String, Object?> j, String key) {

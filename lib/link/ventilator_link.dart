@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
+import '../engine/vent_alarms.dart';
 import '../engine/ventilator.dart';
 import '../ui/patient_controller.dart';
 import 'device_link.dart';
@@ -55,6 +56,23 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   /// Last report from the ventilator, null until the first one.
   VentStatusMessage? get status => _status;
 
+  Set<VentAlarm> _manual = const {};
+  Set<VentAlarm> get manual => _manual;
+  void toggleAlarm(VentAlarm alarm) {
+    if (!VentAlarms.manualChoices.contains(alarm)) return;
+    final next = {..._manual};
+    if (!next.remove(alarm)) next.add(alarm);
+    _manual = Set.unmodifiable(next);
+    _send();
+    notifyListeners();
+  }
+
+  void clearAlarms() {
+    _manual = const {};
+    _send();
+    notifyListeners();
+  }
+
   void toggleFault(VentFault fault) {
     _lung = _lung.withFault(_lung.fault == fault ? null : fault);
     _send();
@@ -71,7 +89,10 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
 
   void _onController() {
     if (controller.paused == _paused && controller.session == _session) return;
-    if (controller.session != _session) _lung = Lung.initial();
+    if (controller.session != _session) {
+      _lung = Lung.initial();
+      _manual = const {};
+    }
     _paused = controller.paused;
     _session = controller.session;
     _send();
@@ -112,7 +133,9 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
 
   void _send() {
     if (!_transport.isConnected) return;
-    _transport.send(LungMessage(seq: _seq++, lung: _lung, paused: _paused, session: _session).encode());
+    _transport.send(
+      LungMessage(manual: _manual, seq: _seq++, lung: _lung, paused: _paused, session: _session).encode(),
+    );
   }
 
   void _onMessage(String text) {
