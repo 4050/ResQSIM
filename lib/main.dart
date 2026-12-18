@@ -629,9 +629,28 @@ class _InstructorHomeState extends State<InstructorHome> {
       listenable: Listenable.merge([link, ?keeper]),
       builder: (_, _) {
         if (link.versionMismatch) return row(strings.versionMismatch, simColor);
-        if (link.deviceConnected) return row(strings.linkConnected, ecgColor, canConnect: false);
+        if (link.deviceConnected) {
+          final transport = link.transport;
+          if (transport is RouteDiagnostics) {
+            final diagnostics = transport as RouteDiagnostics;
+            return StreamBuilder<String>(
+              key: ObjectKey(transport),
+              stream: diagnostics.routeChanges,
+              initialData: diagnostics.route,
+              builder: (_, snapshot) {
+                final path = snapshot.data ?? '';
+                return row(
+                  path.isEmpty ? strings.linkConnected : '${strings.linkConnected} · $path',
+                  path.startsWith('TURN') ? accentColor : ecgColor,
+                  canConnect: false,
+                );
+              },
+            );
+          }
+          return row(strings.linkConnected, ecgColor, canConnect: false);
+        }
         if (link.isConnected) return row(strings.pairingConnecting, simColor);
-        if (keeper == null) return row(strings.linkLost, simColor);
+        if (keeper == null) return row(strings.linkLost, const Color(0xFFFF6262));
         if (keeper.reconnecting) {
           return row(
             keeper.recovering ? strings.reconnecting : strings.reconnectWaiting(spacedCode(keeper.code)),
@@ -643,7 +662,7 @@ class _InstructorHomeState extends State<InstructorHome> {
         final problem = keeper.lastProblem;
         return row(
           problem == null ? strings.linkLost : strings.reconnectFailed(pairingProblemText(problem)),
-          simColor,
+          const Color(0xFFFF6262),
           extra: AppButton(
             strings.reconnect,
             () {
@@ -838,27 +857,15 @@ class _InstructorHomeState extends State<InstructorHome> {
       monitor: (focus) =>
           MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser, embedded: true, focus: focus),
       linkSummary: ListenableBuilder(
-        listenable: Listenable.merge(_links.values.toList()),
+        listenable: Listenable.merge([..._links.values, ..._keepers.values]),
         builder: (_, _) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final role in [LinkRole.monitor, LinkRole.ventilator]) ...[
-              Container(
-                width: 10,
-                height: 10,
-                margin: const EdgeInsets.only(left: 14, right: 6),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _links[role]?.deviceConnected == true
-                      ? ecgColor
-                      : _links.containsKey(role)
-                      ? simColor
-                      : dimColor,
-                ),
-              ),
-              Text(
-                role == LinkRole.monitor ? strings.monitorShort : strings.roleVentilator,
-                style: const TextStyle(fontSize: 15),
+              _RouteBadge(
+                link: _links[role],
+                retrying: _keepers[role]?.reconnecting ?? false,
+                label: role == LinkRole.monitor ? strings.monitorShort : strings.roleVentilator,
               ),
             ],
           ],
@@ -965,3 +972,45 @@ String ventReadingsSummary(VentSettings settings, BreathMeasurements? m) => [
         final v => strings.ventReadingValue(r, v.toStringAsFixed(r.decimals)),
       }}',
 ].join(' · ');
+
+class _RouteBadge extends StatelessWidget {
+  const _RouteBadge({required this.link, required this.retrying, required this.label});
+  final DeviceLink? link;
+  final bool retrying;
+  final String label;
+  @override
+  Widget build(BuildContext context) {
+    final device = link;
+    final transport = device?.transport;
+    Widget badge(String path) {
+      final color = device == null
+          ? dimColor
+          : device.deviceConnected
+          ? (path.startsWith('TURN') ? accentColor : ecgColor)
+          : (retrying || device.isConnected)
+          ? simColor
+          : const Color(0xFFFF6262);
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 10,
+            height: 10,
+            margin: const EdgeInsets.only(left: 14, right: 6),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+          ),
+          Text(path.isEmpty ? label : '$label · $path', style: const TextStyle(fontSize: 15)),
+        ],
+      );
+    }
+
+    if (device?.deviceConnected != true || transport is! RouteDiagnostics) return badge('');
+    final diagnostics = transport as RouteDiagnostics;
+    return StreamBuilder<String>(
+      key: ObjectKey(transport),
+      stream: diagnostics.routeChanges,
+      initialData: diagnostics.route,
+      builder: (_, snapshot) => badge(snapshot.data ?? ''),
+    );
+  }
+}

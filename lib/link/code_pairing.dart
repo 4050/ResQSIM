@@ -1,8 +1,7 @@
 // Pairing by a short code. The instructor tablet shows a 6-digit code, the
 // device types it. The two exchange their WebRTC connection details through
-// a public relay (PeerJS cloud) once; after that the data goes directly
-// between the iPads over Wi-Fi and the relay is closed. So internet is
-// needed only while pairing.
+// a public signaling relay (PeerJS cloud). The resulting WebRTC data
+// channel can be direct or use TURN, which needs continued connectivity.
 
 import 'dart:async';
 import 'dart:math';
@@ -58,7 +57,7 @@ enum CodeStep {
   /// Device: waiting for the user to type the code.
   enteringCode,
 
-  /// Exchanging connection details and opening the direct channel.
+  /// Exchanging connection details and opening the data channel.
   connecting,
   connected,
   failed,
@@ -71,7 +70,7 @@ enum CodeProblem {
   /// Nobody answered for this code: wrong code or the instructor closed it.
   codeNotFound,
 
-  /// Code accepted but the direct channel never opened (different Wi-Fi).
+  /// Code accepted but the data channel never opened.
   timeout,
 
   /// This browser has no WebRTC.
@@ -389,7 +388,7 @@ class CodePairing extends ChangeNotifier {
         if (reverse) matchedRole = signal.role;
         _note('answer: ${_describe(payload)}');
         await connector.acceptAnswer(signal);
-        _note('webrtc: answer accepted, opening the direct channel');
+        _note('webrtc: answer accepted, opening the data channel');
         _waitForChannel();
       } else {
         _note('ignored: ${msg.type} while ${_step.name}');
@@ -415,7 +414,7 @@ class CodePairing extends ChangeNotifier {
   void _waitForChannel() {
     if (_disposed) return;
     void done() {
-      _note('direct channel open');
+      _note('data channel open');
       _connSub?.cancel();
       _go(CodeStep.connected);
     }
@@ -426,8 +425,8 @@ class CodePairing extends ChangeNotifier {
     });
     _timer?.cancel();
     _timer = Timer(connectTimeout, () {
-      _note('direct channel did not open in ${connectTimeout.inSeconds} s');
-      _detail = 'WebRTC direct channel did not open (see log)';
+      _note('data channel did not open in ${connectTimeout.inSeconds} s');
+      _detail = 'WebRTC data channel did not open (see log)';
       _connSub?.cancel();
       _go(CodeStep.failed, problem: CodeProblem.timeout);
     });

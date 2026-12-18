@@ -4,6 +4,11 @@
 
 import 'dart:async';
 
+abstract interface class RouteDiagnostics {
+  String get route;
+  Stream<String> get routeChanges;
+}
+
 abstract class LinkTransport {
   /// Text messages from the other side.
   Stream<String> get messages;

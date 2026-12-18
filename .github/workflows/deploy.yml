@@ -21,6 +21,7 @@ jobs:
           channel: stable
           cache: true
 
+      - run: node --test test/network/*.test.mjs
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -66,7 +67,7 @@ jobs:
             args="--prod"
             field=url
           fi
-          npx --yes netlify-cli@27 deploy --dir build/web --no-build $args --json > deploy.json
+          npx --yes netlify-cli@27 deploy --dir build/web --functions netlify/functions --no-build $args --json > deploy.json
           url=$(jq -r ".$field" deploy.json)
           echo "Deployed to $url"
           echo "### Deployed: $url" >> "$GITHUB_STEP_SUMMARY"
