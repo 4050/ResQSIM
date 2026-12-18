@@ -388,13 +388,26 @@ void main() {
 
     // The ventilator reports; the instructor shows the mode and settings.
     rig.peerEnd.send(
-      VentStatusMessage(seq: 1, settings: VentSettings.initial().withValue(VentSetting.rate, 20)).encode(),
+      VentStatusMessage(
+        seq: 1,
+        manual: const {},
+        settings: VentSettings.initial().withValue(VentSetting.rate, 20),
+      ).encode(),
     );
     await tester.pump(_frame);
     await tester.pump(_frame);
     expect(_text(tester, 'vent.settings'), contains(strings.ventModeName(VentMode.vcCmv)));
     expect(_text(tester, 'vent.settings'), contains('${strings.ventSettingName(VentSetting.rate)} 20'));
     expect(_text(tester, 'vent.readings'), contains(strings.noValue));
+
+    await tester.tap(find.byKey(const Key('alarm.highPressure')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received.whereType<LungMessage>().last.manual.single.name, 'highPressure');
+    await tester.tap(find.byKey(const Key('alarm.clear')));
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(received.whereType<LungMessage>().last.manual, isEmpty);
 
     // Lung + on the instructor goes to the ventilator.
     await tester.tap(find.byKey(const Key('lung.plus.compliance')));

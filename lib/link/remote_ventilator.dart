@@ -37,7 +37,11 @@ class RemoteVentilator extends ChangeNotifier {
     _subs = [
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
-        if (up) _sayHello();
+        if (up) {
+          _sayHello();
+        } else {
+          controller.setManualAlarms(const {});
+        }
         notifyListeners();
       }),
     ];
@@ -63,17 +67,18 @@ class RemoteVentilator extends ChangeNotifier {
 
   /// Settings changes go out at once; measurements with the next report.
   void _onController() {
-    final key = (controller.active, controller.measurements, controller.standby);
+    final key = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
     if (key == _lastReported) return;
     _report();
   }
 
   void _report() {
     if (!_transport.isConnected) return;
-    _lastReported = (controller.active, controller.measurements, controller.standby);
+    _lastReported = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
     _transport.send(
       VentStatusMessage(
         seq: _seq++,
+        manual: controller.alarms.manual,
         standby: controller.standby,
         settings: controller.active,
         measurements: controller.measurements,
@@ -100,6 +105,7 @@ class RemoteVentilator extends ChangeNotifier {
         if (_session != null && msg.session != _session) controller.reset();
         _session = msg.session;
         if (controller.lung != msg.lung) controller.setLungTo(msg.lung);
+        controller.setManualAlarms(msg.manual);
         if (controller.paused != msg.paused) controller.togglePause();
         notifyListeners();
       default:
@@ -109,6 +115,7 @@ class RemoteVentilator extends ChangeNotifier {
   @override
   void dispose() {
     controller.removeListener(_onController);
+    controller.setManualAlarms(const {});
     _timer.cancel();
     for (final s in _subs) {
       s.cancel();

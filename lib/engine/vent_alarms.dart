@@ -4,6 +4,8 @@ enum VentAlarm { disconnect, leak, apnea, highPressure, lowPressure, lowVolume, 
 
 /// Training thresholds. A missing breath means no positive inspiratory flow.
 class VentAlarms {
+  static const manualChoices = [VentAlarm.highPressure, VentAlarm.disconnect, VentAlarm.lowVolume, VentAlarm.lowMinute];
+  Set<VentAlarm> manual = const {};
   final limits = <VentAlarm, int>{
     VentAlarm.highPressure: 40,
     VentAlarm.lowPressure: 8,
@@ -38,13 +40,15 @@ class VentAlarms {
     if (standby) lastFlow = now;
     final next = <VentAlarm>{
       if (!standby) ...[
+        ...manual,
         if (vent.lung.disconnected) VentAlarm.disconnect else if (vent.lung.leak > 0) VentAlarm.leak,
         if ((now - lastFlow).inSeconds >= limits[VentAlarm.apnea]!) VentAlarm.apnea,
         if (vent.currentPeak > limits[VentAlarm.highPressure]! ||
             (m?.peakPressure ?? 0) > limits[VentAlarm.highPressure]!)
           VentAlarm.highPressure,
         if (m != null) ...[
-          if (m.peakPressure < limits[VentAlarm.lowPressure]! && vent.currentPeak < limits[VentAlarm.lowPressure]!) VentAlarm.lowPressure,
+          if (m.peakPressure < limits[VentAlarm.lowPressure]! && vent.currentPeak < limits[VentAlarm.lowPressure]!)
+            VentAlarm.lowPressure,
           if (m.exhaledVolume < limits[VentAlarm.lowVolume]!) VentAlarm.lowVolume,
           if (m.exhaledVolume > limits[VentAlarm.highVolume]!) VentAlarm.highVolume,
           if (m.minuteVolume < limits[VentAlarm.lowMinute]!) VentAlarm.lowMinute,

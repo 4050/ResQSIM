@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'engine/link_protocol.dart';
 import 'l10n/strings.dart';
 import 'link_factories.dart';
+import 'engine/vent_alarms.dart';
 import 'engine/ventilator.dart';
 import 'link/device_link.dart';
 import 'link/instructor_link.dart';
@@ -714,6 +715,84 @@ class _InstructorHomeState extends State<InstructorHome> {
     ),
   );
 
+  Widget _alarmControls(VentilatorLink vent) {
+    final report = vent.status;
+    final ack = report?.manual;
+    final standby = report?.standby ?? false;
+    final ready = vent.ventilatorConnected && !vent.versionMismatch && ack != null;
+    final pending = ack != null && (ack.length != vent.manual.length || !ack.containsAll(vent.manual));
+    final status = !vent.ventilatorConnected
+        ? strings.linkLost
+        : report == null
+        ? strings.ventWaiting
+        : !ready
+        ? strings.versionMismatch
+        : standby
+        ? strings.standby
+        : pending
+        ? strings.ventWaiting
+        : '';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(color: panelColor, borderRadius: BorderRadius.circular(12)),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(strings.ventAlarms, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              ),
+              if (status.isNotEmpty)
+                Flexible(
+                  child: Text(status, style: const TextStyle(color: simColor, fontSize: 12)),
+                ),
+              AppButton(
+                strings.clearEntry,
+                vent.manual.isEmpty ? null : vent.clearAlarms,
+                key: const Key('alarm.clear'),
+                minWidth: 0,
+              ),
+            ],
+          ),
+          for (int i = 0; i < VentAlarms.manualChoices.length; i += 2)
+            Row(
+              children: [
+                for (final alarm in VentAlarms.manualChoices.skip(i).take(2))
+                  Expanded(
+                    child: Builder(
+                      builder: (_) {
+                        final selected = vent.manual.contains(alarm);
+                        final confirmed = ack?.contains(alarm) == true && !standby;
+                        final name = switch (alarm) {
+                          VentAlarm.highPressure => strings.highPeak,
+                          VentAlarm.disconnect => strings.openCircuit,
+                          VentAlarm.lowVolume => strings.lowVte,
+                          VentAlarm.lowMinute => strings.lowMinute,
+                          _ => throw StateError('Unsupported manual alarm'),
+                        };
+                        return AppButton(
+                          selected && confirmed
+                              ? '!  $name'
+                              : selected
+                              ? '...  $name'
+                              : name,
+                          selected || (ready && !standby) ? () => vent.toggleAlarm(alarm) : null,
+                          key: Key('alarm.${alarm.name}'),
+                          minWidth: 0,
+                          selected: selected,
+                          primary: selected && confirmed,
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
   /// The linked ventilator: the lung the instructor sets, and what the
   /// students set and the machine measures.
   Widget _ventilator(VentilatorLink vent) => ListenableBuilder(
@@ -724,6 +803,7 @@ class _InstructorHomeState extends State<InstructorHome> {
         key: const Key('ventilatorSection'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          _alarmControls(vent),
           LungControls(lung: vent.lung, onChanged: vent.setLung, onFault: vent.toggleFault, compact: true),
           Text(
             st == null
