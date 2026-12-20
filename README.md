@@ -203,3 +203,18 @@ In Sensors, choose a simulated limb lead (I, II or III) and adjust the
 visual heart rate and SpO2 limits. Lead amplitudes use illustrative
 projections of a synthetic sinus beat. No diagnostic interpretation is
 intended. Alarm defaults are editable simulation examples.
+
+### Native frame profiling
+
+Run `flutter run --profile -t tool/profile_frames.dart -d <device-id>` on a physical iPad.
+The separate entry point records 600 frames per window without changing the production app.
+Use the same device, orientation, refresh rate and display preset for both revisions.
+For a baseline on an older revision, copy the profiling entry point into that worktree.
+
+1. Select the monitor with three live traces. Skip the first two windows and record the next six.
+2. Repeat with active ventilation, then with the instructor mirror. Measure each role separately.
+3. Compare FPS, p95 build and raster milliseconds, frames with either stage over 16.67 ms,
+   and process resident memory (MiB). Repeat after a long session to check for growth.
+
+Exclude paused, idle and background windows from FPS comparisons. The 60 Hz budget count
+is a stage timing diagnostic, not a count of dropped frames. RSS includes native memory.

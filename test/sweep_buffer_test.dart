@@ -3,6 +3,30 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/state/sweep_buffer.dart';
 
 void main() {
+  test('empty frames stay quiet and full wraps, clears and resizes publish once', () {
+    final buffer = SweepBuffer(length: 2);
+    addTearDown(buffer.dispose);
+    var calls = 0;
+    buffer.addListener(() => calls++);
+    buffer.commit();
+    expect(calls, 0);
+    buffer
+      ..push(1)
+      ..push(0)
+      ..commit()
+      ..commit();
+    expect(calls, 1);
+    buffer
+      ..push(1)
+      ..clear()
+      ..commit();
+    expect(calls, 2);
+    buffer
+      ..resize(4)
+      ..commit();
+    expect(calls, 3);
+  });
+
   test('writes samples left to right and wraps around', () {
     final b = SweepBuffer(length: 4);
     for (final v in [0.1, 0.2, 0.3]) {

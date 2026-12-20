@@ -12,6 +12,7 @@ class SweepPainter extends CustomPainter {
   final double eraseFraction;
 
   final _fresh = Path();
+  final _old = Path();
   Size? _size;
   int _sweep = -1;
   int _generation = -1;
@@ -49,11 +50,13 @@ class SweepPainter extends CustomPainter {
     if (b.filledOnce) {
       final start = b.writeIndex + gap;
       if (start < n) {
-        final old = Path()..moveTo(start * dx, y(start));
+        _old
+          ..reset()
+          ..moveTo(start * dx, y(start));
         for (var i = start + 1; i < n; i++) {
-          old.lineTo(i * dx, y(i));
+          _old.lineTo(i * dx, y(i));
         }
-        canvas.drawPath(old, _stroke);
+        canvas.drawPath(_old, _stroke);
       }
     }
   }
@@ -64,7 +67,7 @@ class SweepPainter extends CustomPainter {
 }
 
 /// Trace widget with a channel label.
-class SweepTrace extends StatelessWidget {
+class SweepTrace extends StatefulWidget {
   const SweepTrace({super.key, required this.buffer, required this.color, required this.label});
 
   final SweepBuffer buffer;
@@ -72,18 +75,34 @@ class SweepTrace extends StatelessWidget {
   final String label;
 
   @override
+  State<SweepTrace> createState() => _SweepTraceState();
+}
+
+class _SweepTraceState extends State<SweepTrace> {
+  // Keep the incremental path when the parent refreshes numbers or labels.
+  late SweepPainter _painter = SweepPainter(widget.buffer, color: widget.color);
+
+  @override
+  void didUpdateWidget(SweepTrace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.buffer != widget.buffer || oldWidget.color != widget.color) {
+      _painter = SweepPainter(widget.buffer, color: widget.color);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Stack(
       children: [
         Positioned.fill(
           child: RepaintBoundary(
-            child: CustomPaint(painter: SweepPainter(buffer, color: color)),
+            child: CustomPaint(painter: _painter),
           ),
         ),
         Positioned(
           left: 8,
           top: 4,
-          child: Text(label, style: TextStyle(color: color, fontSize: 14)),
+          child: Text(widget.label, style: TextStyle(color: widget.color, fontSize: 14)),
         ),
       ],
     );
