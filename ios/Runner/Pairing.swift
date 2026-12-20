@@ -39,6 +39,7 @@ final class StationBridge {
             throw StationError.invalid
           }
           switch call.method {
+          case "recover": slot.recover()
           case "send": if let text = args["text"] as? String { slot.send(text) }
           case "forget": try slot.forget()
           case "show":

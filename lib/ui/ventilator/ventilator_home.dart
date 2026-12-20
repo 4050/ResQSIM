@@ -119,6 +119,11 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   }
 
   void _linked(LinkTransport transport) {
+    final existing = _remote;
+    if (_station != null && existing != null) {
+      existing.attach(transport);
+      return;
+    }
     final code = _pairing?.code;
     _stopPairing(closeConnection: false);
     _disposeRemote();

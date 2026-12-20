@@ -44,6 +44,7 @@ sealed class LinkMessage {
       throw const FormatException('Link message is not an object');
     }
     return switch (json['type']) {
+      'applied' => AppliedMessage._fromJson(json),
       'probe' => ProbeMessage._fromJson(json),
       'hello' => HelloMessage._fromJson(json),
       'state' => StateMessage._fromJson(json),
@@ -285,6 +286,30 @@ int _int(Map<String, Object?> j, String key) {
   final x = j[key];
   if (x is! int) throw FormatException('$key missing');
   return x;
+}
+
+/// Optional acknowledgement of an applied snapshot. Older peers ignore it.
+class AppliedMessage extends LinkMessage {
+  const AppliedMessage(this.role, this.session, this.seq);
+
+  final LinkRole role;
+  final int session;
+  final int seq;
+
+  @override
+  Map<String, Object?> toJson() => {'type': 'applied', 'role': role.name, 'session': session, 'seq': seq};
+
+  factory AppliedMessage._fromJson(Map<String, Object?> json) {
+    final role = switch (json['role']) {
+      'monitor' => LinkRole.monitor,
+      'ventilator' => LinkRole.ventilator,
+      _ => throw const FormatException('Invalid acknowledgement role'),
+    };
+    final session = _int(json, 'session');
+    final seq = _int(json, 'seq');
+    if (session < 0 || seq < 0) throw const FormatException('Invalid acknowledgement counter');
+    return AppliedMessage(role, session, seq);
+  }
 }
 
 /// Optional direct-channel liveness extension. The route is scoped to one pairing.

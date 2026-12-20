@@ -6,6 +6,7 @@ import '../engine/link_protocol.dart';
 import '../engine/vent_alarms.dart';
 import '../engine/ventilator.dart';
 import '../state/patient_controller.dart';
+import 'delivery_tracker.dart';
 import 'device_link.dart';
 import 'link_transport.dart';
 
@@ -29,6 +30,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   List<StreamSubscription<Object?>> _subs = [];
   late final Timer _timer;
   int _seq = 0;
+  @override
+  final delivery = DeliveryTracker(LinkRole.ventilator);
   Lung _lung = Lung.initial();
   late bool _paused;
   late int _session;
@@ -103,6 +106,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _subs = [
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
+        if (!up) delivery.reset();
         if (!up) _status = null;
         if (up) _greet();
         notifyListeners();
@@ -118,6 +122,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     for (final s in _subs) {
       s.cancel();
     }
+    delivery.reset();
+    _versionMismatch = false;
     _transport = transport;
     _seen = false;
     _status = null;
@@ -132,7 +138,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   }
 
   void _send() {
-    if (!_transport.isConnected) return;
+    if (!_transport.isConnected || _versionMismatch) return;
+    delivery.sent(controller.session, _seq);
     _transport.send(
       LungMessage(manual: _manual, seq: _seq++, lung: _lung, paused: _paused, session: _session).encode(),
     );
@@ -142,6 +149,10 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     final LinkMessage msg;
     try {
       msg = LinkMessage.decode(text);
+      if (msg is AppliedMessage) {
+        if (_transport.isConnected && !_versionMismatch) delivery.accept(msg);
+        return;
+      }
     } on FormatException catch (e) {
       debugPrint('Ignoring bad link message: ${e.message}');
       return;
@@ -152,7 +163,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
         _versionMismatch = !isCompatible;
         notifyListeners();
         _send();
-      case VentStatusMessage(:final seq) when seq > _lastStatusSeq || seq == 0:
+      case VentStatusMessage(:final seq) when seq > _lastStatusSeq && !_versionMismatch:
         _lastStatusSeq = seq;
         _status = msg;
         notifyListeners();
@@ -163,6 +174,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   @override
   void dispose() {
     controller.removeListener(_onController);
+    delivery.dispose();
     _timer.cancel();
     for (final s in _subs) {
       s.cancel();

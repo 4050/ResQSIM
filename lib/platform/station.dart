@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import '../engine/link_protocol.dart';
 import '../link/link_transport.dart';
+import '../link/link_watch.dart';
 import '../ui/core/controls.dart';
 
 bool get onIPad => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -46,6 +47,7 @@ class IPadStation extends ChangeNotifier {
   final void Function(LinkRole) onForget;
   static int _generation = 0;
   final epoch = ++_generation;
+  final _watches = <LinkRole, LinkWatch>{};
   final links = <LinkRole, StationTransport>{};
   final states = <LinkRole, String>{};
   final info = <LinkRole, String>{};
@@ -76,6 +78,7 @@ class IPadStation extends ChangeNotifier {
     states[id] = event;
     if (event != 'down') info[id] = value;
     if (event != 'pairing') qr = null;
+    _watches.remove(id)?.dispose();
     final old = links.remove(id);
     if (old != null) unawaited(old.close());
     if (event == 'up') {
@@ -84,6 +87,11 @@ class IPadStation extends ChangeNotifier {
       });
       links[id] = link;
       onLink(id, link);
+      if (_started) {
+        _watches[id] = LinkWatch(link, host, (_) {
+          if (!_closed && identical(links[id], link)) unawaited(action('recover', id));
+        });
+      }
     } else if (event == 'unpaired') {
       onForget(id);
     }
@@ -116,6 +124,9 @@ class IPadStation extends ChangeNotifier {
     if (_started && epoch == _generation) {
       stationChannel.setMethodCallHandler(null);
       unawaited(stationChannel.invokeMethod<void>('stop', {'epoch': epoch}));
+    }
+    for (final watch in _watches.values) {
+      watch.dispose();
     }
     for (final link in links.values) {
       unawaited(link.close());

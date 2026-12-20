@@ -37,11 +37,7 @@ class RemoteVentilator extends ChangeNotifier {
     _subs = [
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
-        if (up) {
-          _sayHello();
-        } else {
-          controller.setManualAlarms(const {});
-        }
+        if (up) _sayHello();
         notifyListeners();
       }),
     ];
@@ -56,6 +52,7 @@ class RemoteVentilator extends ChangeNotifier {
     }
     _transport = transport;
     _lastSeq = -1;
+    _versionMismatch = false;
     _listen();
     notifyListeners();
   }
@@ -95,18 +92,19 @@ class RemoteVentilator extends ChangeNotifier {
       return;
     }
     switch (msg) {
-      case HelloMessage(:final isCompatible):
-        _versionMismatch = !isCompatible;
+      case HelloMessage(:final isCompatible, :final role):
+        _versionMismatch = !isCompatible || role != LinkRole.instructor;
         notifyListeners();
       case LungMessage():
-        // A new session on the instructor restarts numbering at 0.
-        if (msg.seq <= _lastSeq && msg.seq != 0) return;
+        // Sequence numbers restart only on a fresh transport.
+        if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
         _lastSeq = msg.seq;
         if (_session != null && msg.session != _session) controller.reset();
         _session = msg.session;
         if (controller.lung != msg.lung) controller.setLungTo(msg.lung);
         controller.setManualAlarms(msg.manual);
         if (controller.paused != msg.paused) controller.togglePause();
+        _transport.send(AppliedMessage(LinkRole.ventilator, msg.session, msg.seq).encode());
         notifyListeners();
       default:
     }

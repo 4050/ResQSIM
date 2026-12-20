@@ -175,6 +175,8 @@ abstract class AppStrings {
   String deviceName(LinkRole role);
   String get comingLater;
   String get connect;
+  String get ackDelayed;
+  String ackLatency(int milliseconds);
   String get linkConnected;
   String get linkNotConnected;
   String get linkLost;
@@ -794,6 +796,10 @@ class EnStrings extends AppStrings {
   String get comingLater => 'coming later';
   @override
   String get connect => 'Connect';
+  @override
+  String get ackDelayed => 'ACK delayed';
+  @override
+  String ackLatency(int milliseconds) => '$milliseconds ms';
   @override
   String get linkConnected => 'connected';
   @override
