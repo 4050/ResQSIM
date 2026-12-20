@@ -140,6 +140,11 @@ class _InstructorHomeState extends State<InstructorHome> {
   }
 
   void _attachDevice(LinkRole role, LinkTransport transport, String? code) {
+    final existing = _links[role];
+    if (_station != null && existing != null) {
+      existing.attach(transport);
+      return;
+    }
     _disposeLink(role);
     final DeviceLink link = role == LinkRole.ventilator
         ? VentilatorLink(_controller, transport)
@@ -482,6 +487,8 @@ class _RouteBadge extends StatelessWidget {
     Widget badge(String path) {
       final color = device == null
           ? dimColor
+          : device.versionMismatch || device.delivery.stalled
+          ? simColor
           : device.deviceConnected
           ? (path.startsWith('TURN') ? accentColor : ecgColor)
           : (retrying || device.isConnected)
@@ -501,13 +508,23 @@ class _RouteBadge extends StatelessWidget {
       );
     }
 
-    if (device?.deviceConnected != true || transport is! RouteDiagnostics) return badge('');
+    if (device == null || !device.deviceConnected || device.versionMismatch) return badge('');
+    Widget measured(String route) => ListenableBuilder(
+      listenable: device.delivery,
+      builder: (_, _) {
+        final elapsed = device.delivery.roundTrip;
+        if (elapsed == null) return badge(route);
+        final timing = device.delivery.stalled ? strings.ackDelayed : strings.ackLatency(elapsed.inMilliseconds);
+        return badge(route.isEmpty ? timing : '$route · $timing');
+      },
+    );
+    if (transport is! RouteDiagnostics) return measured('');
     final diagnostics = transport as RouteDiagnostics;
     return StreamBuilder<String>(
       key: ObjectKey(transport),
       stream: diagnostics.routeChanges,
       initialData: diagnostics.route,
-      builder: (_, snapshot) => badge(snapshot.data ?? ''),
+      builder: (_, snapshot) => measured(snapshot.data ?? ''),
     );
   }
 }

@@ -174,6 +174,11 @@ final class StationSlot {
       b.start(queue: .main)
     }
   }
+  // Recover only this authenticated channel, never a QR enrollment.
+  func recover() {
+    guard up, !bootstrap else { return }
+    restart()
+  }
   private func restart() {
     listener?.cancel()
     listener = nil

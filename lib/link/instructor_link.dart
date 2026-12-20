@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/link_protocol.dart';
 import '../state/patient_controller.dart';
+import 'delivery_tracker.dart';
 import 'device_link.dart';
 import 'link_transport.dart';
 
@@ -30,6 +31,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
     _subs = [
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
+        if (!up) delivery.reset();
         if (up) _greet();
         notifyListeners();
       }),
@@ -44,6 +46,8 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
     for (final s in _subs) {
       s.cancel();
     }
+    delivery.reset();
+    _versionMismatch = false;
     _transport = transport;
     _monitorSeen = false;
     _listen();
@@ -52,6 +56,8 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
 
   late final Timer _timer;
   int _seq = 0;
+  @override
+  final delivery = DeliveryTracker(LinkRole.monitor);
   bool _monitorSeen = false;
   bool _versionMismatch = false;
 
@@ -73,7 +79,8 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
   }
 
   void _sendState() {
-    if (!_transport.isConnected) return;
+    if (!_transport.isConnected || _versionMismatch) return;
+    delivery.sent(controller.session, _seq);
     _transport.send(
       StateMessage(
         seq: _seq++,
@@ -90,6 +97,10 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
     final LinkMessage msg;
     try {
       msg = LinkMessage.decode(text);
+      if (msg is AppliedMessage) {
+        if (_transport.isConnected && !_versionMismatch) delivery.accept(msg);
+        return;
+      }
     } on FormatException catch (e) {
       debugPrint('Ignoring bad link message: ${e.message}');
       return;
@@ -105,6 +116,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
   @override
   void dispose() {
     controller.removeListener(_sendState);
+    delivery.dispose();
     _timer.cancel();
     for (final s in _subs) {
       s.cancel();

@@ -39,6 +39,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
     }
     _transport = transport;
     _lastSeq = -1;
+    _versionMismatch = false;
     _listen();
     notifyListeners();
   }
@@ -83,18 +84,19 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
       return;
     }
     switch (msg) {
-      case HelloMessage(:final isCompatible):
-        _versionMismatch = !isCompatible;
+      case HelloMessage(:final isCompatible, :final role):
+        _versionMismatch = !isCompatible || role != LinkRole.instructor;
         notifyListeners();
       case StateMessage():
-        // A new session on the instructor restarts numbering at 0.
-        if (msg.seq <= _lastSeq && msg.seq != 0) return;
+        // Sequence numbers restart only on a fresh transport.
+        if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
         _lastSeq = msg.seq;
         _vitals = msg.vitals;
         _paused = msg.paused;
         _elapsed = msg.elapsed;
         session = msg.session;
         faults = msg.faults;
+        _transport.send(AppliedMessage(LinkRole.monitor, msg.session, msg.seq).encode());
         notifyListeners();
       default: // ventilator messages are not for the monitor
     }
