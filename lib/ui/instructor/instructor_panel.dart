@@ -1246,7 +1246,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
   }
 
   Widget _log() {
-    final entries = _c.patient.log.entries.reversed.toList();
+    final entries = _c.patient.log.entries;
     if (entries.isEmpty) {
       return Text(strings.logEmpty, style: const TextStyle(color: dimColor, fontSize: 14));
     }
@@ -1254,7 +1254,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
       primary: false,
       itemCount: entries.length,
       itemBuilder: (_, i) {
-        final e = entries[i];
+        final e = entries[entries.length - 1 - i];
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Text('${formatClock(e.at)}  ${logText(e)}', style: const TextStyle(fontSize: 14)),

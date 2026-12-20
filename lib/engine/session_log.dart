@@ -37,7 +37,8 @@ class SessionLog {
   final List<LogEntry> _entries = [];
 
   LogEntry? get latest => _entries.lastOrNull;
-  List<LogEntry> get entries => List.unmodifiable(_entries);
+  List<LogEntry>? _snapshot;
+  List<LogEntry> get entries => _snapshot ??= List.unmodifiable(_entries);
 
   int get length => _entries.length;
 
@@ -49,7 +50,11 @@ class SessionLog {
       i--;
     }
     _entries.insert(i, entry);
+    _snapshot = null;
   }
 
-  void clear() => _entries.clear();
+  void clear() {
+    _entries.clear();
+    _snapshot = null;
+  }
 }

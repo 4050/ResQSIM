@@ -1,4 +1,3 @@
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../engine/vent_alarms.dart';
@@ -10,6 +9,7 @@ import '../../state/ventilator_controller.dart';
 import '../core/controls.dart';
 import '../core/display_style.dart';
 import '../core/paused_banner.dart';
+import '../core/simulation_frames.dart';
 import '../core/sweep_trace.dart';
 import 'vent_loops.dart';
 
@@ -28,24 +28,28 @@ class VentilatorScreen extends StatefulWidget {
 
 enum _Page { controls, monitoring, loops, alarms, modes }
 
-class _VentilatorScreenState extends State<VentilatorScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerProviderStateMixin {
   late final Browser _browser = widget.browser ?? Browser();
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  late final SimulationFrames _driver;
 
   _Page _page = _Page.controls;
   bool _stopRequested = false;
   final _audio = VentAudio();
   bool _breaths = true;
-  bool _foreground = true;
+  void _syncRunState() => _driver.update(!_c.paused && !_c.standby);
+
+  void _stopAudio() {
+    _browser.stopAirflow();
+    _audio.tick(Duration.zero, null);
+  }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) {
-      _browser.stopAirflow();
-      _audio.tick(Duration.zero, null);
+  void didUpdateWidget(VentilatorScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != _c) {
+      oldWidget.controller.removeListener(_syncRunState);
+      _c.addListener(_syncRunState);
+      _syncRunState();
     }
   }
 
@@ -66,17 +70,14 @@ class _VentilatorScreenState extends State<VentilatorScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _ticker = createTicker(_onTick)..start();
+    _driver = SimulationFrames(this, _onTick, _stopAudio);
+    _c.addListener(_syncRunState);
+    _syncRunState();
   }
 
-  void _onTick(Duration elapsed) {
-    var dt = elapsed - _last;
-    _last = elapsed;
-    // Don't catch up on seconds after the tab was hidden.
-    if (dt > const Duration(milliseconds: 100)) dt = const Duration(milliseconds: 100);
+  void _onTick(Duration elapsed, Duration dt) {
     _c.advance(dt);
-    final playing = _foreground && _browser.soundEnabled && !_c.paused && !_c.standby;
+    final playing = _driver.audible && _browser.soundEnabled && !_c.paused && !_c.standby;
     final tone = playing && _c.muteSeconds == 0 ? VentTone.select(_c.alarms.active) : null;
     final note = _audio.tick(elapsed, tone);
     if (note != null) _browser.beep(frequency: note, seconds: .12, volume: .12);
@@ -89,10 +90,10 @@ class _VentilatorScreenState extends State<VentilatorScreen>
 
   @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     _browser.stopAirflow();
     if (widget.browser == null) _browser.disableSound();
-    _ticker.dispose();
+    _c.removeListener(_syncRunState);
+    _driver.dispose();
     super.dispose();
   }
 
