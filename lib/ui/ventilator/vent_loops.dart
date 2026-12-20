@@ -29,7 +29,9 @@ class VentLoops extends StatelessWidget {
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(46, 16, 28, 28),
-                      child: CustomPaint(size: Size.infinite, painter: _LoopPainter(samples, flow, reference)),
+                      child: RepaintBoundary(
+                        child: CustomPaint(size: Size.infinite, painter: _LoopPainter(samples, flow, reference)),
+                      ),
                     ),
                   ),
                 ],

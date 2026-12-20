@@ -23,6 +23,7 @@ class SweepBuffer extends ChangeNotifier {
   int writeIndex = 0;
   int _sweep = 0;
   int _generation = 0;
+  bool _dirty = false;
 
   int get generation => _generation;
   int get sweep => _sweep;
@@ -30,6 +31,7 @@ class SweepBuffer extends ChangeNotifier {
 
   /// Adds one sample. Values outside [min]..[max] are drawn at the edge.
   void push(double v) {
+    _dirty = true;
     values[writeIndex] = v.clamp(min, max);
     writeIndex++;
     if (writeIndex >= length) {
@@ -43,9 +45,14 @@ class SweepBuffer extends ChangeNotifier {
     writeIndex = 0;
     _sweep = 0;
     _generation++;
+    _dirty = false;
     notifyListeners();
   }
 
-  /// Tells the painter to repaint (once per frame).
-  void commit() => notifyListeners();
+  /// Publish once per batch, even when a full sweep ends at the same index.
+  void commit() {
+    if (!_dirty) return;
+    _dirty = false;
+    notifyListeners();
+  }
 }
