@@ -218,3 +218,15 @@ For a baseline on an older revision, copy the profiling entry point into that wo
 
 Exclude paused, idle and background windows from FPS comparisons. The 60 Hz budget count
 is a stage timing diagnostic, not a count of dropped frames. RSS includes native memory.
+
+### Accelerated session check
+
+Run `flutter test tool/session_soak_test.dart -r expanded` to simulate four hours of
+monitor and ventilator activity in 20 ms steps. The test verifies buffer reuse,
+alarm history bounds, completed sweeps, clock agreement and session log retention.
+RSS samples include the entire test process. This run excludes rendering, networking
+and physical battery use.
+
+For an iPad energy comparison, keep brightness, network and device settings fixed.
+Record active ventilation, pause and standby separately in Instruments. Confirm that
+returning from the background resumes live curves without advancing through missed time.

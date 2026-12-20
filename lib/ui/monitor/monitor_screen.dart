@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../engine/monitor_audio.dart';
@@ -14,6 +13,7 @@ import '../core/controls.dart';
 import '../core/display_style.dart';
 import '../core/paused_banner.dart';
 import '../core/selected_builder.dart';
+import '../core/simulation_frames.dart';
 import '../core/sweep_trace.dart';
 import 'cuff.dart';
 
@@ -52,8 +52,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   final _fps = ValueNotifier<int>(0);
   final _beat = ValueNotifier<bool>(false);
 
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
+  late final SimulationFrames _driver;
   int _frames = 0;
   Duration _fpsWindowStart = Duration.zero;
   Timer? _statusTimer;
@@ -155,8 +154,11 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
       _settings = false;
     }
     if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_syncRunState);
+      _c.addListener(_syncRunState);
       _session = _c.session;
       _clearReview();
+      _syncRunState();
     }
   }
 
@@ -167,35 +169,48 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     super.initState();
     _session = _c.session;
     widget.feed.onBeat = () {
-      if (_off.contains(ecgColor)) return;
+      if (!_driver.audible || _off.contains(ecgColor)) return;
       _beat.value = true;
       _browser.beep(frequency: MonitorAudio.pitch(_off.contains(plethColor) ? null : _c.vitals[Vital.spo2]));
       _beatTimer?.cancel();
       _beatTimer = Timer(const Duration(milliseconds: 120), () => _beat.value = false);
     };
-    _ticker = createTicker(_onTick)..start();
+    _driver = SimulationFrames(this, _onTick, _idle);
+    _c.addListener(_syncRunState);
+    _syncRunState();
     // Offline status changes once the service worker takes control of the page.
     (bool, bool, bool, bool) readStatus() =>
         (_browser.offlineReady, _browser.standalone, _browser.wakeLockActive, _browser.soundEnabled);
     var status = readStatus();
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      if (!_driver.visible) return;
       final next = readStatus();
       if (mounted && next != status) setState(() => status = next);
     });
   }
 
-  void _onTick(Duration elapsed) {
-    var dt = (elapsed - _last).inMicroseconds / 1e6;
-    _last = elapsed;
-    if (dt > 0.1) dt = 0.1; // don't catch up on seconds after the tab was hidden
+  void _idle() {
+    _beatTimer?.cancel();
+    _beat.value = false;
+    _audio.tick(_c.elapsed, Duration.zero, audible: false);
+    _frames = 0;
+    _fpsWindowStart = Duration.zero;
+    _fps.value = 0;
+  }
 
-    _c.advance(Duration(microseconds: (dt * 1e6).round()));
+  void _syncRunState() {
+    _driver.update(!_c.paused);
     if (_session != _c.session) {
       _session = _c.session;
       setState(_clearReview);
     }
     _syncSensors();
+  }
+
+  void _onTick(Duration elapsed, Duration delta) {
+    _c.advance(delta);
     if (!_c.paused) {
+      final dt = delta.inMicroseconds / 1e6;
       widget.feed.generate(dt, _c.vitals, faults: _c.faults);
       if (_samples.isEmpty || _c.elapsed - _samples.first.at >= const Duration(seconds: 10)) {
         _samples.insert(0, (at: _c.elapsed, values: _c.vitals, missing: {..._off}));
@@ -208,7 +223,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     final tone = _audio.tick(
       now,
       elapsed,
-      audible: _browser.soundEnabled && !_c.paused && (_alarm(ecgColor) || _alarm(plethColor)),
+      audible: _driver.audible && _browser.soundEnabled && !_c.paused && (_alarm(ecgColor) || _alarm(plethColor)),
     );
     if (tone != null) _browser.beep(frequency: tone, seconds: .14, volume: .18);
     final remaining = _audio.remaining(now);
@@ -223,7 +238,8 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
 
   @override
   void dispose() {
-    _ticker.dispose();
+    _c.removeListener(_syncRunState);
+    _driver.dispose();
     _statusTimer?.cancel();
     _beatTimer?.cancel();
     _beat.dispose();

@@ -346,22 +346,35 @@ class Ventilator {
     final count = _carry.floor();
     _carry -= count;
     for (var i = 0; i < count; i++) {
-      VentSample? sample;
+      if (lung.disconnected) {
+        _setSample(0, 0, 0);
+        onSample?.call(const VentSample(0, 0, 0));
+        continue;
+      }
       for (var k = 0; k < _subSteps; k++) {
         if (_step(1 / (sampleRate * _subSteps))) onBreath?.call();
-        sample = _sample;
       }
-      onSample?.call(sample!);
+      onSample?.call(VentSample(_samplePressure, _sampleFlow, _sampleVolume));
     }
   }
 
-  double get currentFlow => _sample.flow;
-  late VentSample _sample = VentSample(_breath[VentSetting.peep], 0, 0);
+  // Keep intermediate integration steps in scalars. Only the final step
+  // escapes as an immutable sample when a waveform consumer is present.
+  double get currentFlow => _sampleFlow;
+  late double _samplePressure = _breath[VentSetting.peep];
+  double _sampleFlow = 0;
+  double _sampleVolume = 0;
+
+  void _setSample(double pressure, double flow, double volume) {
+    _samplePressure = pressure;
+    _sampleFlow = flow;
+    _sampleVolume = volume;
+  }
 
   /// One integration step of [h] seconds. Returns true when a breath ended.
   bool _step(double h) {
     if (lung.disconnected) {
-      _sample = const VentSample(0, 0, 0);
+      _setSample(0, 0, 0);
       return false;
     }
     final retained = (1 - lung.leak / 100) * (lung.fault == VentFault.kink ? 0.25 : 1.0);
@@ -383,7 +396,7 @@ class Ventilator {
 
     if (holding) {
       final plateau = peep + _volume / c;
-      _sample = VentSample(plateau, 0, (_volume - _startVolume) * 1000);
+      _setSample(plateau, 0, (_volume - _startVolume) * 1000);
       _held += h;
       _pressureIntegral += plateau * h;
       _remaining -= h;
@@ -436,7 +449,7 @@ class Ventilator {
       }
     }
     final flowLps = (_volume - v0) / h;
-    _sample = VentSample(pressure, flowLps * 60, (_volume - _startVolume) * 1000);
+    _setSample(pressure, flowLps * 60, (_volume - _startVolume) * 1000);
     _pressureIntegral += pressure * h;
     _t += h;
 
@@ -502,7 +515,7 @@ class Ventilator {
     _inspDone = false;
     _last = null;
     _breaths = 0;
-    _sample = VentSample(_breath[VentSetting.peep], 0, 0);
+    _setSample(_breath[VentSetting.peep], 0, 0);
   }
 }
 
