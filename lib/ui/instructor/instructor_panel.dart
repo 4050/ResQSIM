@@ -6,6 +6,7 @@ import '../../l10n/strings.dart';
 import '../../state/monitor_feed.dart';
 import '../../state/patient_controller.dart';
 import '../core/controls.dart';
+import '../core/selected_builder.dart';
 import 'mini_monitor.dart';
 import 'vertical_vital_scale.dart';
 
@@ -366,8 +367,9 @@ class _InstructorPanelState extends State<InstructorPanel> {
   @override
   Widget build(BuildContext context) {
     if (widget.monitor != null) return _workspace();
-    return ListenableBuilder(
-      listenable: _c,
+    return SelectedBuilder(
+      source: _c,
+      select: () => _c.panelState,
       builder: (context, _) => Container(
         decoration: const BoxDecoration(
           color: panelColor,
@@ -476,8 +478,9 @@ class _InstructorPanelState extends State<InstructorPanel> {
           final stacked = size.maxWidth < 940 && size.maxHeight > size.maxWidth;
           final compact = size.maxHeight < 550;
           final monitor = widget.monitor!(_focus);
-          return ListenableBuilder(
-            listenable: _c,
+          return SelectedBuilder(
+            source: _c,
+            select: () => _c.panelState,
             builder: (_, _) {
               final deck =
                   _page == _Page.patient &&

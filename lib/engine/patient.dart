@@ -107,13 +107,15 @@ class Patient {
 
   bool get paused => _paused;
 
-  /// Current value of every vital sign, including running transitions.
+  VitalSigns? _snapshot;
+
+  /// Share a snapshot across the display, audio and network until time or targets change.
   VitalSigns get vitals {
-    var v = _base;
-    _transitions.forEach((vital, tr) {
-      v = v.copyWith(vital, tr.valueAt(_elapsed));
+    if (_transitions.isEmpty) return _base;
+    return _snapshot ??= VitalSigns({
+      ..._base._values,
+      for (final entry in _transitions.entries) entry.key: entry.value.valueAt(_elapsed),
     });
-    return v;
   }
 
   /// Value the vital sign is moving to (or its current value if it is not
@@ -145,7 +147,8 @@ class Patient {
     if (vital == Vital.systolic && target < targetOf(Vital.diastolic)) {
       target = targetOf(Vital.diastolic);
     }
-    final from = vitals[vital];
+    final from = _transitions[vital]?.valueAt(_elapsed) ?? _base[vital];
+    _snapshot = null;
     _base = _base.copyWith(vital, from);
     if (over <= Duration.zero) {
       _transitions.remove(vital);
@@ -162,6 +165,7 @@ class Patient {
     final base = _base;
     final transitions = Map.of(_transitions);
     return () {
+      _snapshot = null;
       _base = base;
       _transitions.clear();
       for (final entry in transitions.entries) {
@@ -178,6 +182,8 @@ class Patient {
   void advance(Duration dt) {
     if (_paused || dt <= Duration.zero) return;
     _elapsed += dt;
+    if (_transitions.isEmpty) return;
+    _snapshot = null;
     final done = [
       for (final e in _transitions.entries)
         if (e.value.isDoneAt(_elapsed)) e.key,
@@ -209,6 +215,7 @@ class Patient {
 
   /// Starts a new session: initial vitals, clock at zero, empty log.
   void reset({VitalSigns? initial}) {
+    _snapshot = null;
     _base = initial ?? VitalSigns.initial();
     _transitions.clear();
     _elapsed = Duration.zero;

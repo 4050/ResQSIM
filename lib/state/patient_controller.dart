@@ -34,6 +34,20 @@ class PatientController extends ChangeNotifier implements PatientSource {
     }
   }
 
+  int _action = 0;
+
+  /// The clock shows seconds. Preserve the full cadence during transitions.
+  ({int action, int second, Duration? progress}) get panelState => (
+    action: _action,
+    second: elapsed.inSeconds,
+    progress: Vital.values.any(patient.isMoving) ? elapsed : null,
+  );
+
+  void _publishAction() {
+    _action++;
+    notifyListeners();
+  }
+
   VoidCallback? _undo;
   bool get canUndo => _undo != null;
 
@@ -43,7 +57,7 @@ class PatientController extends ChangeNotifier implements PatientSource {
     _undo = null;
     restore();
     patient.addNote(logMessage);
-    notifyListeners();
+    _publishAction();
   }
 
   /// Applies every target in [targets] that differs from the current one.
@@ -64,17 +78,17 @@ class PatientController extends ChangeNotifier implements PatientSource {
       if (value == null || value == patient.targetOf(vital)) continue;
       patient.setTarget(vital, value, over: over);
     }
-    notifyListeners();
+    _publishAction();
   }
 
   void togglePause() {
     patient.paused ? patient.resume() : patient.pause();
-    notifyListeners();
+    _publishAction();
   }
 
   void addNote(String text, Duration at) {
     patient.addNote(text, at: at);
-    notifyListeners();
+    _publishAction();
   }
 
   /// Counts [reset]s, so linked devices (the ventilator) can start over too.
@@ -85,7 +99,7 @@ class PatientController extends ChangeNotifier implements PatientSource {
     final next = {..._faults};
     if (!next.remove(fault)) next.add(fault);
     _faults = Set.unmodifiable(next);
-    notifyListeners();
+    _publishAction();
   }
 
   @override
@@ -97,6 +111,6 @@ class PatientController extends ChangeNotifier implements PatientSource {
     patient.reset();
     _session++;
     _faults = const {};
-    notifyListeners();
+    _publishAction();
   }
 }

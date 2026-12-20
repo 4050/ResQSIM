@@ -13,6 +13,7 @@ import '../../state/patient_source.dart';
 import '../core/controls.dart';
 import '../core/display_style.dart';
 import '../core/paused_banner.dart';
+import '../core/selected_builder.dart';
 import '../core/sweep_trace.dart';
 import 'cuff.dart';
 
@@ -174,8 +175,12 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     };
     _ticker = createTicker(_onTick)..start();
     // Offline status changes once the service worker takes control of the page.
+    (bool, bool, bool, bool) readStatus() =>
+        (_browser.offlineReady, _browser.standalone, _browser.wakeLockActive, _browser.soundEnabled);
+    var status = readStatus();
     _statusTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) setState(() {});
+      final next = readStatus();
+      if (mounted && next != status) setState(() => status = next);
     });
   }
 
@@ -277,7 +282,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
               Flexible(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxHeight: 164),
-                  child: ListenableBuilder(listenable: _c, builder: (_, _) => _transportVitals()),
+                  child: SelectedBuilder(source: _c, select: () => _c.vitals, builder: (_, _) => _transportVitals()),
                 ),
               ),
             ] else if (!widget.embedded)
@@ -366,14 +371,15 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                         ),
                         SizedBox(
                           width: 260,
-                          child: ListenableBuilder(listenable: _c, builder: (_, _) => _numbers()),
+                          child: SelectedBuilder(source: _c, select: () => _c.vitals, builder: (_, _) => _numbers()),
                         ),
                       ],
                     ),
                   if (_review) Positioned.fill(child: _history()),
                   if (!widget.focus && (transport || pulse) && _settings) Positioned.fill(child: _sensorPanel()),
-                  ListenableBuilder(
-                    listenable: _c,
+                  SelectedBuilder(
+                    source: _c,
+                    select: () => _c.paused,
                     builder: (_, _) => _c.paused ? const PausedBanner() : const SizedBox.shrink(),
                   ),
                 ],
@@ -408,8 +414,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     ),
                   ),
                   Expanded(
-                    child: ListenableBuilder(
-                      listenable: _c,
+                    child: SelectedBuilder(
+                      source: _c,
+                      select: () => _c.faults.isNotEmpty,
                       builder: (_, _) {
                         final bad = _c.faults.isNotEmpty || _off.isNotEmpty;
                         return Center(
@@ -444,9 +451,10 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   }
 
   Widget _nativeDisplay() {
-    Widget reading(String name, Color channel, String Function() value, {String? detail}) => ListenableBuilder(
-      listenable: _c,
-      builder: (_, _) {
+    Widget reading(String name, Color channel, String Function() value, {String? detail}) => SelectedBuilder(
+      source: _c,
+      select: () => _off.contains(channel) ? strings.noValue : value(),
+      builder: (_, displayed) {
         final off = _off.contains(channel);
         final alarm = _alarm(channel);
         final color = off
@@ -478,7 +486,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   child: FittedBox(
                     alignment: Alignment.centerRight,
                     child: Text(
-                      off ? strings.noValue : value(),
+                      displayed,
                       style: TextStyle(color: color, fontSize: 100, height: 1.05, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -637,8 +645,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   ),
                   Expanded(
                     flex: 3,
-                    child: ListenableBuilder(
-                      listenable: _c,
+                    child: SelectedBuilder(
+                      source: _c,
+                      select: () => _off.contains(color) ? null : _c.vitals[vital].round(),
                       builder: (_, _) {
                         final alarm = _alarm(color);
                         final off = _off.contains(color);
@@ -693,8 +702,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     children: [
                       Expanded(
                         child: widget.embedded && !(DisplayStyle.of(context)?.pulse ?? false)
-                            ? ListenableBuilder(
-                                listenable: _c,
+                            ? SelectedBuilder(
+                                source: _c,
+                                select: () => (_c.vitals[Vital.systolic].round(), _c.vitals[Vital.diastolic].round()),
                                 builder: (_, _) => _vital(
                                   strings.nibp,
                                   '${_c.vitals[Vital.systolic].round()}/${_c.vitals[Vital.diastolic].round()}',
@@ -721,8 +731,9 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     decoration: const BoxDecoration(
                       border: Border(left: BorderSide(color: borderColor, width: 3)),
                     ),
-                    child: ListenableBuilder(
-                      listenable: _c,
+                    child: SelectedBuilder(
+                      source: _c,
+                      select: () => _c.vitals[Vital.respRate].round(),
                       builder: (_, _) => _vital(
                         strings.respRate,
                         _off.contains(co2Color) ? strings.noValue : _c.vitals[Vital.respRate].round().toString(),
