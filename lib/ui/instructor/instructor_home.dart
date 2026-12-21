@@ -8,6 +8,7 @@ import '../../link/code_pairing.dart';
 import '../../link/device_link.dart';
 import '../../link/instructor_link.dart';
 import '../../link/link_keeper.dart';
+import '../../link/link_transport.dart' show RouteDiagnostics;
 import '../../link/pairing_room.dart';
 import '../../link/qr_payload.dart';
 import '../../link/ventilator_link.dart';

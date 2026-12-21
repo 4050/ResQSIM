@@ -108,7 +108,7 @@ class NetworkEngine<T extends NetworkEndpoint> extends ChangeNotifier {
         return;
       }
       final id = host ? flow.matchedRole ?? flow.peerRole : role;
-      final code = flow.code;
+      final code = flow.step == CodeStep.connected ? flow.code : null;
       _pairing = null;
       flow.dispose();
       connect(id, channel, code: code);

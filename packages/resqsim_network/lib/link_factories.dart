@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'network_protocol.dart';
@@ -21,15 +23,23 @@ class LinkFactories {
   /// [code] reuses the code of an earlier pairing (reconnecting).
   CodePairing? instructorFlow(LinkRole device, {String? code, bool reverse = false}) {
     final c = connector();
+    if (c == null) return null;
     final r = relay();
-    if (c == null || r == null) return null;
+    if (r == null) {
+      unawaited(c.close());
+      return null;
+    }
     return CodePairing.instructor(connector: c, relay: r, device: device, fixedCode: code, reverse: reverse);
   }
 
   CodePairing? deviceFlow(LinkRole myRole, {Set<LinkRole>? vacant}) {
     final c = connector();
+    if (c == null) return null;
     final r = relay();
-    if (c == null || r == null) return null;
+    if (r == null) {
+      unawaited(c.close());
+      return null;
+    }
     return CodePairing.device(
       connector: c,
       relay: r,

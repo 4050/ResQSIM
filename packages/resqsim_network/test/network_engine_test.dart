@@ -15,7 +15,7 @@ class _Endpoint implements NetworkEndpoint {
   void dispose() => disposed = true;
 }
 
-NetworkEngine<_Endpoint> engine(LinkRole role) => NetworkEngine(
+NetworkEngine<_Endpoint> _engine(LinkRole role) => NetworkEngine(
   role: role,
   createEndpoint: (_, transport) => _Endpoint(transport),
   factories: const LinkFactories(stationOnLaunch: false),
@@ -26,7 +26,7 @@ void main() {
   const vent = LinkRole.ventilator;
 
   test('disconnecting the monitor leaves ventilation running', () {
-    final network = engine(LinkRole.instructor)..start(native: false);
+    final network = _engine(LinkRole.instructor)..start(native: false);
     final a = LoopbackTransport.pair().$1;
     final b = LoopbackTransport.pair().$1;
     network.connect(monitor, a);
@@ -42,7 +42,7 @@ void main() {
   });
 
   test('rejects wrong slots, stale callbacks and late arrivals', () {
-    final network = engine(monitor)..start(native: false);
+    final network = _engine(monitor)..start(native: false);
     final wrong = LoopbackTransport.pair().$1;
     network.connect(vent, wrong);
     expect(wrong.isConnected, isFalse);
@@ -61,7 +61,7 @@ void main() {
   testWidgets('native recovery keeps state until the device is forgotten', (tester) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     messenger.setMockMethodCallHandler(stationChannel, (_) async => null);
-    final network = engine(monitor)..start(native: true);
+    final network = _engine(monitor)..start(native: true);
     await tester.pump();
     final station = network.station!;
     void event(String name, {int offset = 0}) => station.handle({
