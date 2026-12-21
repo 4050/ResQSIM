@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_network/network_engine.dart';
 
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
@@ -9,7 +10,7 @@ import 'link_transport.dart';
 
 /// Monitor side of the link: shows the patient state sent by the instructor
 /// tablet. Until the first state arrives it shows the default patient.
-class RemotePatient extends ChangeNotifier implements PatientSource {
+class RemotePatient extends ChangeNotifier implements PatientSource, NetworkEndpoint {
   RemotePatient(LinkTransport transport) : _transport = transport {
     _listen();
   }
@@ -17,6 +18,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
 
+  @override
   LinkTransport get transport => _transport;
 
   void _listen() {
@@ -33,6 +35,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource {
   /// Moves onto a new connection after reconnecting, keeping the last
   /// state on screen until the instructor sends a fresh one. The caller
   /// closes the old connection.
+  @override
   void attach(LinkTransport transport) {
     for (final s in _subs) {
       s.cancel();

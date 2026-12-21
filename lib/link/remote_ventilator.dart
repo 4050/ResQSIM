@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_network/network_engine.dart';
 
 import '../engine/link_protocol.dart';
 import '../state/ventilator_controller.dart';
@@ -10,7 +11,7 @@ import 'link_transport.dart';
 /// sent by the instructor tablet to the local [controller] (the lung model
 /// keeps running here), and reports the students' settings and the
 /// measurements back.
-class RemoteVentilator extends ChangeNotifier {
+class RemoteVentilator extends ChangeNotifier implements NetworkEndpoint {
   RemoteVentilator(this.controller, LinkTransport transport, {this.reportEvery = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_onController);
@@ -29,6 +30,7 @@ class RemoteVentilator extends ChangeNotifier {
   bool _versionMismatch = false;
   Object? _lastReported;
 
+  @override
   LinkTransport get transport => _transport;
   bool get isConnected => _transport.isConnected;
   bool get versionMismatch => _versionMismatch;
@@ -46,6 +48,7 @@ class RemoteVentilator extends ChangeNotifier {
 
   /// Moves onto a new connection after reconnecting. The caller closes the
   /// old one.
+  @override
   void attach(LinkTransport transport) {
     for (final s in _subs) {
       s.cancel();

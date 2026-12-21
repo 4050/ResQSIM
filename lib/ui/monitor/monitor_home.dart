@@ -1,10 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_network/network_engine.dart';
 
 import '../../engine/link_protocol.dart';
 import '../../l10n/strings.dart';
 import '../../link/code_pairing.dart';
 import '../../link/link_keeper.dart';
-import '../../link/link_transport.dart';
 import '../../link/remote_patient.dart';
 import '../../link_factories.dart';
 import '../../platform/platform.dart';
@@ -49,56 +49,46 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   final _stopwatch = Stopwatch()..start();
   late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
-  CodePairing? _pairing;
+  late final _network = NetworkEngine<RemotePatient>(
+    role: LinkRole.monitor,
+    factories: widget.link,
+    createEndpoint: (_, transport) => RemotePatient(transport),
+  );
+  IPadStation? get _station => _network.station;
+  CodePairing? get _pairing => _network.pairing;
   bool _linkUnsupported = false;
-
-  /// State from the instructor tablet once linked; null in one-iPad mode.
-  RemotePatient? _remote;
-
-  /// Pairs again with the same code after the link dropped.
-  LinkKeeper? _keeper;
-
-  IPadStation? _station;
+  RemotePatient? get _remote => _network.links[LinkRole.monitor];
+  LinkKeeper? get _keeper => _network.keepers[LinkRole.monitor];
   bool _welcome = true;
   bool _fromInvitation = false;
+
   @override
   void initState() {
     super.initState();
-    if (onIPad) {
-      _station = IPadStation(LinkRole.monitor, (_, link) => _linked(link), (_) {
-        if (_remote != null) setState(_disposeRemote);
-      })..start();
-      return;
-    }
-    if (widget.initialCode != null) {
-      _fromInvitation = true;
-      _pairing = widget.link.deviceFlow(LinkRole.monitor);
-      _linkUnsupported = _pairing == null;
-    } else if (widget.link.stationOnLaunch) {
-      _pairing = widget.link.instructorFlow(LinkRole.monitor, reverse: true);
-    }
+    _network.addListener(_refresh);
+    _fromInvitation = !onIPad && widget.initialCode != null;
+    _network.start(native: onIPad, invitation: _fromInvitation);
+    _linkUnsupported = _fromInvitation && _pairing == null;
+  }
+
+  void _refresh() {
+    setState(() {
+      if (_remote != null) {
+        _welcome = false;
+        _panelOpen = false;
+      }
+    });
   }
 
   @override
   void dispose() {
-    _station?.dispose();
-    _pairing?.dispose();
-    _disposeRemote();
+    _network.dispose();
     _controller.dispose();
     _feed.dispose();
     super.dispose();
   }
 
-  void _disposeRemote() {
-    _keeper?.dispose();
-    _keeper = null;
-    final r = _remote;
-    _remote = null;
-    if (r != null) {
-      r.transport.close();
-      r.dispose();
-    }
-  }
+  void _stopPairing() => setState(_network.cancel);
 
   void _cornerTap() {
     if (_taps.tap(_now())) setState(() => _panelOpen = true);
@@ -106,54 +96,10 @@ class _OneIpadHomeState extends State<OneIpadHome> {
 
   void _startPairing({bool station = false}) {
     _fromInvitation = false;
-    _pairing?.dispose();
-    final flow = station
-        ? widget.link.instructorFlow(LinkRole.monitor, reverse: true)
-        : widget.link.deviceFlow(LinkRole.monitor);
-    setState(() {
-      _pairing = flow;
-      _linkUnsupported = flow == null;
-    });
+    setState(() => _linkUnsupported = !_network.begin(LinkRole.monitor, reverse: station));
   }
 
-  void _stopPairing({bool closeConnection = true}) {
-    final flow = _pairing;
-    if (flow == null) return;
-    if (closeConnection) flow.connector.close();
-    flow.dispose();
-    setState(() => _pairing = null);
-  }
-
-  void _linked(LinkTransport transport) {
-    final existing = _remote;
-    if (_station != null && existing != null) {
-      existing.attach(transport);
-      return;
-    }
-    final code = _pairing?.code;
-    _stopPairing(closeConnection: false);
-    _disposeRemote();
-    final remote = RemotePatient(transport);
-    setState(() {
-      _remote = remote;
-      _keeper = code == null
-          ? null
-          : (LinkKeeper(
-              code: code,
-              isInstructor: false,
-              newPairing: () => widget.link.deviceFlow(LinkRole.monitor),
-              onLinked: (t) {
-                final old = remote.transport;
-                remote.attach(t);
-                old.close();
-              },
-            )..watch(transport));
-      _welcome = false;
-      _panelOpen = false;
-    });
-  }
-
-  void _disconnect() => setState(_disposeRemote);
+  void _disconnect() => _network.disconnect(LinkRole.monitor);
 
   Widget _linkBadge(RemotePatient remote) => ListenableBuilder(
     listenable: remote,
@@ -293,7 +239,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
                 _startPairing();
               },
               initialCode: _fromInvitation ? widget.initialCode : null,
-              onConnected: _linked,
+              onConnected: _network.completePairing,
               onCancel: _stopPairing,
               onRetry: () {
                 final station = _pairing!.reverse;

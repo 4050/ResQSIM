@@ -16,6 +16,7 @@ void main() {
         for (final match in directives.allMatches(file.readAsStringSync())) {
           final uri = file.uri.resolve(match[1]!);
           final allowed =
+              uri.toString() == 'package:resqsim_network/network_protocol.dart' ||
               uri.scheme == 'dart' && uri.path != 'ui' ||
               uri.toString().startsWith(root.resolve('engine/').toString()) ||
               layer == 'state' &&

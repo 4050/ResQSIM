@@ -24,6 +24,9 @@ jobs:
       - run: node --test test/network/*.test.mjs
       - run: flutter pub get
       - run: flutter analyze
+      - name: Test networking independently
+        working-directory: packages/resqsim_network
+        run: flutter test
       - run: flutter test
 
       # Bundle everything (CanvasKit, font) so the app works offline.

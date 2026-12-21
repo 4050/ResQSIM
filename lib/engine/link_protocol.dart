@@ -11,18 +11,13 @@
 
 import 'dart:convert';
 
+import 'package:resqsim_network/network_protocol.dart';
+
 import 'patient.dart';
 import 'vent_alarms.dart';
 import 'ventilator.dart';
 
-/// Bumped on any incompatible change. Devices with different versions
-/// refuse to link and show a message instead of misbehaving.
-const int linkProtocolVersion = 1;
-
-/// Which device is on the other end. The instructor tablet keeps one link
-/// to each of the other devices (a star), so the monitor and the ventilator
-/// never talk to each other directly.
-enum LinkRole { instructor, monitor, ventilator }
+export 'package:resqsim_network/network_protocol.dart' show LinkRole, linkProtocolVersion;
 
 sealed class LinkMessage {
   const LinkMessage();
@@ -320,29 +315,10 @@ class ProbeMessage extends LinkMessage {
   final int seq;
 
   @override
-  Map<String, Object?> toJson() => {
-    'type': 'probe',
-    'version': linkProtocolVersion,
-    'kind': kind,
-    'route': route,
-    'seq': seq,
-  };
+  Map<String, Object?> toJson() => ProbeFrame(kind, route, seq).toJson();
 
   factory ProbeMessage._fromJson(Map<String, Object?> json) {
-    final kind = json['kind'];
-    final route = json['route'];
-    final seq = json['seq'];
-    if (json['version'] != linkProtocolVersion ||
-        kind is! String ||
-        !const {'ping', 'pong', 'leave'}.contains(kind) ||
-        route is! String ||
-        !RegExp(r'^[0-9a-f]{32}$').hasMatch(route) ||
-        seq is! int ||
-        seq < 0 ||
-        seq > 0x7fffffff ||
-        (kind == 'leave') != (seq == 0)) {
-      throw const FormatException('Invalid link probe');
-    }
-    return ProbeMessage(kind, route, seq);
+    final frame = ProbeFrame.fromJson(json);
+    return ProbeMessage(frame.kind, frame.route, frame.seq);
   }
 }
