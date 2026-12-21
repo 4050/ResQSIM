@@ -6,10 +6,11 @@ import 'package:resqsim_network/resqsim_network.dart';
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
 import '../state/patient_source.dart';
+import 'display_endpoint.dart';
 
 /// Monitor side of the link: shows the patient state sent by the instructor
 /// tablet. Until the first state arrives it shows the default patient.
-class RemotePatient extends ChangeNotifier implements PatientSource, NetworkEndpoint {
+class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndpoint {
   RemotePatient(LinkTransport transport) : _transport = transport {
     _listen();
   }
@@ -63,12 +64,14 @@ class RemotePatient extends ChangeNotifier implements PatientSource, NetworkEndp
   @override
   Duration get elapsed => _elapsed;
 
+  @override
   bool get isConnected => transport.isConnected;
 
   /// True once any state arrived from the instructor.
   bool get hasState => _lastSeq >= 0;
 
   /// The instructor runs an incompatible app version.
+  @override
   bool get versionMismatch => _versionMismatch;
 
   /// Time runs on the instructor tablet; nothing to do here.

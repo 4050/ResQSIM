@@ -120,25 +120,18 @@ class _OneIpadHomeState extends State<OneIpadHome> {
           ),
           const SizedBox(height: 6),
           Text(
-            remote.versionMismatch
-                ? strings.versionMismatch
-                : '${strings.deviceName(LinkRole.instructor)}: ${_remoteStatus(remote)}',
+            remoteStatusText(_device),
             key: const Key('remoteStatus'),
-            style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
+            style: TextStyle(color: _device.status == DeviceStatus.connected ? ecgColor : simColor),
           ),
           if (_device.station != null) StationPanel(_device.station!),
-          if (!remote.isConnected && _device.keeper != null) ...[
+          if (_device.showRecovery) ...[
             const SizedBox(height: 8),
             Row(
               children: [
-                _device.keeper!.reconnecting
-                    ? AppButton(strings.cancel, _device.keeper!.cancel, key: const Key('cancelReconnect'))
-                    : AppButton(
-                        strings.reconnect,
-                        _device.keeper!.reconnect,
-                        key: const Key('reconnect'),
-                        selected: true,
-                      ),
+                _device.retrying
+                    ? AppButton(strings.cancel, _device.cancelReconnect, key: const Key('cancelReconnect'))
+                    : AppButton(strings.reconnect, _device.reconnect, key: const Key('reconnect'), selected: true),
               ],
             ),
           ],
@@ -157,14 +150,6 @@ class _OneIpadHomeState extends State<OneIpadHome> {
       ),
     ),
   );
-
-  String _remoteStatus(RemotePatient remote) {
-    if (remote.isConnected) return strings.linkConnected;
-    final k = _device.keeper;
-    if (k != null && k.reconnecting) return strings.reconnecting;
-    if (k?.lastProblem case final p?) return strings.reconnectFailed(pairingProblemText(p));
-    return strings.linkLost;
-  }
 
   @override
   Widget build(BuildContext context) {

@@ -14,6 +14,7 @@ import '../pairing/code_pairing_screen.dart';
 import '../pairing/qr_pairing.dart';
 import '../pairing/station_panel.dart';
 import 'instructor_panel.dart';
+import 'instructor_session_view_model.dart';
 import 'instructor_ventilator.dart';
 
 /// Instructor tablet, device pairing and remote controls.
@@ -31,15 +32,13 @@ class InstructorHome extends StatefulWidget {
 class _InstructorHomeState extends State<InstructorHome> {
   final _controller = PatientController();
   final _feed = MonitorFeed();
-  late final _network = widget.createSession(_controller);
+  late final _network = InstructorSessionViewModel(widget.createSession(_controller));
   IPadStation? get _station => _network.station;
   CodePairing? get _pairing => _network.pairing;
-  bool _linkUnsupported = false;
   PairingRoom? get _room => _network.room;
   Map<LinkRole, DeviceLink> get _links => _network.links;
   Map<LinkRole, LinkKeeper> get _keepers => _network.keepers;
   bool _showInvitation = false;
-  LinkRole? _directRole;
 
   @override
   void initState() {
@@ -57,21 +56,6 @@ class _InstructorHomeState extends State<InstructorHome> {
     _controller.dispose();
     _feed.dispose();
     super.dispose();
-  }
-
-  void _stopPairing() => setState(_network.cancel);
-
-  void _openRoom() {
-    setState(() {
-      _linkUnsupported = !_network.openRoom();
-      _showInvitation = false;
-    });
-  }
-
-  void _closeRoom() => setState(_network.closeRoom);
-
-  void _startPairing(LinkRole device) {
-    setState(() => _linkUnsupported = !_network.begin(device));
   }
 
   Widget _deviceRow(LinkRole role) {
@@ -119,10 +103,7 @@ class _InstructorHomeState extends State<InstructorHome> {
                     Flexible(
                       child: AppButton(
                         strings.directQr,
-                        () {
-                          _closeRoom();
-                          setState(() => _directRole = role);
-                        },
+                        () => _network.beginDirect(role),
                         key: Key('direct.${role.name}'),
                         minWidth: 0,
                       ),
@@ -131,7 +112,7 @@ class _InstructorHomeState extends State<InstructorHome> {
                     Flexible(
                       child: AppButton(
                         strings.connect,
-                        () => _startPairing(role),
+                        () => _network.begin(role),
                         key: Key('connect.${role.name}'),
                         minWidth: 0,
                       ),
@@ -161,14 +142,15 @@ class _InstructorHomeState extends State<InstructorHome> {
           canConnect: false,
         );
       }
-      return row(_linkUnsupported ? strings.pairingUnsupported : strings.linkNotConnected, dimColor);
+      return row(_network.unsupported ? strings.pairingUnsupported : strings.linkNotConnected, dimColor);
     }
     final keeper = _keepers[role];
     return ListenableBuilder(
       listenable: Listenable.merge([link, ?keeper]),
       builder: (_, _) {
-        if (link.versionMismatch) return row(strings.versionMismatch, simColor);
-        if (link.deviceConnected) {
+        final status = _network.status(role);
+        if (status == DeviceLinkStatus.mismatch) return row(strings.versionMismatch, simColor);
+        if (status == DeviceLinkStatus.connected) {
           final transport = link.transport;
           if (transport is RouteDiagnostics) {
             final diagnostics = transport as RouteDiagnostics;
@@ -188,11 +170,13 @@ class _InstructorHomeState extends State<InstructorHome> {
           }
           return row(strings.linkConnected, ecgColor, canConnect: false);
         }
-        if (link.isConnected) return row(strings.pairingConnecting, simColor);
+        if (status == DeviceLinkStatus.connecting) return row(strings.pairingConnecting, simColor);
         if (keeper == null) return row(strings.linkLost, const Color(0xFFFF6262));
-        if (keeper.reconnecting) {
+        if (status == DeviceLinkStatus.recovering || status == DeviceLinkStatus.waiting) {
           return row(
-            keeper.recovering ? strings.reconnecting : strings.reconnectWaiting(spacedCode(keeper.code)),
+            status == DeviceLinkStatus.recovering
+                ? strings.reconnecting
+                : strings.reconnectWaiting(spacedCode(keeper.code)),
             simColor,
             canConnect: false,
             extra: AppButton(strings.cancel, keeper.cancel, key: Key('cancelReconnect.${role.name}'), minWidth: 100),
@@ -204,10 +188,7 @@ class _InstructorHomeState extends State<InstructorHome> {
           const Color(0xFFFF6262),
           extra: AppButton(
             strings.reconnect,
-            () {
-              if (!keeper.recovering && _room?.code == keeper.code) _closeRoom();
-              keeper.reconnect();
-            },
+            () => _network.reconnect(role),
             key: Key('reconnect.${role.name}'),
             selected: true,
             minWidth: 100,
@@ -249,18 +230,26 @@ class _InstructorHomeState extends State<InstructorHome> {
             minWidth: 90,
             key: const Key('showRoomQr'),
           ),
-        if (!active && _links.length < 2)
+        if (!active && _network.hasVacancy)
           AppButton(
             strings.scanDevice,
-            () => _startPairing(LinkRole.instructor),
+            () => _network.begin(LinkRole.instructor),
             key: const Key('scanDevice'),
             minWidth: 100,
             primary: true,
           ),
         if (active)
-          AppButton(strings.closeRoom, _closeRoom, key: const Key('closeRoom'))
-        else if (_links.length < 2)
-          AppButton(strings.openRoom, _openRoom, key: const Key('openRoom'), minWidth: 100),
+          AppButton(strings.closeRoom, _network.closeRoom, key: const Key('closeRoom'))
+        else if (_network.hasVacancy)
+          AppButton(
+            strings.openRoom,
+            () {
+              _showInvitation = false;
+              _network.openRoom();
+            },
+            key: const Key('openRoom'),
+            minWidth: 100,
+          ),
       ],
     );
   }
@@ -320,7 +309,7 @@ class _InstructorHomeState extends State<InstructorHome> {
             )
           : null,
     );
-    if (_directRole case final role?) {
+    if (_network.directRole case final role?) {
       return Stack(
         children: [
           Positioned.fill(child: main),
@@ -328,11 +317,8 @@ class _InstructorHomeState extends State<InstructorHome> {
             child: DirectPairing(
               role: role,
               instructor: true,
-              onCancel: () => setState(() => _directRole = null),
-              onConnected: (transport) {
-                _directRole = null;
-                _network.connect(role, transport);
-              },
+              onCancel: _network.cancelDirect,
+              onConnected: _network.connectDirect,
             ),
           ),
         ],
@@ -370,12 +356,8 @@ class _InstructorHomeState extends State<InstructorHome> {
               key: ObjectKey(_pairing),
               pairing: _pairing!,
               onConnected: _network.completePairing,
-              onCancel: _stopPairing,
-              onRetry: () {
-                final role = _pairing!.peerRole;
-                _stopPairing();
-                _startPairing(role);
-              },
+              onCancel: _network.cancel,
+              onRetry: _network.retry,
             ),
           ),
       ],

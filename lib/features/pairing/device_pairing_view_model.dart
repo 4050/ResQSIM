@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:resqsim_network/resqsim_network.dart';
 
+import '../../link/display_endpoint.dart';
+
+enum DeviceStatus { mismatch, connected, reconnecting, failed, lost }
+
 /// Owns the network session of a monitor or ventilator screen.
-class DevicePairingViewModel<T extends NetworkEndpoint> extends ChangeNotifier {
+class DevicePairingViewModel<T extends DisplayEndpoint> extends ChangeNotifier {
   DevicePairingViewModel(this._engine, {required bool native, String? invitation})
     : assert(!_engine.host),
       _initialCode = native ? null : invitation {
@@ -22,6 +26,20 @@ class DevicePairingViewModel<T extends NetworkEndpoint> extends ChangeNotifier {
   IPadStation? get station => _engine.station;
   CodePairing? get pairing => _engine.pairing;
   ValueChanged<LinkTransport> get complete => _engine.completePairing;
+
+  DeviceStatus get status {
+    final endpoint = remote;
+    if (endpoint != null && endpoint.versionMismatch) return DeviceStatus.mismatch;
+    if (endpoint != null && endpoint.isConnected) return DeviceStatus.connected;
+    if (keeper?.reconnecting == true) return DeviceStatus.reconnecting;
+    if (keeper?.lastProblem != null) return DeviceStatus.failed;
+    return DeviceStatus.lost;
+  }
+
+  bool get showRecovery => remote?.isConnected == false && keeper != null;
+  bool get retrying => keeper?.reconnecting == true;
+  void reconnect() => keeper?.reconnect();
+  void cancelReconnect() => keeper?.cancel();
 
   void begin({bool station = false}) {
     _initialCode = null;

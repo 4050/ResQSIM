@@ -2,6 +2,7 @@ import 'package:resqsim_network/resqsim_network.dart';
 
 import '../features/pairing/device_pairing_view_model.dart';
 import '../link/device_link.dart';
+import '../link/display_endpoint.dart';
 import '../link/instructor_link.dart';
 import '../link/remote_patient.dart';
 import '../link/remote_ventilator.dart';
@@ -39,7 +40,7 @@ class RoleDependencies {
   DevicePairingViewModel<RemoteVentilator> ventilator(VentilatorController controller, String? invitation) =>
       _display(LinkRole.ventilator, invitation, (channel) => RemoteVentilator(controller, channel));
 
-  DevicePairingViewModel<T> _display<T extends NetworkEndpoint>(
+  DevicePairingViewModel<T> _display<T extends DisplayEndpoint>(
     LinkRole role,
     String? invitation,
     T Function(LinkTransport) create,

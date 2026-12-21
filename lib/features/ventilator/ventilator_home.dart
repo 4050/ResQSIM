@@ -70,16 +70,6 @@ class _VentilatorHomeState extends State<VentilatorHome> {
     super.dispose();
   }
 
-  String _remoteStatus(RemoteVentilator remote) {
-    if (remote.versionMismatch) return strings.versionMismatch;
-    final name = strings.deviceName(LinkRole.instructor);
-    if (remote.isConnected) return '$name: ${strings.linkConnected}';
-    final k = _device.keeper;
-    if (k != null && k.reconnecting) return '$name: ${strings.reconnecting}';
-    if (k?.lastProblem case final p?) return '$name: ${strings.reconnectFailed(pairingProblemText(p))}';
-    return '$name: ${strings.linkLost}';
-  }
-
   /// Link part of the hidden panel: Connect when standalone; status,
   /// Reconnect and Disconnect when linked.
   Widget _linkSection() {
@@ -111,20 +101,25 @@ class _VentilatorHomeState extends State<VentilatorHome> {
           ),
           const SizedBox(height: 6),
           Text(
-            _remoteStatus(remote),
+            remoteStatusText(_device),
             key: const Key('remoteStatus'),
-            style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
+            style: TextStyle(color: _device.status == DeviceStatus.connected ? ecgColor : simColor),
           ),
           const SizedBox(height: 8),
           Row(
             children: [
-              if (!remote.isConnected && keeper != null)
+              if (_device.showRecovery)
                 Expanded(
-                  child: keeper.reconnecting
-                      ? AppButton(strings.cancel, keeper.cancel, key: const Key('cancelReconnect'), minWidth: 0)
+                  child: _device.retrying
+                      ? AppButton(
+                          strings.cancel,
+                          _device.cancelReconnect,
+                          key: const Key('cancelReconnect'),
+                          minWidth: 0,
+                        )
                       : AppButton(
                           strings.reconnect,
-                          keeper.reconnect,
+                          _device.reconnect,
                           key: const Key('reconnect'),
                           selected: true,
                           minWidth: 0,
@@ -158,9 +153,9 @@ class _VentilatorHomeState extends State<VentilatorHome> {
                 : ListenableBuilder(
                     listenable: Listenable.merge([remote, ?_device.keeper]),
                     builder: (_, _) => Text(
-                      _remoteStatus(remote),
+                      remoteStatusText(_device),
                       key: const Key('native.ventLink'),
-                      style: TextStyle(color: remote.isConnected && !remote.versionMismatch ? ecgColor : simColor),
+                      style: TextStyle(color: _device.status == DeviceStatus.connected ? ecgColor : simColor),
                     ),
                   ),
           ),
