@@ -8,6 +8,8 @@ environment:
 
 # Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
+  resqsim_network:
+    path: packages/resqsim_network
   flutter:
     sdk: flutter
   web: ^1.1.0

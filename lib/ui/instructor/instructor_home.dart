@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_network/network_engine.dart';
 
 import '../../engine/link_protocol.dart';
 import '../../engine/ventilator.dart';
@@ -9,7 +8,6 @@ import '../../link/code_pairing.dart';
 import '../../link/device_link.dart';
 import '../../link/instructor_link.dart';
 import '../../link/link_keeper.dart';
-import '../../link/link_transport.dart';
 import '../../link/pairing_room.dart';
 import '../../link/qr_payload.dart';
 import '../../link/ventilator_link.dart';
@@ -40,130 +38,54 @@ class InstructorHome extends StatefulWidget {
 class _InstructorHomeState extends State<InstructorHome> {
   final _controller = PatientController();
   final _feed = MonitorFeed();
-  CodePairing? _pairing;
+  late final _network = NetworkEngine<DeviceLink>(
+    role: LinkRole.instructor,
+    factories: widget.link,
+    createEndpoint: (role, transport) => role == LinkRole.ventilator
+        ? VentilatorLink(_controller, transport)
+        : InstructorLink(_controller, transport),
+  );
+  IPadStation? get _station => _network.station;
+  CodePairing? get _pairing => _network.pairing;
   bool _linkUnsupported = false;
-  PairingRoom? _room;
+  PairingRoom? get _room => _network.room;
+  Map<LinkRole, DeviceLink> get _links => _network.links;
+  Map<LinkRole, LinkKeeper> get _keepers => _network.keepers;
   bool _showInvitation = false;
   LinkRole? _directRole;
-
-  IPadStation? _station;
 
   @override
   void initState() {
     super.initState();
-    if (onIPad) {
-      _station = IPadStation(LinkRole.instructor, (role, link) => _attachDevice(role, link, null), (role) {
-        if (_links.containsKey(role)) setState(() => _disposeLink(role));
-      })..start();
-    }
+    _network.addListener(_refresh);
+    _network.start(native: onIPad);
   }
 
-  void _openRoom() {
-    final vacant = {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys);
-    if (vacant.isEmpty) return;
-    _room?.dispose();
-    final relay = widget.link.relay();
-    if (relay == null) {
-      setState(() {
-        _room = null;
-        _linkUnsupported = true;
-      });
-      return;
-    }
-    final room = PairingRoom(relay: relay, connector: widget.link.connector, onJoined: _attachDevice);
-    setState(() {
-      _linkUnsupported = false;
-      _room = room;
-      _showInvitation = false;
-    });
-    unawaited(room.open(vacant));
+  void _refresh() {
+    setState(() {});
   }
-
-  void _closeRoom() {
-    _room?.dispose();
-    setState(() => _room = null);
-  }
-
-  /// Links to the other iPads (monitor, ventilator), once paired.
-  final Map<LinkRole, DeviceLink> _links = {};
-
-  /// Pair a device again with the same code after its link dropped.
-  final Map<LinkRole, LinkKeeper> _keepers = {};
 
   @override
   void dispose() {
-    _station?.dispose();
-    _room?.dispose();
-    _pairing?.dispose();
-    for (final role in [..._links.keys]) {
-      _disposeLink(role);
-    }
+    _network.dispose();
     _controller.dispose();
     _feed.dispose();
     super.dispose();
   }
 
-  void _disposeLink(LinkRole role) {
-    _keepers.remove(role)?.dispose();
-    final l = _links.remove(role);
-    if (l != null) {
-      l.transport.close();
-      l.dispose();
-    }
+  void _stopPairing() => setState(_network.cancel);
+
+  void _openRoom() {
+    setState(() {
+      _linkUnsupported = !_network.openRoom();
+      _showInvitation = false;
+    });
   }
+
+  void _closeRoom() => setState(_network.closeRoom);
 
   void _startPairing(LinkRole device) {
-    _closeRoom();
-    _pairing?.dispose();
-    final flow = device == LinkRole.instructor
-        ? widget.link.deviceFlow(device, vacant: {LinkRole.monitor, LinkRole.ventilator}..removeAll(_links.keys))
-        : widget.link.instructorFlow(device);
-    setState(() {
-      _pairing = flow;
-      _linkUnsupported = flow == null;
-    });
-  }
-
-  void _stopPairing({bool closeConnection = true}) {
-    final flow = _pairing;
-    if (flow == null) return;
-    if (closeConnection) flow.connector.close();
-    flow.dispose();
-    setState(() => _pairing = null);
-  }
-
-  void _linked(LinkTransport transport) {
-    final code = _pairing?.code;
-    final role = _pairing?.matchedRole ?? _pairing?.peerRole ?? LinkRole.monitor;
-    _stopPairing(closeConnection: false);
-    _attachDevice(role, transport, code);
-  }
-
-  void _attachDevice(LinkRole role, LinkTransport transport, String? code) {
-    final existing = _links[role];
-    if (_station != null && existing != null) {
-      existing.attach(transport);
-      return;
-    }
-    _disposeLink(role);
-    final DeviceLink link = role == LinkRole.ventilator
-        ? VentilatorLink(_controller, transport)
-        : InstructorLink(_controller, transport);
-    setState(() {
-      _links[role] = link;
-      if (code != null) {
-        _keepers[role] = LinkKeeper(
-          code: code,
-          isInstructor: true,
-          newPairing: () => widget.link.instructorFlow(role, code: code),
-          onLinked: (t) {
-            final old = link.transport;
-            link.attach(t);
-            old.close();
-          },
-        )..watch(transport);
-      }
-    });
+    setState(() => _linkUnsupported = !_network.begin(device));
   }
 
   Widget _deviceRow(LinkRole role) {
@@ -423,7 +345,7 @@ class _InstructorHomeState extends State<InstructorHome> {
               onCancel: () => setState(() => _directRole = null),
               onConnected: (transport) {
                 _directRole = null;
-                _attachDevice(role, transport, null);
+                _network.connect(role, transport);
               },
             ),
           ),
@@ -461,7 +383,7 @@ class _InstructorHomeState extends State<InstructorHome> {
             child: CodePairingScreen(
               key: ObjectKey(_pairing),
               pairing: _pairing!,
-              onConnected: _linked,
+              onConnected: _network.completePairing,
               onCancel: _stopPairing,
               onRetry: () {
                 final role = _pairing!.peerRole;

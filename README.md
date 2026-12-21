@@ -41,7 +41,7 @@ npx peerjs --port 9000 --host 127.0.0.1 --key peerjs
 flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peerjs?key=peerjs' test/browser/
 ```
 
-Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); pairing by code in `lib/link/code_pairing.dart`, reconnecting in `lib/link/link_keeper.dart`, relay client in `lib/platform/relay_web.dart`, compact offer/answer format in `lib/link/signal_codec.dart`.
+Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); transport, pairing and reconnection in [resqsim_network](packages/resqsim_network/README.md).
 
 ### Shared Wi-Fi and TURN
 
