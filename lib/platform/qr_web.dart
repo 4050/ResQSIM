@@ -1,8 +1,7 @@
 import 'dart:js_interop';
 
+import 'package:resqsim_network/resqsim_network.dart';
 import 'package:web/web.dart' as web;
-
-import '../link/qr_payload.dart';
 
 @JS('resqQr.matrix')
 external JSString? _matrix(JSString payload);

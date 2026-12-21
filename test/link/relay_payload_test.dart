@@ -1,9 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/link/relay_payload.dart';
-import 'package:resqsim/link/signal_codec.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import 'fakes.dart';
 

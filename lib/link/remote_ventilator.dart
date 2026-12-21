@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:resqsim_network/network_engine.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
 import '../state/ventilator_controller.dart';
-import 'link_transport.dart';
 
 /// Ventilator side of the link: applies the lung, pause and new session
 /// sent by the instructor tablet to the local [controller] (the lung model

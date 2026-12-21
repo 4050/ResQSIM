@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
 import '../state/patient_controller.dart';
 import 'delivery_tracker.dart';
 import 'device_link.dart';
-import 'link_transport.dart';
 
 /// Instructor side of the link: sends the patient state to the monitor on
 /// every change and as a heartbeat, so a monitor that connects late or

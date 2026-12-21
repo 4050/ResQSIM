@@ -3,13 +3,15 @@ description: "ResQSim: training patient-monitor simulator (Flutter Web PWA)."
 publish_to: 'none'
 version: 0.1.0+1
 
+workspace:
+  - packages/resqsim_network
+
 environment:
   sdk: ^3.14.3
 
 # Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
-  resqsim_network:
-    path: packages/resqsim_network
+  resqsim_network: ^0.1.0
   flutter:
     sdk: flutter
   web: ^1.1.0

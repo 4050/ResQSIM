@@ -4,6 +4,8 @@ Training patient-monitor simulator for iPad. Flutter Web, installed as an offlin
 
 > **Not a medical device.** For training only. Every screen shows the "SIMULATION · TRAINING ONLY" label.
 
+[Project roadmap and sprint status](ROADMAP.md)
+
 ## Current state
 
 One-iPad mode with a hidden instructor panel (stage 1 of the instructor tablet, fully manual control):
@@ -127,14 +129,16 @@ If the weakest training iPad stutters or does not start offline, we switch to th
 lib/
   engine/     pure Dart, no Flutter: patient state, session log, ECG/pleth/CO2 generators
   engine/link_protocol.dart  messages between iPads (pure Dart)
-  link/       pairing by code, compact WebRTC offer/answer, instructor/monitor link
-  app/        app composition, role selection and display preferences
+  app/        application composition and role routing
+  features/   instructor, monitor, ventilator, pairing and settings
+  shared/     UI primitives and the patient display used by two roles
   state/      patient and ventilator controllers, monitor feed and sweep buffer
-  ui/         monitor, instructor, ventilator and pairing views with shared widgets in core/
-  platform/   browser bridge (sound, Wake Lock, offline status, WebRTC, pairing relay) and no-op stubs for tests
+  link/       simulation endpoints and delivery tracking
+  platform/   browser services, QR camera bridge and test stubs
   l10n/       user-facing strings (English now, Ukrainian later)
   main.dart   Flutter entry point
-test/         unit and widget tests
+packages/resqsim_network/  workspace member for transport, pairing and recovery
+test/         unit, widget and architecture tests
 web/          index.html, loader, PWA manifest, cache headers (`_headers`)
 ```
 
