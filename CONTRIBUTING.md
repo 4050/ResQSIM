@@ -27,7 +27,7 @@ These rules apply to everyone, human or AI assistant.
 
 - **Every change is covered by tests.** A pull request that adds or changes behaviour adds or updates tests in the same PR.
 - `lib/engine/` (pure Dart: waveforms, patient state, scenarios) needs unit tests for every public function and every scenario transition.
-- `lib/ui/` widgets and painter logic get unit or widget tests (`flutter test`).
+- `lib/features/` and `lib/shared/` widgets and painter logic get unit or widget tests (`flutter test`).
 - Code under `lib/platform/` uses browser APIs; test it with `flutter test --platform chrome` or keep it a thin wrapper with the logic moved into testable code.
 - Never skip, disable or delete a failing test to make CI pass. Fix the cause.
 - Before every commit: `flutter analyze` and `flutter test` must pass locally.
