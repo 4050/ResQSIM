@@ -6,7 +6,19 @@ import 'package:resqsim_network/resqsim_network.dart';
 import '../../l10n/strings.dart';
 import '../../platform/qr.dart';
 import '../../shared/ui/controls.dart';
+import 'device_pairing_view_model.dart';
 import 'qr_pairing.dart';
+
+String remoteStatusText(DevicePairingViewModel device) {
+  final name = strings.deviceName(LinkRole.instructor);
+  return switch (device.status) {
+    DeviceStatus.mismatch => strings.versionMismatch,
+    DeviceStatus.connected => '$name: ${strings.linkConnected}',
+    DeviceStatus.reconnecting => '$name: ${strings.reconnecting}',
+    DeviceStatus.failed => '$name: ${strings.reconnectFailed(pairingProblemText(device.keeper!.lastProblem!))}',
+    DeviceStatus.lost => '$name: ${strings.linkLost}',
+  };
+}
 
 /// Full-screen pairing by code: the instructor sees the code, the device
 /// types it. Calls [onConnected] with the open channel.

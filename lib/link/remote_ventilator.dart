@@ -5,12 +5,13 @@ import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
 import '../state/ventilator_controller.dart';
+import 'display_endpoint.dart';
 
 /// Ventilator side of the link: applies the lung, pause and new session
 /// sent by the instructor tablet to the local [controller] (the lung model
 /// keeps running here), and reports the students' settings and the
 /// measurements back.
-class RemoteVentilator extends ChangeNotifier implements NetworkEndpoint {
+class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
   RemoteVentilator(this.controller, LinkTransport transport, {this.reportEvery = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_onController);
@@ -31,7 +32,9 @@ class RemoteVentilator extends ChangeNotifier implements NetworkEndpoint {
 
   @override
   LinkTransport get transport => _transport;
+  @override
   bool get isConnected => _transport.isConnected;
+  @override
   bool get versionMismatch => _versionMismatch;
 
   void _listen() {

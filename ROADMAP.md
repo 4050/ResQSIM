@@ -48,20 +48,21 @@ justifies the boundary.
 
 | Item | Work | Status |
 | --- | --- | --- |
-| 4.6.1 | Share dependency resolution and a root lockfile through Dart Workspaces | Implemented in branch |
-| 4.6.2 | Move network internals into lib/src and publish explicit library entry points | Implemented in branch |
-| 4.6.3 | Share DevicePairingViewModel between monitor and ventilator | Implemented in branch |
-| 4.6.4 | Group instructor, monitor, ventilator, pairing and settings by feature. Keep shared controls and themes separate | Implemented in branch |
-| 4.6.5 | Construct dependencies at the app boundary. Inject transport factories, clocks and random sources where needed | Implemented in branch |
-| 4.6.6 | Move remaining session and connection decisions out of widgets into testable view models | Next |
+| 4.6.1 | Share dependency resolution and a root lockfile through Dart Workspaces | Merged in #49 |
+| 4.6.2 | Move network internals into lib/src and publish explicit library entry points | Merged in #49 |
+| 4.6.3 | Share DevicePairingViewModel between monitor and ventilator | Merged in #49 |
+| 4.6.4 | Group instructor, monitor, ventilator, pairing and settings by feature. Keep shared controls and themes separate | Merged in #49 |
+| 4.6.5 | Construct dependencies at the app boundary. Inject transport factories, clocks and random sources where needed | Merged in #49 |
+| 4.6.6 | Move remaining session and connection decisions out of widgets into testable view models | Implemented in branch |
 | 4.6.7 | Extend existing import tests to enforce feature boundaries and detect cycles | Started |
 | 4.6.8 | Document module ownership, allowed imports, startup and test commands | Started |
 
-Local checkpoint 2749393 on `refactor/network-workspace` covers 4.6.1–4.6.3
-and initial guardrails. The same branch now includes 4.6.4 and a feature cycle check.
-In 4.6.5, RoleDependencies builds role-specific sessions and provides the
-tap clock. Each screen owns its session and releases it on disposal.
-Review [PR #49](https://github.com/4050/ResQSIM/pull/49) before 4.6.6.
+PR #49 merged 4.6.1–4.6.5 into main. RoleDependencies constructs role-specific
+sessions and supplies the tap clock. Screens dispose their view models.
+In 4.6.6, InstructorSessionViewModel coordinates rooms, pairing, QR attempts
+and reconnects. DevicePairingViewModel shares connection status and recovery
+actions across both displays. Widgets retain presentation and localization.
+Next: finish boundary checks in 4.6.7, then document ownership in 4.6.8.
 Keep the existing UI and wire protocol compatible.
 
 ## 4.7 · Simulation core
