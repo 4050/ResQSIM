@@ -4,7 +4,6 @@ import 'package:resqsim_network/resqsim_network.dart';
 import '../../engine/ventilator.dart';
 import '../../l10n/strings.dart';
 import '../../link/device_link.dart';
-import '../../link/instructor_link.dart';
 import '../../link/ventilator_link.dart';
 import '../../platform/platform.dart';
 import '../../shared/patient_display/monitor_screen.dart';
@@ -19,11 +18,11 @@ import 'instructor_ventilator.dart';
 
 /// Instructor tablet, device pairing and remote controls.
 class InstructorHome extends StatefulWidget {
-  const InstructorHome({super.key, this.browser, this.onChangeRole, this.link = const LinkFactories()});
+  const InstructorHome({super.key, this.browser, this.onChangeRole, required this.createSession});
 
   final Browser? browser;
   final VoidCallback? onChangeRole;
-  final LinkFactories link;
+  final NetworkEngine<DeviceLink> Function(PatientController) createSession;
 
   @override
   State<InstructorHome> createState() => _InstructorHomeState();
@@ -32,13 +31,7 @@ class InstructorHome extends StatefulWidget {
 class _InstructorHomeState extends State<InstructorHome> {
   final _controller = PatientController();
   final _feed = MonitorFeed();
-  late final _network = NetworkEngine<DeviceLink>(
-    role: LinkRole.instructor,
-    factories: widget.link,
-    createEndpoint: (role, transport) => role == LinkRole.ventilator
-        ? VentilatorLink(_controller, transport)
-        : InstructorLink(_controller, transport),
-  );
+  late final _network = widget.createSession(_controller);
   IPadStation? get _station => _network.station;
   CodePairing? get _pairing => _network.pairing;
   bool _linkUnsupported = false;
@@ -52,7 +45,6 @@ class _InstructorHomeState extends State<InstructorHome> {
   void initState() {
     super.initState();
     _network.addListener(_refresh);
-    _network.start(native: onIPad);
   }
 
   void _refresh() {

@@ -20,19 +20,19 @@ class VentilatorHome extends StatefulWidget {
     super.key,
     this.initialCode,
     this.browser,
-    this.clock,
+    required this.clock,
     this.onChangeRole,
-    this.link = const LinkFactories(),
+    required this.createSession,
   });
 
   /// Pairing with the instructor tablet.
-  final LinkFactories link;
+  final DevicePairingViewModel<RemoteVentilator> Function(VentilatorController, String?) createSession;
 
   final String? initialCode;
   final Browser? browser;
 
   /// Time source for the hidden-panel tap detection; tests pass a fake.
-  final Duration Function()? clock;
+  final Duration Function() clock;
   final VoidCallback? onChangeRole;
 
   static const cornerSize = 88.0;
@@ -44,18 +44,8 @@ class VentilatorHome extends StatefulWidget {
 class _VentilatorHomeState extends State<VentilatorHome> {
   final _controller = VentilatorController();
   final _taps = TapCounter();
-  final _stopwatch = Stopwatch()..start();
-  late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
-  late final _device = DevicePairingViewModel(
-    NetworkEngine<RemoteVentilator>(
-      role: LinkRole.ventilator,
-      factories: widget.link,
-      createEndpoint: (_, transport) => RemoteVentilator(_controller, transport),
-    ),
-    native: onIPad,
-    invitation: widget.initialCode,
-  );
+  late final _device = widget.createSession(_controller, widget.initialCode);
   bool _welcome = true;
 
   @override
@@ -151,7 +141,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   }
 
   void _cornerTap() {
-    if (_taps.tap(_now())) setState(() => _panelOpen = true);
+    if (_taps.tap(widget.clock())) setState(() => _panelOpen = true);
   }
 
   @override

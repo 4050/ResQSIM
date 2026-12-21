@@ -8,10 +8,12 @@ import '../features/settings/role_view_model.dart';
 import '../features/ventilator/ventilator_screen.dart';
 import '../platform/platform.dart';
 import '../platform/qr.dart';
+import 'role_dependencies.dart';
 import '../shared/ui/controls.dart';
 import '../shared/ui/display_style.dart';
 
 export 'package:resqsim_network/resqsim_network.dart' show LinkFactories;
+
 export '../features/instructor/instructor_home.dart';
 export '../features/instructor/instructor_ventilator.dart' show ventSettingsSummary, ventReadingsSummary;
 export '../features/monitor/monitor_home.dart';
@@ -62,6 +64,7 @@ class RoleHome extends StatefulWidget {
 }
 
 class _RoleHomeState extends State<RoleHome> {
+  late final _dependencies = RoleDependencies(link: widget.link, native: onIPad, clock: widget.clock);
   late final _model = RoleViewModel(widget.browser ?? Browser(), takeInvitation());
 
   @override
@@ -89,21 +92,21 @@ class _RoleHomeState extends State<RoleHome> {
         null => RoleSelectScreen(onSelected: _model.choose, invitation: _model.invitation),
         AppRole.monitor => OneIpadHome(
           browser: widget.browser,
-          clock: widget.clock,
+          clock: _dependencies.now,
           initialCode: _model.invitation,
-          link: widget.link,
+          createSession: _dependencies.monitor,
           onChangeRole: () => _model.choose(null),
         ),
         AppRole.ventilator => VentilatorHome(
           browser: widget.browser,
-          clock: widget.clock,
+          clock: _dependencies.now,
           initialCode: _model.invitation,
-          link: widget.link,
+          createSession: _dependencies.ventilator,
           onChangeRole: () => _model.choose(null),
         ),
         AppRole.instructor => InstructorHome(
           browser: widget.browser,
-          link: widget.link,
+          createSession: _dependencies.instructor,
           onChangeRole: () => _model.choose(null),
         ),
       },

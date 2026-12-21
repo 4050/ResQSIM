@@ -21,16 +21,16 @@ class OneIpadHome extends StatefulWidget {
     super.key,
     this.initialCode,
     this.browser,
-    this.clock,
+    required this.clock,
     this.onChangeRole,
-    this.link = const LinkFactories(),
+    required this.createSession,
   });
 
   final String? initialCode;
   final Browser? browser;
-  final Duration Function()? clock;
+  final Duration Function() clock;
   final VoidCallback? onChangeRole;
-  final LinkFactories link;
+  final DevicePairingViewModel<RemotePatient> Function(String?) createSession;
 
   /// Size of the invisible corner that opens the panel.
   static const cornerSize = 88.0;
@@ -43,18 +43,8 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   final _controller = PatientController();
   final _feed = MonitorFeed();
   final _taps = TapCounter();
-  final _stopwatch = Stopwatch()..start();
-  late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
-  late final _device = DevicePairingViewModel(
-    NetworkEngine<RemotePatient>(
-      role: LinkRole.monitor,
-      factories: widget.link,
-      createEndpoint: (_, transport) => RemotePatient(transport),
-    ),
-    native: onIPad,
-    invitation: widget.initialCode,
-  );
+  late final _device = widget.createSession(widget.initialCode);
   bool _welcome = true;
 
   @override
@@ -81,7 +71,7 @@ class _OneIpadHomeState extends State<OneIpadHome> {
   }
 
   void _cornerTap() {
-    if (_taps.tap(_now())) setState(() => _panelOpen = true);
+    if (_taps.tap(widget.clock())) setState(() => _panelOpen = true);
   }
 
   Widget _linkBadge(RemotePatient remote) => ListenableBuilder(
