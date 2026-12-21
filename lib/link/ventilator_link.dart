@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
 import '../engine/vent_alarms.dart';
@@ -8,7 +9,6 @@ import '../engine/ventilator.dart';
 import '../state/patient_controller.dart';
 import 'delivery_tracker.dart';
 import 'device_link.dart';
-import 'link_transport.dart';
 
 /// Instructor side of the link to the ventilator iPad. The instructor sets
 /// the simulated lung here; pause and new session follow the patient

@@ -9,7 +9,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../app_version.dart';
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import 'link_transport.dart';
 import 'peer_connector.dart';
 import 'signal_codec.dart';

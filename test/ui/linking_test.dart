@@ -1,16 +1,12 @@
 import 'package:flutter/widgets.dart';
-
 import 'package:flutter_test/flutter_test.dart';
-
 import 'package:resqsim/app/resqsim_app.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/l10n/strings.dart';
-import 'package:resqsim/link/code_pairing.dart';
-import 'package:resqsim/link/link_transport.dart';
-import 'package:resqsim/link/signal_codec.dart';
 import 'package:resqsim/ui/pairing/code_pairing_screen.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../link/fakes.dart';
 

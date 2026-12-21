@@ -1,10 +1,6 @@
 import 'dart:async';
 
-import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/link/code_pairing.dart';
-import 'package:resqsim/link/link_transport.dart';
-import 'package:resqsim/link/peer_connector.dart';
-import 'package:resqsim/link/signal_codec.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 /// A valid-looking code for [type] and [role].
 String fakeCode(SignalType type, LinkRole role) => Signal(

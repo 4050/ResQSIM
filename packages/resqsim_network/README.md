@@ -17,3 +17,14 @@ to remove one slot or dispose to release the entire session.
 
 Run flutter test in this directory. Tests use loopback links and a mock
 native channel. Real Bonjour discovery requires physical devices.
+
+## Working in ResQSIM
+
+Open the repository root in your editor. Run `flutter pub get` there to
+resolve both packages with the root lockfile. Run `flutter test` and
+`flutter test packages/resqsim_network/test` from the same directory.
+
+Use `resqsim_network.dart` for sessions and transports, `network_protocol.dart`
+for the pure Dart wire contract, and `browser.dart` for browser-only adapters.
+Keep implementation details under `lib/src`. The host owns presentation,
+including DevicePairingViewModel for the two display roles.

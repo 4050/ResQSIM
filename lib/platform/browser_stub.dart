@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'station.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 class Browser {
   String monitorMode = 'native';

@@ -4,7 +4,7 @@ import 'dart:js_interop';
 
 import 'package:web/web.dart' as web;
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import '../link/link_transport.dart';
 import '../link/peer_connector.dart';
 import '../link/signal_codec.dart';

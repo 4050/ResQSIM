@@ -8,7 +8,7 @@ import 'link/link_keeper.dart';
 import 'link/link_transport.dart';
 import 'link/pairing_room.dart';
 import 'link_factories.dart';
-import 'network_protocol.dart';
+import '../network_protocol.dart';
 import 'platform/station.dart';
 
 /// Application state that survives a transport change.

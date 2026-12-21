@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 
-import 'network_protocol.dart';
+import '../network_protocol.dart';
 import 'link/code_pairing.dart';
 import 'link/peer_connector.dart';
 import 'platform/link_platform.dart' as link_platform;

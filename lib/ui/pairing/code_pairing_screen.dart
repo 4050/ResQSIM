@@ -1,11 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../../l10n/strings.dart';
-import '../../link/code_pairing.dart';
-import '../../link/link_transport.dart';
-import '../../link/qr_payload.dart';
 import '../../platform/qr.dart';
 import '../core/controls.dart';
 import 'qr_pairing.dart';

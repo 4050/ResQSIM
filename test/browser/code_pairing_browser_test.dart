@@ -9,12 +9,8 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/link/code_pairing.dart';
-import 'package:resqsim/link/link_keeper.dart';
-import 'package:resqsim/link/link_transport.dart';
-import 'package:resqsim/platform/link_platform.dart';
-import 'package:resqsim/platform/relay_web.dart';
+import 'package:resqsim_network/browser.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 const _relay = String.fromEnvironment('E2E_RELAY');
 

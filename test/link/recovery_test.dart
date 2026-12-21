@@ -5,12 +5,12 @@ import 'package:resqsim/engine/vent_alarms.dart';
 import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/link/delivery_tracker.dart';
 import 'package:resqsim/link/instructor_link.dart';
-import 'package:resqsim/link/link_transport.dart';
 import 'package:resqsim/link/remote_patient.dart';
 import 'package:resqsim/link/remote_ventilator.dart';
 import 'package:resqsim/link/ventilator_link.dart';
 import 'package:resqsim/state/patient_controller.dart';
 import 'package:resqsim/state/ventilator_controller.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 void main() {
   testWidgets('newer sends do not postpone the missing receipt warning', (tester) async {

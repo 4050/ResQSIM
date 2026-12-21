@@ -1,18 +1,15 @@
 import 'package:flutter/widgets.dart';
-import 'package:resqsim_network/network_engine.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
-import '../../engine/link_protocol.dart';
 import '../../l10n/strings.dart';
-import '../../link/code_pairing.dart';
-import '../../link/link_keeper.dart';
 import '../../link/remote_ventilator.dart';
-import '../../link_factories.dart';
 import '../../platform/platform.dart';
 import '../../platform/station.dart';
 import '../../state/ventilator_controller.dart';
 import '../core/controls.dart';
 import '../core/tap_counter.dart';
 import '../pairing/code_pairing_screen.dart';
+import '../pairing/device_pairing_view_model.dart';
 import 'lung_controls.dart';
 import 'ventilator_display.dart';
 
@@ -50,31 +47,26 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   final _stopwatch = Stopwatch()..start();
   late final Duration Function() _now = widget.clock ?? () => _stopwatch.elapsed;
   bool _panelOpen = false;
-  late final _network = NetworkEngine<RemoteVentilator>(
-    role: LinkRole.ventilator,
-    factories: widget.link,
-    createEndpoint: (_, transport) => RemoteVentilator(_controller, transport),
+  late final _device = DevicePairingViewModel(
+    NetworkEngine<RemoteVentilator>(
+      role: LinkRole.ventilator,
+      factories: widget.link,
+      createEndpoint: (_, transport) => RemoteVentilator(_controller, transport),
+    ),
+    native: onIPad,
+    invitation: widget.initialCode,
   );
-  IPadStation? get _station => _network.station;
-  CodePairing? get _pairing => _network.pairing;
-  bool _linkUnsupported = false;
-  RemoteVentilator? get _remote => _network.links[LinkRole.ventilator];
-  LinkKeeper? get _keeper => _network.keepers[LinkRole.ventilator];
   bool _welcome = true;
-  bool _fromInvitation = false;
 
   @override
   void initState() {
     super.initState();
-    _network.addListener(_refresh);
-    _fromInvitation = !onIPad && widget.initialCode != null;
-    _network.start(native: onIPad, invitation: _fromInvitation);
-    _linkUnsupported = _fromInvitation && _pairing == null;
+    _device.addListener(_refresh);
   }
 
   void _refresh() {
     setState(() {
-      if (_remote != null) {
+      if (_device.remote != null) {
         _welcome = false;
         _panelOpen = false;
       }
@@ -83,25 +75,16 @@ class _VentilatorHomeState extends State<VentilatorHome> {
 
   @override
   void dispose() {
-    _network.dispose();
+    _device.dispose();
     _controller.dispose();
     super.dispose();
   }
-
-  void _stopPairing() => setState(_network.cancel);
-
-  void _startPairing({bool station = false}) {
-    _fromInvitation = false;
-    setState(() => _linkUnsupported = !_network.begin(LinkRole.ventilator, reverse: station));
-  }
-
-  void _disconnect() => _network.disconnect(LinkRole.ventilator);
 
   String _remoteStatus(RemoteVentilator remote) {
     if (remote.versionMismatch) return strings.versionMismatch;
     final name = strings.deviceName(LinkRole.instructor);
     if (remote.isConnected) return '$name: ${strings.linkConnected}';
-    final k = _keeper;
+    final k = _device.keeper;
     if (k != null && k.reconnecting) return '$name: ${strings.reconnecting}';
     if (k?.lastProblem case final p?) return '$name: ${strings.reconnectFailed(pairingProblemText(p))}';
     return '$name: ${strings.linkLost}';
@@ -110,22 +93,22 @@ class _VentilatorHomeState extends State<VentilatorHome> {
   /// Link part of the hidden panel: Connect when standalone; status,
   /// Reconnect and Disconnect when linked.
   Widget _linkSection() {
-    final remote = _remote;
+    final remote = _device.remote;
     if (remote == null) {
       return Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text(
-            _linkUnsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
+            _device.unsupported ? strings.pairingUnsupported : strings.deviceName(LinkRole.instructor),
             style: const TextStyle(fontSize: 14),
           ),
-          AppButton(strings.showQr, () => _startPairing(station: true), minWidth: 70),
-          AppButton(strings.connect, _startPairing, key: const Key('connectToInstructor'), minWidth: 80),
+          AppButton(strings.showQr, () => _device.begin(station: true), minWidth: 70),
+          AppButton(strings.connect, _device.begin, key: const Key('connectToInstructor'), minWidth: 80),
         ],
       );
     }
-    final keeper = _keeper;
+    final keeper = _device.keeper;
     return ListenableBuilder(
       listenable: Listenable.merge([remote, ?keeper]),
       builder: (_, _) => Column(
@@ -157,7 +140,9 @@ class _VentilatorHomeState extends State<VentilatorHome> {
                           minWidth: 0,
                         ),
                 ),
-              Expanded(child: AppButton(strings.disconnect, _disconnect, key: const Key('disconnect'), minWidth: 0)),
+              Expanded(
+                child: AppButton(strings.disconnect, _device.disconnect, key: const Key('disconnect'), minWidth: 0),
+              ),
             ],
           ),
         ],
@@ -171,7 +156,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
 
   @override
   Widget build(BuildContext context) {
-    final remote = _remote;
+    final remote = _device.remote;
     return Stack(
       children: [
         Positioned.fill(
@@ -181,7 +166,7 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             connection: remote == null
                 ? null
                 : ListenableBuilder(
-                    listenable: Listenable.merge([remote, ?_keeper]),
+                    listenable: Listenable.merge([remote, ?_device.keeper]),
                     builder: (_, _) => Text(
                       _remoteStatus(remote),
                       key: const Key('native.ventLink'),
@@ -201,8 +186,8 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             onTap: _cornerTap,
           ),
         ),
-        if (_station != null && _welcome && !_panelOpen)
-          StationWelcome(_station!, () => setState(() => _welcome = false)),
+        if (_device.station != null && _welcome && !_panelOpen)
+          StationWelcome(_device.station!, () => setState(() => _welcome = false)),
         if (_panelOpen)
           Positioned(
             top: 0,
@@ -213,30 +198,23 @@ class _VentilatorHomeState extends State<VentilatorHome> {
               child: LungPanel(
                 key: const Key('lungPanel'),
                 controller: _controller,
-                linked: _remote != null,
-                link: _station == null ? _linkSection() : StationPanel(_station!),
+                linked: _device.remote != null,
+                link: _device.station == null ? _linkSection() : StationPanel(_device.station!),
                 onClose: () => setState(() => _panelOpen = false),
                 onChangeRole: widget.onChangeRole,
               ),
             ),
           ),
-        if (_pairing != null)
+        if (_device.pairing != null)
           Positioned.fill(
             child: CodePairingScreen(
-              key: ObjectKey(_pairing),
-              pairing: _pairing!,
-              onLegacy: () {
-                _stopPairing();
-                _startPairing();
-              },
-              initialCode: _fromInvitation ? widget.initialCode : null,
-              onConnected: _network.completePairing,
-              onCancel: _stopPairing,
-              onRetry: () {
-                final station = _pairing!.reverse;
-                _stopPairing();
-                _startPairing(station: station);
-              },
+              key: ObjectKey(_device.pairing),
+              pairing: _device.pairing!,
+              onLegacy: _device.begin,
+              initialCode: _device.initialCode,
+              onConnected: _device.complete,
+              onCancel: _device.cancel,
+              onRetry: _device.retry,
             ),
           ),
       ],

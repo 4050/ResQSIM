@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
-import '../link_factories.dart';
 import '../platform/platform.dart';
 import '../platform/qr.dart';
 import '../ui/core/controls.dart';
@@ -11,7 +11,7 @@ import '../ui/ventilator/ventilator_screen.dart';
 import 'role_select_screen.dart';
 import 'role_view_model.dart';
 
-export '../link_factories.dart';
+export 'package:resqsim_network/resqsim_network.dart' show LinkFactories;
 export '../ui/instructor/instructor_home.dart';
 export '../ui/instructor/instructor_ventilator.dart' show ventSettingsSummary, ventReadingsSummary;
 export '../ui/monitor/monitor_home.dart';

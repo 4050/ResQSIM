@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/link/link_transport.dart';
-import 'package:resqsim/link/link_watch.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 void main() {
   const second = Duration(seconds: 1);

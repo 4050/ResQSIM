@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import '../link/link_transport.dart';
 import '../link/link_watch.dart';
 

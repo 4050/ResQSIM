@@ -1,12 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:resqsim_network/network_engine.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
 import '../state/patient_source.dart';
-import 'link_transport.dart';
 
 /// Monitor side of the link: shows the patient state sent by the instructor
 /// tablet. Until the first state arrives it shows the default patient.

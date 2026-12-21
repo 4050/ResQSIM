@@ -1,4 +1,4 @@
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import 'link_transport.dart';
 import 'signal_codec.dart';
 

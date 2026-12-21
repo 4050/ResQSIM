@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import 'link_transport.dart';
 
 /// One watchdog per paired channel. Count missed probes rather than wall

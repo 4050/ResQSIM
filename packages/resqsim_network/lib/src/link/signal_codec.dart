@@ -10,7 +10,7 @@
 
 import 'dart:convert';
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 
 /// Version tag at the start of every code, so an old app can refuse a code
 /// it cannot read.

@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import 'signal_codec.dart';
 
 /// Keep the short-lived code out of HTTP request paths and query strings.

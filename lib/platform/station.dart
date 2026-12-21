@@ -3,8 +3,6 @@ import 'package:resqsim_network/resqsim_network.dart';
 
 import '../ui/core/controls.dart';
 
-export 'package:resqsim_network/platform/station.dart';
-
 class StationPanel extends StatefulWidget {
   const StationPanel(this.station, {super.key});
   final IPadStation station;

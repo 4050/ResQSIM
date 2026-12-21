@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import '../network_protocol.dart';
+import '../../network_protocol.dart';
 import 'code_pairing.dart';
 import 'link_transport.dart';
 import 'peer_connector.dart';

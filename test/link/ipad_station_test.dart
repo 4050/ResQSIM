@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/platform/station.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 void main() {
   testWidgets('only a silent authenticated slot requests native recovery', (tester) async {

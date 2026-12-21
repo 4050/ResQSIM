@@ -1,8 +1,7 @@
 import 'package:flutter/foundation.dart';
-import 'package:resqsim_network/network_engine.dart';
+import 'package:resqsim_network/resqsim_network.dart';
 
 import 'delivery_tracker.dart';
-import 'link_transport.dart';
 
 /// What the instructor tablet needs to know about the link to one device
 /// (monitor or ventilator) to show its row and reconnect it.
