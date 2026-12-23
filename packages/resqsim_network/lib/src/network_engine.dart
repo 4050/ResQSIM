@@ -128,25 +128,24 @@ class NetworkEngine<T extends NetworkEndpoint> extends ChangeNotifier {
     }
     if (_links.values.any((link) => identical(link.transport, channel))) return;
     final current = _links[id];
-    if (current != null && station != null) {
-      _replace(current, channel);
-    } else {
-      _release(id);
-      final endpoint = _links[id] = createEndpoint(id, channel);
-      if (code != null) {
-        _keepers[id] = LinkKeeper(
-          code: code,
-          isInstructor: host,
-          newPairing: () => host ? factories.instructorFlow(id, code: code) : factories.deviceFlow(id),
-          onLinked: (next) {
-            if (identical(_links[id], endpoint)) {
-              _replace(endpoint, next);
-            } else {
-              _reject(next);
-            }
-          },
-        )..watch(channel);
-      }
+    // Pairing a lost device again keeps its endpoint and the state it holds,
+    // such as the lung the instructor has set.
+    _keepers.remove(id)?.dispose();
+    if (current != null) _replace(current, channel);
+    final endpoint = current ?? (_links[id] = createEndpoint(id, channel));
+    if (code != null) {
+      _keepers[id] = LinkKeeper(
+        code: code,
+        isInstructor: host,
+        newPairing: () => host ? factories.instructorFlow(id, code: code) : factories.deviceFlow(id),
+        onLinked: (next) {
+          if (identical(_links[id], endpoint)) {
+            _replace(endpoint, next);
+          } else {
+            _reject(next);
+          }
+        },
+      )..watch(channel);
     }
     notifyListeners();
   }
