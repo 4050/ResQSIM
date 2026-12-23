@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/capnography.dart';
 
@@ -61,6 +63,37 @@ void main() {
 
       g.respRate = 12;
       expect(breaths(g, 60), closeTo(12, 1));
+    });
+
+    test('a rate climbing from 0 is followed by the breaths', () {
+      // 0 to 16 in [seconds], updated on every display frame.
+      for (final seconds in [5, 30, 120]) {
+        final g = CapnoGenerator(sampleRate: 300, respRate: 0);
+        void run(int from, int to) {
+          for (var frame = from * 60; frame < to * 60; frame++) {
+            g.respRate = math.min(16, 16 * frame / 60 / seconds);
+            g.generate(5, (_) {});
+          }
+        }
+
+        run(0, seconds);
+        expect(breaths(g, 60), closeTo(16, 1), reason: 'over $seconds s');
+      }
+    });
+
+    test('a faster rate does not break the plateau', () {
+      final g = CapnoGenerator(respRate: 6, etco2: 40);
+      double? last;
+      var step = 0.0;
+      void check(double v) {
+        if (last != null) step = math.max(step, (v - last!).abs());
+        last = v;
+      }
+
+      g.generate(g.sampleRate * 3, check);
+      g.respRate = 30;
+      g.generate(g.sampleRate * 10, check);
+      expect(step, lessThan(4));
     });
 
     test('rate is clamped to 0..60', () {

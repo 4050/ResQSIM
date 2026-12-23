@@ -47,8 +47,10 @@ double _smooth(double s) => 0.5 - 0.5 * math.cos(math.pi * s.clamp(0.0, 1.0));
 
 /// Streaming capnogram generator at a fixed sample rate.
 ///
-/// A new respiratory rate takes effect from the next breath; a new EtCO2
-/// changes the amplitude at once. A rate of 0 means apnoea: flat baseline.
+/// A faster respiratory rate speeds up the current breath, so a rate climbing
+/// from zero is not held back by the long breath it started with. A slower one
+/// takes effect from the next breath. A new EtCO2 changes the amplitude at
+/// once. A rate of 0 means apnoea: flat baseline.
 class CapnoGenerator {
   CapnoGenerator({this.sampleRate = 250, double respRate = 14, this.etco2 = 38}) {
     this.respRate = respRate;
@@ -60,15 +62,15 @@ class CapnoGenerator {
   double etco2;
 
   double _respRate = 14;
-  double? _cycle; // seconds; null during apnoea
-  double _t = 0;
+  double _breathRate = 14; // rate at the start of the current breath
+  double? _phase; // 0..1 of the current breath; null during apnoea
 
   double get respRate => _respRate;
   set respRate(double perMin) {
     _respRate = perMin.clamp(0, 60).toDouble();
-    if (_cycle == null && _respRate > 0) {
-      _cycle = 60 / _respRate;
-      _t = 0;
+    if (_phase == null && _respRate > 0) {
+      _phase = 0;
+      _breathRate = _respRate;
     }
   }
 
@@ -76,17 +78,18 @@ class CapnoGenerator {
   void generate(int count, void Function(double co2) emit) {
     final dt = 1 / sampleRate;
     for (var i = 0; i < count; i++) {
-      final cycle = _cycle;
-      if (cycle == null) {
+      final phase = _phase;
+      if (phase == null) {
         emit(0);
         continue;
       }
-      emit(capnoShape(_t / cycle) * etco2);
-      _t += dt;
-      if (_t >= cycle) {
-        _t -= cycle;
-        _cycle = _respRate > 0 ? 60 / _respRate : null;
-        if (_cycle == null) _t = 0;
+      emit(capnoShape(phase) * etco2);
+      final next = phase + math.max(_breathRate, _respRate) / 60 * dt;
+      if (next < 1) {
+        _phase = next;
+      } else {
+        _phase = _respRate > 0 ? next - 1 : null;
+        _breathRate = _respRate;
       }
     }
   }

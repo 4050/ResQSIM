@@ -41,6 +41,31 @@ void main() {
     expect(b.isConnected, isFalse);
   });
 
+  test('pairing a lost device again keeps its endpoint', () {
+    final network = _engine(LinkRole.instructor)..start(native: false);
+    addTearDown(network.dispose);
+    final old = LoopbackTransport.pair().$1;
+    network.connect(vent, old, code: '123456');
+    final endpoint = network.links[vent]!;
+    final keeper = network.keepers[vent];
+    old.setLinkUp(false);
+
+    final next = LoopbackTransport.pair().$1;
+    network.connect(vent, next, code: '654321');
+    expect(network.links[vent], same(endpoint));
+    expect(endpoint.disposed, isFalse);
+    expect(endpoint.transport, same(next));
+    expect(network.keepers[vent], isNot(same(keeper)));
+    expect(network.keepers[vent]!.code, '654321');
+
+    // Offline QR has no code to reconnect with.
+    final offline = LoopbackTransport.pair().$1;
+    network.connect(vent, offline);
+    expect(next.isConnected, isFalse);
+    expect(endpoint.transport, same(offline));
+    expect(network.keepers, isEmpty);
+  });
+
   test('rejects wrong slots, stale callbacks and late arrivals', () {
     final network = _engine(monitor)..start(native: false);
     final wrong = LoopbackTransport.pair().$1;

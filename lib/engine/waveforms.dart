@@ -71,20 +71,28 @@ double plethPulse(double t) {
 
 /// Streaming ECG and pleth generator at a fixed sample rate.
 ///
-/// A new heart rate takes effect from the next beat, without visual jumps.
-/// A rate below [minHeartRate] means no electrical activity: a flat line and
-/// no pulse wave.
+/// A faster heart rate shortens the current cycle, so a rate climbing from
+/// zero is not held back by the long cycle it started with. A slower one
+/// takes effect from the next beat. A T wave longer than the cycle continues
+/// under the next beat instead of being cut off. A rate below [minHeartRate]
+/// means no electrical activity: a flat line and no pulse wave.
 class VitalsGenerator {
   VitalsGenerator({this.sampleRate = 250, double heartRate = 75}) {
     this.heartRate = heartRate;
-    _rr = _beating ? 60 / _heartRate : 0.5;
+    _rr = _beating ? 60 / _heartRate : 0;
   }
 
   final int sampleRate;
   LimbLead lead = LimbLead.ii;
   double _heartRate = 75;
+
+  /// Length of the current cycle as of its start, s; 0 while flat.
   late double _rr;
   double _tInBeat = 0;
+
+  // The previous beat, for the part of its T wave that outlasts its cycle.
+  double _previousRr = 0;
+  double? _sincePrevious;
   double? _sinceLastR;
   double? _sinceBeforeLastR;
 
@@ -110,15 +118,25 @@ class VitalsGenerator {
         _sinceLastR = 0;
         onBeat?.call();
       }
-      if (_tInBeat >= _rr) {
-        _tInBeat -= _rr;
-        // While flat, check twice a second whether the heart restarted.
-        _rr = _beating ? 60 / _heartRate : 0.5;
+      if (_sincePrevious != null) _sincePrevious = _sincePrevious! + dt;
+      final cycle = _beating ? math.min(_rr, 60 / _heartRate) : _rr;
+      if (_tInBeat >= cycle) {
+        _sincePrevious = _rr > 0 ? _tInBeat : null;
+        _previousRr = _rr;
+        // A cycle that was just shortened can be far past its new end.
+        _tInBeat = math.min(_tInBeat - cycle, dt);
+        _rr = _beating ? 60 / _heartRate : 0;
       }
       if (_sinceLastR != null) _sinceLastR = _sinceLastR! + dt;
       if (_sinceBeforeLastR != null) _sinceBeforeLastR = _sinceBeforeLastR! + dt;
 
-      final ecg = _beating ? sinusBeat(_tInBeat, _rr, lead: lead) : 0.0;
+      var ecg = 0.0;
+      if (_beating) {
+        ecg = sinusBeat(_tInBeat, _rr, lead: lead);
+        // No wave is left 1 s after the start of a beat, even at the longest QT.
+        final since = _sincePrevious;
+        if (since != null && since < 1) ecg += sinusBeat(since, _previousRr, lead: lead);
+      }
       var pleth = 0.0;
       if (_sinceLastR != null) pleth += plethPulse(_sinceLastR!);
       if (_sinceBeforeLastR != null) pleth += plethPulse(_sinceBeforeLastR!);

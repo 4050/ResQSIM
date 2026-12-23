@@ -6,6 +6,8 @@
 // sign and a transition time, and the value moves there linearly. There are
 // no automatic scenario transitions yet.
 
+import 'dart:math' as math;
+
 import 'session_log.dart';
 
 enum SignalFault { motion, electrode, perfusion, ecgOff, plethOff, cuffOff, capnoOff, respirationOff }
@@ -112,10 +114,18 @@ class Patient {
   /// Share a snapshot across the display, audio and network until time or targets change.
   VitalSigns get vitals {
     if (_transitions.isEmpty) return _base;
-    return _snapshot ??= VitalSigns({
+    return _snapshot ??= _currentVitals();
+  }
+
+  VitalSigns _currentVitals() {
+    final values = {
       ..._base._values,
       for (final entry in _transitions.entries) entry.key: entry.value.valueAt(_elapsed),
-    });
+    };
+    // Targets are kept in order by [setTarget], but the pair can cross on the
+    // way when the two pressures move at different speeds.
+    values[Vital.diastolic] = math.min(values[Vital.diastolic]!, values[Vital.systolic]!);
+    return VitalSigns(values);
   }
 
   /// Value the vital sign is moving to (or its current value if it is not

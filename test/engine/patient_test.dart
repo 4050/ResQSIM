@@ -121,6 +121,18 @@ void main() {
       p.setTarget(Vital.systolic, 60, over: const Duration(seconds: 10));
       expect(p.targetOf(Vital.systolic), 60);
     });
+
+    test('diastolic never shows above systolic while the two move at different speeds', () {
+      final p = Patient(); // 120/80
+      p.setTarget(Vital.diastolic, 40, over: const Duration(minutes: 2));
+      p.setTarget(Vital.systolic, 60);
+      for (var second = 0; second < 120; second++) {
+        expect(p.vitals[Vital.diastolic], lessThanOrEqualTo(p.vitals[Vital.systolic]), reason: 'at $second s');
+        p.advance(const Duration(seconds: 1));
+      }
+      expect(p.vitals[Vital.systolic], 60);
+      expect(p.vitals[Vital.diastolic], 40);
+    });
   });
 
   group('Patient pause', () {
