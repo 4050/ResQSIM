@@ -81,11 +81,15 @@ Keep physical checks open until verified on hardware.
   clock and in-memory v1 snapshots. Restore patient trajectories and advance
   to instructor time only within the same generation and command sequence.
   Tested at 30, 60 and 120 fps. Ventilator snapshots include instructor lung
-  settings and manual alarms. Applying those controls belongs to 4.7.3.
+  settings and manual alarms.
   Logs, undo history and bedside settings stay local. Snapshot transport
   and automatic recovery are deferred to 4.8. No wire format change.
-- 4.7.3: verify instructor control of lung parameters and manual alarms across
-  pause, reset and reconnect. Preserve independent bedside ventilator settings.
+- 4.7.3 (implemented locally): the instructor session owns compliance,
+  resistance, leak, airway faults and forced alarms. A restored controller
+  publishes these controls and pause together. Loopback tests cover paused
+  edits, reconnection and snapshot restore with both confirmed and pending
+  bedside settings intact. New session resets both sides. Physical device
+  verification is pending. No automatic scenario logic or wire changes.
 - 4.7.4: run practical checks in single-device and three-device configurations.
   Test immediate and gradual changes, mid-transition override, undo, sensor
   loss, alarm activation and clearance, pause, reset and reconnection.

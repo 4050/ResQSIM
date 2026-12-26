@@ -104,11 +104,13 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
         _lastSeq = msg.seq;
-        if (_session != null && msg.session != _session) controller.reset();
+        controller.applyInstructorState(
+          lung: msg.lung,
+          manual: msg.manual,
+          paused: msg.paused,
+          newSession: _session != null && msg.session != _session,
+        );
         _session = msg.session;
-        if (controller.lung != msg.lung) controller.setLungTo(msg.lung);
-        controller.setManualAlarms(msg.manual);
-        if (controller.paused != msg.paused) controller.togglePause();
         _transport.send(AppliedMessage(LinkRole.ventilator, msg.session, msg.seq).encode());
         notifyListeners();
       default:

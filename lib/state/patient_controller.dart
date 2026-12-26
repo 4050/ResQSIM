@@ -14,10 +14,18 @@ class PatientController extends ChangeNotifier implements PatientSource {
   PatientController({Patient? patient, this.refreshInterval = const Duration(milliseconds: 250)})
     : _core = SimulationSession(patient: patient);
 
+  PatientController.fromSnapshot(
+    SimulationSnapshot snapshot, {
+    this.refreshInterval = const Duration(milliseconds: 250),
+  }) : _core = SimulationSession.fromSnapshot(snapshot);
+
   final SimulationSession _core;
   SimulationState get state => _core.state;
-  SimulationSnapshot snapshot({Lung? lung, Set<VentAlarm> manualAlarms = const {}}) =>
-      _core.snapshot(lung: lung, manualAlarms: manualAlarms);
+  SimulationSnapshot snapshot() => _core.snapshot();
+  Lung get lung => _core.lung;
+  Set<VentAlarm> get manualAlarms => _core.manualAlarms;
+
+  void setVentilatorControls(Lung lung, Set<VentAlarm> manual) => _dispatch(SetVentilatorControls(lung, manual));
 
   Patient get patient => _core.patient;
   final Duration refreshInterval;

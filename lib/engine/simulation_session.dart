@@ -34,6 +34,15 @@ final class UndoTargets extends SimulationCommand {
   final String message;
 }
 
+/// Instructor-owned inputs only. The trainee owns the bedside settings.
+final class SetVentilatorControls extends SimulationCommand {
+  SetVentilatorControls(this.lung, Set<VentAlarm> alarms)
+    : manual = Set.unmodifiable(alarms.where(VentAlarms.manualChoices.contains));
+
+  final Lung lung;
+  final Set<VentAlarm> manual;
+}
+
 final class ResetSession extends SimulationCommand {
   const ResetSession();
 }
@@ -61,17 +70,18 @@ final class SimulationState {
 /// In-memory checkpoint for a fresh replica. Bedside settings stay local.
 /// Network serialization and station identity belong to the recovery layer.
 final class SimulationSnapshot {
-  SimulationSnapshot._(SimulationSession source, this.lung, Set<VentAlarm> alarms)
+  SimulationSnapshot._(SimulationSession source)
     : version = currentVersion,
       state = source.state,
       frame = source.patient.captureFrame(),
-      manualAlarms = Set.unmodifiable(alarms);
+      lung = source.lung,
+      manualAlarms = source.manualAlarms;
 
   static const currentVersion = 1;
   final int version;
   final SimulationState state;
   final PatientFrame frame;
-  final Lung? lung;
+  final Lung lung;
   final Set<VentAlarm> manualAlarms;
 }
 
@@ -84,11 +94,18 @@ class SimulationSession {
     : patient = snapshot.frame.restore(),
       _id = snapshot.state.session,
       _sequence = snapshot.state.sequence,
-      _faults = snapshot.state.faults;
+      _faults = snapshot.state.faults {
+    _lung = snapshot.lung;
+    _manual = snapshot.manualAlarms;
+  }
 
   SimulationState get state => SimulationState._(this);
-  SimulationSnapshot snapshot({Lung? lung, Set<VentAlarm> manualAlarms = const {}}) =>
-      SimulationSnapshot._(this, lung, manualAlarms);
+  SimulationSnapshot snapshot() => SimulationSnapshot._(this);
+
+  Lung _lung = Lung.initial();
+  Lung get lung => _lung;
+  Set<VentAlarm> _manual = const {};
+  Set<VentAlarm> get manualAlarms => _manual;
 
   final Patient patient;
   int _id;
@@ -136,7 +153,13 @@ class SimulationSession {
       case AddNote(:final text, :final at):
         if (text.trim().isEmpty) return null;
         patient.addNote(text, at: at);
+      case SetVentilatorControls(:final lung, :final manual):
+        if (_lung == lung && _manual.length == manual.length && _manual.containsAll(manual)) return null;
+        _lung = lung;
+        _manual = manual;
       case ResetSession():
+        _lung = Lung.initial();
+        _manual = const {};
         _undo = null;
         patient.reset();
         _faults = const {};

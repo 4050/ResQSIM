@@ -215,7 +215,31 @@ class VentilatorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Commit a complete instructor update before reporting measurements or alarms.
+  void applyInstructorState({
+    required Lung lung,
+    required Set<VentAlarm> manual,
+    required bool paused,
+    required bool newSession,
+  }) {
+    if (newSession) {
+      _reset();
+    } else if (this.lung == lung && this.paused == paused && setEquals(alarms.manual, manual)) {
+      return;
+    }
+    if (this.lung.disconnected != lung.disconnected) _clearDisplay();
+    ventilator.lung = lung;
+    alarms.manual = Set.unmodifiable(manual);
+    if (paused != this.paused) paused ? ventilator.pause() : ventilator.resume();
+    notifyListeners();
+  }
+
   void reset() {
+    _reset();
+    notifyListeners();
+  }
+
+  void _reset() {
     ventilator.reset();
     _standby = false;
     alarms = VentAlarms();
@@ -223,7 +247,6 @@ class VentilatorController extends ChangeNotifier {
     reference = const [];
     _clearDisplay();
     _draft = ventilator.settings;
-    notifyListeners();
   }
 
   @override
