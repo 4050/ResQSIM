@@ -1,20 +1,21 @@
 # ResQSim roadmap
 
-Updated 2026-12-26. The current milestone is **4.6 Architecture Foundation**.
-Finish the workspace migration and role boundaries before introducing the
-simulation core. Keep instructor control, responsive displays and reliable
-iPad pairing ahead of physiology work.
+Updated 2026-12-26. Current development: **4.7 Manual simulation core**.
+The instructor owns every patient target. Time can advance waveforms and
+instructor-requested transitions, but cannot select a new patient target.
+Keep local ventilator operation available to trainees. Prioritize usable
+controls, reliable device links and practical training tests over automation.
 
 ## Delivery status
 
 | Sprint | Focus | Status | Exit criterion |
 | --- | --- | --- | --- |
 | 4.5 | Network engine | Merged in [#48](https://github.com/4050/ResQSIM/pull/48) | Physical iPad verification remains open |
-| 4.6 | Architecture foundation | In progress | All three roles use explicit dependencies and tested boundaries |
-| 4.7 | Simulation core | Planned | A command sequence produces reproducible state on pause, resume and reset |
+| 4.6 | Architecture foundation | Pending merge | All three roles use explicit dependencies and tested boundaries |
+| 4.7 | Manual simulation core | In progress | A command sequence produces reproducible state on pause, resume and reset |
 | 4.8 | Network recovery | Planned | A returning display synchronizes only with its own station |
 | 4.9 | Waveform engine | Planned | Identical inputs preserve timing and extrema across display refresh rates |
-| 5.0 | Scenarios | Planned | An instructor can run, override and restore an offline scenario |
+| 5.0 | Scenarios | Deferred until practical sign-off | An instructor can run, override and restore an offline scenario |
 | 5.1 | Debriefing | Planned | Replay and export match the recorded timeline |
 | 5.2 | Physiology | Deferred | Models and age profiles pass clinical review for training use |
 
@@ -67,19 +68,23 @@ lung state retention on re-pairing. A separate local fix stops the capnogram
 immediately at zero RR and starts a fresh breath on recovery.
 
 Review the [module boundaries and verification commands](README.md#architecture-contract).
-After the apnoea fix and 4.6.7–4.6.8 land, proceed to 4.7. Keep the physical
-device checks above open until verified on hardware.
+Keep physical checks open until verified on hardware.
 
-## 4.7 · Simulation core
+## 4.7 · Manual simulation core
 
-- Introduce SimulationSession as the instructor's authority for shared state.
-  Define immutable SimulationState, an injectable SimulationClock and
-  versioned SimulationSnapshot. Preserve local ventilator controls.
-- Route changes through typed SimulationCommand values. Emit SimulationEvent
-  records with session ID, sequence and simulation time.
-- Cover vital changes, sensor disconnects, alarm triggers, pause, resume and
-  reset. Verify a reset rejects late events from the previous session.
-- Keep calculations independent of rendering. Test with a fake clock.
+- 4.7.1 (implemented locally): SimulationSession accepts typed manual commands
+  for vital targets, signal faults, pause/resume, undo, notes and reset.
+  Each accepted action returns a local event with generation, sequence and
+  simulation time. New sessions reject commands tagged with an old generation.
+  PatientController adapts the existing panel and supplies elapsed time.
+- 4.7.2: expose immutable state and versioned snapshots for synchronization.
+  Keep time injectable and verify equivalent commands across frame rates.
+- 4.7.3: verify instructor control of lung parameters and manual alarms across
+  pause, reset and reconnect. Preserve independent bedside ventilator settings.
+- 4.7.4: run practical checks in single-device and three-device configurations.
+  Test immediate and gradual changes, mid-transition override, undo, sensor
+  loss, alarm activation and clearance, pause, reset and reconnection.
+  Record observed results, device versions and unresolved issues.
 
 ## 4.8 · Network recovery and synchronization
 
@@ -98,9 +103,11 @@ future physiology. Extract audio only if its lifecycle warrants a package.
 
 ## 5.0 · Scenarios
 
-Add presets, timed phases, gradual transitions and conditional events.
-Support instructor override, offline editing, saving and loading. A manual
-override must persist until the defined handoff back to the scenario.
+Do not start scenario development until successful hands-on training tests
+of the manual simulator have been recorded and accepted by the instructor.
+Future scenarios belong in a separate optional module using the command
+interface. Manual operation must work independently. Instructor overrides
+remain in force until the instructor explicitly hands control back.
 
 ## 5.1 · Debriefing
 
