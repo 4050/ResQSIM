@@ -81,6 +81,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
 
   /// Session time when "Note" was pressed; null when no note is being typed.
   Duration? _noteAt;
+  int? _noteSession;
   final _noteText = TextEditingController();
   final _noteFocus = FocusNode();
 
@@ -348,12 +349,13 @@ class _InstructorPanelState extends State<InstructorPanel> {
   }
 
   void _startNote() {
+    _noteSession = _c.session;
     setState(() => _noteAt = _c.elapsed);
     _noteFocus.requestFocus();
   }
 
   void _finishNote({required bool save}) {
-    if (save) _c.addNote(_noteText.text, _noteAt!);
+    if (save) _c.addNote(_noteText.text, _noteAt!, generation: _noteSession);
     _noteText.clear();
     _noteFocus.unfocus();
     setState(() => _noteAt = null);

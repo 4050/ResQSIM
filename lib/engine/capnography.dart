@@ -50,7 +50,7 @@ double _smooth(double s) => 0.5 - 0.5 * math.cos(math.pi * s.clamp(0.0, 1.0));
 /// A faster respiratory rate speeds up the current breath, so a rate climbing
 /// from zero is not held back by the long breath it started with. A slower one
 /// takes effect from the next breath. A new EtCO2 changes the amplitude at
-/// once. A rate of 0 means apnoea: flat baseline.
+/// once. A rate of 0 interrupts the current breath immediately.
 class CapnoGenerator {
   CapnoGenerator({this.sampleRate = 250, double respRate = 14, this.etco2 = 38}) {
     this.respRate = respRate;
@@ -68,7 +68,9 @@ class CapnoGenerator {
   double get respRate => _respRate;
   set respRate(double perMin) {
     _respRate = perMin.clamp(0, 60).toDouble();
-    if (_phase == null && _respRate > 0) {
+    if (_respRate == 0) {
+      _phase = null;
+    } else if (_phase == null) {
       _phase = 0;
       _breathRate = _respRate;
     }

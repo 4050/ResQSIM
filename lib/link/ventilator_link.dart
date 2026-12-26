@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
+import '../engine/simulation_session.dart';
 import '../engine/vent_alarms.dart';
 import '../engine/ventilator.dart';
 import '../state/patient_controller.dart';
@@ -18,6 +19,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   VentilatorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_onController);
+    _lung = controller.lung;
+    _manual = controller.manualAlarms;
     _paused = controller.paused;
     _session = controller.session;
     _listen();
@@ -32,7 +35,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   int _seq = 0;
   @override
   final delivery = DeliveryTracker(LinkRole.ventilator);
-  Lung _lung = Lung.initial();
+  late Lung _lung;
   late bool _paused;
   late int _session;
   bool _seen = false;
@@ -56,46 +59,39 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   /// The lung the ventilator simulates.
   Lung get lung => _lung;
 
+  SimulationSnapshot snapshot() => controller.snapshot();
+
   /// Last report from the ventilator, null until the first one.
   VentStatusMessage? get status => _status;
 
-  Set<VentAlarm> _manual = const {};
+  late Set<VentAlarm> _manual;
   Set<VentAlarm> get manual => _manual;
   void toggleAlarm(VentAlarm alarm) {
     if (!VentAlarms.manualChoices.contains(alarm)) return;
     final next = {..._manual};
     if (!next.remove(alarm)) next.add(alarm);
-    _manual = Set.unmodifiable(next);
-    _send();
-    notifyListeners();
+    controller.setVentilatorControls(_lung, next);
   }
 
-  void clearAlarms() {
-    _manual = const {};
-    _send();
-    notifyListeners();
-  }
+  void clearAlarms() => controller.setVentilatorControls(_lung, const {});
 
   void toggleFault(VentFault fault) {
-    _lung = _lung.withFault(_lung.fault == fault ? null : fault);
-    _send();
-    notifyListeners();
+    controller.setVentilatorControls(_lung.withFault(_lung.fault == fault ? null : fault), _manual);
   }
 
   void setLung(LungParam param, double value) {
-    final next = _lung.withValue(param, value.roundToDouble());
-    if (next == _lung) return;
-    _lung = next;
-    _send();
-    notifyListeners();
+    controller.setVentilatorControls(_lung.withValue(param, value.roundToDouble()), _manual);
   }
 
   void _onController() {
-    if (controller.paused == _paused && controller.session == _session) return;
-    if (controller.session != _session) {
-      _lung = Lung.initial();
-      _manual = const {};
+    if (controller.paused == _paused &&
+        controller.session == _session &&
+        controller.lung == _lung &&
+        identical(controller.manualAlarms, _manual)) {
+      return;
     }
+    _lung = controller.lung;
+    _manual = controller.manualAlarms;
     _paused = controller.paused;
     _session = controller.session;
     _send();
