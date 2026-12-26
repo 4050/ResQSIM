@@ -11,7 +11,7 @@ controls, reliable device links and practical training tests over automation.
 | Sprint | Focus | Status | Exit criterion |
 | --- | --- | --- | --- |
 | 4.5 | Network engine | Merged in [#48](https://github.com/4050/ResQSIM/pull/48) | Physical iPad verification remains open |
-| 4.6 | Architecture foundation | Pending merge | All three roles use explicit dependencies and tested boundaries |
+| 4.6 | Architecture foundation | Implemented | All three roles use explicit dependencies and tested boundaries |
 | 4.7 | Manual simulation core | In progress | A command sequence produces reproducible state on pause, resume and reset |
 | 4.8 | Network recovery | Planned | A returning display synchronizes only with its own station |
 | 4.9 | Waveform engine | Planned | Identical inputs preserve timing and extrema across display refresh rates |
@@ -55,8 +55,8 @@ justifies the boundary.
 | 4.6.4 | Group instructor, monitor, ventilator, pairing and settings by feature. Keep shared controls and themes separate | Merged in #49 |
 | 4.6.5 | Construct dependencies at the app boundary. Inject transport factories, clocks and random sources where needed | Merged in #49 |
 | 4.6.6 | Move remaining session and connection decisions out of widgets into testable view models | Merged in #50 |
-| 4.6.7 | Extend existing import tests to enforce feature boundaries and detect cycles | Implemented locally, pending merge |
-| 4.6.8 | Document module ownership, allowed imports, startup and test commands | Implemented locally, pending merge |
+| 4.6.7 | Extend existing import tests to enforce feature boundaries and detect cycles | Implemented |
+| 4.6.8 | Document module ownership, allowed imports, startup and test commands | Implemented |
 
 PR #49 merged 4.6.1–4.6.5 into main. RoleDependencies constructs role-specific
 sessions and supplies the tap clock. Screens dispose their view models.
@@ -64,7 +64,7 @@ In 4.6.6, InstructorSessionViewModel coordinates rooms, pairing, QR attempts
 and reconnects. DevicePairingViewModel shares connection status and recovery
 actions across both displays. Widgets retain presentation and localization.
 PR #51 fixed waveform recovery, T-wave continuity, pressure ordering and
-lung state retention on re-pairing. A separate local fix stops the capnogram
+lung state retention on re-pairing. The apnoea fix stops the capnogram
 immediately at zero RR and starts a fresh breath on recovery.
 
 Review the [module boundaries and verification commands](README.md#architecture-contract).
@@ -72,19 +72,19 @@ Keep physical checks open until verified on hardware.
 
 ## 4.7 · Manual simulation core
 
-- 4.7.1 (implemented locally): SimulationSession accepts typed manual commands
+- 4.7.1 (implemented): SimulationSession accepts typed manual commands
   for vital targets, signal faults, pause/resume, undo, notes and reset.
   Each accepted action returns a local event with generation, sequence and
   simulation time. New sessions reject commands tagged with an old generation.
   PatientController adapts the existing panel and supplies elapsed time.
-- 4.7.2 (implemented locally): immutable monitor state, injectable simulation
+- 4.7.2 (implemented): immutable monitor state, injectable simulation
   clock and in-memory v1 snapshots. Restore patient trajectories and advance
   to instructor time only within the same generation and command sequence.
   Tested at 30, 60 and 120 fps. Ventilator snapshots include instructor lung
   settings and manual alarms.
   Logs, undo history and bedside settings stay local. Snapshot transport
   and automatic recovery are deferred to 4.8. No wire format change.
-- 4.7.3 (implemented locally): the instructor session owns compliance,
+- 4.7.3 (implemented): the instructor session owns compliance,
   resistance, leak, airway faults and forced alarms. A restored controller
   publishes these controls and pause together. Loopback tests cover paused
   edits, reconnection and snapshot restore with both confirmed and pending
