@@ -67,7 +67,7 @@ class InstructorPanel extends StatefulWidget {
   State<InstructorPanel> createState() => _InstructorPanelState();
 }
 
-enum _Page { patient, ventilator, scenario, devices, timeline }
+enum _Page { patient, ventilator, devices, timeline }
 
 class _InstructorPanelState extends State<InstructorPanel> {
   final Map<Vital, double> _pending = {};
@@ -624,7 +624,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
                                 Expanded(child: deck ? _deck() : _pageContent()),
                                 if (_noteAt != null)
                                   _noteEditor()
-                                else if (!deck && _editing == null && !_presets && _page != _Page.scenario) ...[
+                                else if (!deck && _editing == null && !_presets) ...[
                                   if (_hasChanges && !compact) _preview(),
                                   _transitionRow(),
                                   _actions(),
@@ -668,7 +668,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
                           for (final (page, name) in [
                             (_Page.patient, strings.patient),
                             (_Page.ventilator, strings.roleVentilator),
-                            (_Page.scenario, strings.scenario),
                             (_Page.devices, strings.devicesTitle),
                             (_Page.timeline, strings.timeline),
                           ])
@@ -707,8 +706,6 @@ class _InstructorPanelState extends State<InstructorPanel> {
     if (_editing != null) return _keypad(_editing!);
     if (_presets) return _quickPanel();
     switch (_page) {
-      case _Page.scenario:
-        return _quickPanel();
       case _Page.devices:
         return SingleChildScrollView(
           child: Column(

@@ -11,8 +11,6 @@ import '../link/signal_codec.dart';
 
 export 'relay_web.dart' show createRelay;
 
-@JS('resqIce')
-external JSPromise<JSString> _configureIce(web.RTCPeerConnection pc);
 @JS('resqRoute')
 external JSPromise<JSString> _routeStats(web.RTCPeerConnection pc);
 
@@ -27,8 +25,7 @@ const _stun = 'stun:stun.l.google.com:19302';
 
 class _WebPeerConnector implements PeerConnector {
   _WebPeerConnector({bool offline = false})
-    : _offline = offline,
-      _pc = web.RTCPeerConnection(
+    : _pc = web.RTCPeerConnection(
         web.RTCConfiguration(iceServers: <web.RTCIceServer>[if (!offline) web.RTCIceServer(urls: _stun.toJS)].toJS),
       ) {
     // Negotiated channel with a fixed id: both sides open it themselves, so
@@ -37,17 +34,6 @@ class _WebPeerConnector implements PeerConnector {
     _transport = _DataChannelTransport(_pc, _channel);
     _pc.oniceconnectionstatechange = ((web.Event _) => _log?.call('ice ${_pc.iceConnectionState}')).toJS;
     _transport.onState = (s) => _log?.call('connection $s');
-  }
-
-  final bool _offline;
-  Future<void> _prepare() async {
-    if (_offline) return;
-    try {
-      final status = await _configureIce(_pc).toDart;
-      _log?.call(status.toDart);
-    } catch (_) {
-      _log?.call('Direct only · TURN unavailable');
-    }
   }
 
   void Function(String message)? _log;
@@ -79,13 +65,11 @@ class _WebPeerConnector implements PeerConnector {
   Future<String> _localSdp() async {
     await _gathered();
     final sdp = _pc.localDescription!.sdp;
-    if (!_offline) _log?.call(sdp.contains(' typ relay') ? 'TURN candidate available' : 'No TURN candidate');
     return sdp;
   }
 
   @override
   Future<String> createOffer(LinkRole role) async {
-    await _prepare();
     final offer = (await _pc.createOffer().toDart)!;
     await _pc.setLocalDescription(web.RTCLocalSessionDescriptionInit(type: offer.type, sdp: offer.sdp)).toDart;
     return Signal.fromSdp(await _localSdp(), SignalType.offer, role).encode();
@@ -98,7 +82,6 @@ class _WebPeerConnector implements PeerConnector {
 
   @override
   Future<String> answerOffer(Signal offer, LinkRole myRole) async {
-    await _prepare();
     await _pc.setRemoteDescription(web.RTCSessionDescriptionInit(type: 'offer', sdp: offer.toSdp())).toDart;
     final answer = (await _pc.createAnswer().toDart)!;
     await _pc.setLocalDescription(web.RTCLocalSessionDescriptionInit(type: answer.type, sdp: answer.sdp)).toDart;

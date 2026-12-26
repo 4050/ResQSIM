@@ -56,5 +56,3 @@ class Browser {
   bool get offlineReady => onIPad;
   bool get standalone => false;
 }
-
-void configureRelay() {}

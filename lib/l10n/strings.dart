@@ -847,7 +847,7 @@ class EnStrings extends AppStrings {
   @override
   String get pairingLogTitle => 'Link log (send a screenshot if linking fails):';
   @override
-  String get pairingTimeout => 'Connection timed out. Check internet access, Wi-Fi isolation and TURN setup.';
+  String get pairingTimeout => 'Connection timed out. Check internet access and use Wi-Fi that allows direct connections or a hotspot.';
   @override
   String get pairingUnsupported => 'This browser cannot link devices.';
   @override
