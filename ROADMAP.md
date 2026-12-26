@@ -37,8 +37,7 @@ local pairing are separate capabilities.
 - [ ] Verify automatic return after sleep and loss of Wi-Fi. Disconnecting
   one display must leave the other active. Repeat near another station.
 - [ ] Verify installed PWA startup offline. Test web signaling separately.
-- [ ] Provision TURN before claiming shared Wi-Fi relay support. Keep
-  credentials out of source control. Retain a hotspot as a field fallback.
+- TURN is disabled. Use a direct network or hotspot. The instructor retains manual presets without a scenario tab.
 
 ## 4.6 · Architecture foundation
 

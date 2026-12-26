@@ -93,7 +93,9 @@ void main() {
     expect(find.text(strings.noValue), findsNWidgets(3));
     await tap('nav.patient');
     expect(_text(tester, 'current.heartRate'), '75');
-    await tap('nav.scenario');
+    expect(find.byKey(const Key('nav.scenario')), findsNothing);
+    expect(find.text(strings.scenario), findsNothing);
+    await tap('presets');
     await tap('student.ecgOff');
     await tap('student.capnoOff');
     expect(find.text(strings.noValue), findsNothing);
