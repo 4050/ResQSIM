@@ -123,6 +123,44 @@ Without the secrets the build and tests still run; only the deploy step is skipp
 
 If the weakest training iPad stutters or does not start offline, we switch to the TypeScript plan.
 
+## Architecture contract
+
+Start from the repository root with `flutter pub get` and `flutter run -d chrome`.
+The app selects the role and constructs its dependencies through RoleDependencies.
+Screens own their view models and dispose them when leaving the role.
+InstructorSessionViewModel coordinates rooms, direct QR attempts and reconnects.
+DevicePairingViewModel provides the two displays with pairing and recovery actions.
+NetworkEngine owns the role slots. Replacing a transport retains the endpoint.
+Explicit disconnection releases the slot and its endpoint.
+
+Direct dependencies between features are limited to the following.
+
+| Feature | Allowed feature imports |
+| --- | --- |
+| Monitor | Instructor, pairing |
+| Instructor | Pairing, ventilator |
+| Ventilator | Pairing |
+| Pairing | None |
+| Settings | None |
+
+Features cannot depend on app. Shared UI and platform adapters cannot import
+features or app. Engine uses pure Dart and the public network protocol. State
+may also use engine and Flutter foundation. Import network code through public
+entry points only. Keep the network package independent of the application.
+
+Run these checks from the workspace root. The architecture suite is included in
+the root tests and can be run separately with `flutter test test/architecture_test.dart`.
+When adding a feature, update the table and the tested allowlist together.
+
+```sh
+flutter analyze
+flutter test
+(cd packages/resqsim_network && flutter test)
+node test/web/qr_test.cjs
+node test/web/qr_camera_test.cjs
+```
+
+
 ## Project layout
 
 ```

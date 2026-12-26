@@ -1,6 +1,6 @@
 # ResQSim roadmap
 
-Updated 2026-12-21. The next milestone is **4.6 Architecture Foundation**.
+Updated 2026-12-26. The current milestone is **4.6 Architecture Foundation**.
 Finish the workspace migration and role boundaries before introducing the
 simulation core. Keep instructor control, responsive displays and reliable
 iPad pairing ahead of physiology work.
@@ -53,17 +53,22 @@ justifies the boundary.
 | 4.6.3 | Share DevicePairingViewModel between monitor and ventilator | Merged in #49 |
 | 4.6.4 | Group instructor, monitor, ventilator, pairing and settings by feature. Keep shared controls and themes separate | Merged in #49 |
 | 4.6.5 | Construct dependencies at the app boundary. Inject transport factories, clocks and random sources where needed | Merged in #49 |
-| 4.6.6 | Move remaining session and connection decisions out of widgets into testable view models | Implemented in branch |
-| 4.6.7 | Extend existing import tests to enforce feature boundaries and detect cycles | Started |
-| 4.6.8 | Document module ownership, allowed imports, startup and test commands | Started |
+| 4.6.6 | Move remaining session and connection decisions out of widgets into testable view models | Merged in #50 |
+| 4.6.7 | Extend existing import tests to enforce feature boundaries and detect cycles | Implemented locally, pending merge |
+| 4.6.8 | Document module ownership, allowed imports, startup and test commands | Implemented locally, pending merge |
 
 PR #49 merged 4.6.1–4.6.5 into main. RoleDependencies constructs role-specific
 sessions and supplies the tap clock. Screens dispose their view models.
 In 4.6.6, InstructorSessionViewModel coordinates rooms, pairing, QR attempts
 and reconnects. DevicePairingViewModel shares connection status and recovery
 actions across both displays. Widgets retain presentation and localization.
-Next: finish boundary checks in 4.6.7, then document ownership in 4.6.8.
-Keep the existing UI and wire protocol compatible.
+PR #51 fixed waveform recovery, T-wave continuity, pressure ordering and
+lung state retention on re-pairing. A separate local fix stops the capnogram
+immediately at zero RR and starts a fresh breath on recovery.
+
+Review the [module boundaries and verification commands](README.md#architecture-contract).
+After the apnoea fix and 4.6.7–4.6.8 land, proceed to 4.7. Keep the physical
+device checks above open until verified on hardware.
 
 ## 4.7 · Simulation core
 
