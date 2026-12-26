@@ -65,6 +65,27 @@ void main() {
       expect(breaths(g, 60), closeTo(12, 1));
     });
 
+    for (final rr in [1.0, 12.0]) {
+      test('apnoea interrupts RR $rr immediately and recovery starts a fresh breath', () {
+        final g = CapnoGenerator(respRate: rr);
+        var last = 0.0;
+        g.generate(g.sampleRate, (v) => last = v);
+        expect(last, greaterThan(0));
+
+        g.respRate = 0;
+        var peak = 0.0;
+        g.generate(g.sampleRate, (v) => peak = math.max(peak, v));
+        expect(peak, 0);
+
+        g.respRate = 16;
+        final samples = <double>[];
+        g.generate(g.sampleRate * 4, samples.add);
+        final expected = <double>[];
+        CapnoGenerator(respRate: 16).generate(samples.length, expected.add);
+        expect(samples, expected);
+      });
+    }
+
     test('a rate climbing from 0 is followed by the breaths', () {
       // 0 to 16 in [seconds], updated on every display frame.
       for (final seconds in [5, 30, 120]) {
