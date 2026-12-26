@@ -77,8 +77,13 @@ Keep physical checks open until verified on hardware.
   Each accepted action returns a local event with generation, sequence and
   simulation time. New sessions reject commands tagged with an old generation.
   PatientController adapts the existing panel and supplies elapsed time.
-- 4.7.2: expose immutable state and versioned snapshots for synchronization.
-  Keep time injectable and verify equivalent commands across frame rates.
+- 4.7.2 (implemented locally): immutable monitor state, injectable simulation
+  clock and in-memory v1 snapshots. Restore patient trajectories and advance
+  to instructor time only within the same generation and command sequence.
+  Tested at 30, 60 and 120 fps. Ventilator snapshots include instructor lung
+  settings and manual alarms. Applying those controls belongs to 4.7.3.
+  Logs, undo history and bedside settings stay local. Snapshot transport
+  and automatic recovery are deferred to 4.8. No wire format change.
 - 4.7.3: verify instructor control of lung parameters and manual alarms across
   pause, reset and reconnect. Preserve independent bedside ventilator settings.
 - 4.7.4: run practical checks in single-device and three-device configurations.

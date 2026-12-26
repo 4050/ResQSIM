@@ -37,6 +37,19 @@ void main() {
     patient.dispose();
   });
 
+  test('checkpoint freezes instructor lung and alarm controls independently of the bedside', () {
+    link.setLung(LungParam.compliance, 25);
+    link.toggleFault(VentFault.kink);
+    link.toggleAlarm(VentAlarm.highPressure);
+    final saved = link.snapshot();
+    link.clearAlarms();
+    link.setLung(LungParam.compliance, 40);
+    expect(saved.lung!.compliance, 25);
+    expect(saved.lung!.fault, VentFault.kink);
+    expect(saved.manualAlarms, {VentAlarm.highPressure});
+    expect(() => saved.manualAlarms.clear(), throwsUnsupportedError);
+  });
+
   test('Remote alarms are independent, acknowledged and reset without changing measurements', () async {
     await _flush();
     final baseline = vent.lung;

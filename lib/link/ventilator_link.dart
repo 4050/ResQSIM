@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:resqsim_network/resqsim_network.dart';
 
 import '../engine/link_protocol.dart';
+import '../engine/simulation_session.dart';
 import '../engine/vent_alarms.dart';
 import '../engine/ventilator.dart';
 import '../state/patient_controller.dart';
@@ -55,6 +56,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
 
   /// The lung the ventilator simulates.
   Lung get lung => _lung;
+
+  SimulationSnapshot snapshot() => controller.snapshot(lung: _lung, manualAlarms: _manual);
 
   /// Last report from the ventilator, null until the first one.
   VentStatusMessage? get status => _status;

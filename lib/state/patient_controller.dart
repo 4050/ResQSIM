@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import '../engine/patient.dart';
 import '../engine/simulation_session.dart';
+import '../engine/vent_alarms.dart';
+import '../engine/ventilator.dart';
 import 'patient_source.dart';
 
 /// Wraps the engine's [Patient] for the UI: notifies listeners after every
@@ -13,6 +15,10 @@ class PatientController extends ChangeNotifier implements PatientSource {
     : _core = SimulationSession(patient: patient);
 
   final SimulationSession _core;
+  SimulationState get state => _core.state;
+  SimulationSnapshot snapshot({Lung? lung, Set<VentAlarm> manualAlarms = const {}}) =>
+      _core.snapshot(lung: lung, manualAlarms: manualAlarms);
+
   Patient get patient => _core.patient;
   final Duration refreshInterval;
   Duration _sinceNotify = Duration.zero;

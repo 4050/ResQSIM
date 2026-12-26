@@ -80,15 +80,16 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
 
   void _sendState() {
     if (!_transport.isConnected || _versionMismatch) return;
-    delivery.sent(controller.session, _seq);
+    final state = controller.state;
+    delivery.sent(state.session, _seq);
     _transport.send(
       StateMessage(
         seq: _seq++,
-        vitals: controller.vitals,
-        paused: controller.paused,
-        elapsed: controller.elapsed,
-        session: controller.session,
-        faults: controller.faults,
+        vitals: state.vitals,
+        paused: state.paused,
+        elapsed: state.elapsed,
+        session: state.session,
+        faults: state.faults,
       ).encode(),
     );
   }

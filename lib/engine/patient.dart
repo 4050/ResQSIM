@@ -54,6 +54,8 @@ class VitalSigns {
 
   final Map<Vital, double> _values;
 
+  VitalSigns frozenCopy() => VitalSigns(Map.unmodifiable(_values));
+
   double operator [](Vital v) => _values[v]!;
 
   VitalSigns copyWith(Vital v, double value) => VitalSigns({..._values, v: value});
@@ -69,8 +71,8 @@ class VitalSigns {
 }
 
 /// A linear move of one vital sign from [from] to [to].
-class _Transition {
-  _Transition(this.from, this.to, this.start, this.duration);
+final class VitalTransition {
+  const VitalTransition(this.from, this.to, this.start, this.duration);
 
   final double from;
   final double to;
@@ -88,26 +90,73 @@ class _Transition {
   bool isDoneAt(Duration now) => now - start >= duration;
 }
 
+/// Driven by simulation deltas, never by the device wall clock.
+final class SimulationClock {
+  Duration _elapsed = Duration.zero;
+  bool _paused = false;
+  bool _bound = false;
+  void _bind() {
+    if (_bound) throw StateError('A simulation clock belongs to one patient');
+    _bound = true;
+  }
+
+  bool _advance(Duration dt) {
+    if (_paused || dt <= Duration.zero) return false;
+    _elapsed += dt;
+    return true;
+  }
+
+  Duration get elapsed => _elapsed;
+  bool get paused => _paused;
+}
+
+/// Preserve raw trajectories rather than the displayed pressure pair, which
+/// may temporarily be clipped while the two pressures move at different rates.
+final class PatientFrame {
+  PatientFrame._(Patient patient)
+    : elapsed = patient.elapsed,
+      paused = patient.paused,
+      base = patient._base.frozenCopy(),
+      transitions = Map.unmodifiable(patient._transitions);
+
+  final Duration elapsed;
+  final bool paused;
+  final VitalSigns base;
+  final Map<Vital, VitalTransition> transitions;
+
+  Patient restore() {
+    final patient = Patient(initial: base);
+    patient._clock._elapsed = elapsed;
+    patient._clock._paused = paused;
+    patient._transitions.addAll(transitions);
+    return patient;
+  }
+}
+
 /// The simulated patient: current vital signs, transitions, pause and the
 /// session log.
 ///
 /// Time only moves through [advance], so the model is deterministic and the
 /// UI decides how often to call it (once per frame).
 class Patient {
-  Patient({VitalSigns? initial}) : _base = initial ?? VitalSigns.initial();
+  Patient({VitalSigns? initial, SimulationClock? clock})
+    : _base = initial ?? VitalSigns.initial(),
+      _clock = clock ?? SimulationClock() {
+    _clock._bind();
+  }
 
+  final SimulationClock _clock;
   VitalSigns _base;
-  final Map<Vital, _Transition> _transitions = {};
-  Duration _elapsed = Duration.zero;
-  bool _paused = false;
+  final Map<Vital, VitalTransition> _transitions = {};
+  PatientFrame captureFrame() => PatientFrame._(this);
 
   /// Everything that happened in this session, in time order.
   final SessionLog log = SessionLog();
 
   /// Session time. It does not move while paused.
-  Duration get elapsed => _elapsed;
+  Duration get elapsed => _clock.elapsed;
 
-  bool get paused => _paused;
+  bool get paused => _clock.paused;
 
   VitalSigns? _snapshot;
 
@@ -120,7 +169,7 @@ class Patient {
   VitalSigns _currentVitals() {
     final values = {
       ..._base._values,
-      for (final entry in _transitions.entries) entry.key: entry.value.valueAt(_elapsed),
+      for (final entry in _transitions.entries) entry.key: entry.value.valueAt(elapsed),
     };
     // Targets are kept in order by [setTarget], but the pair can cross on the
     // way when the two pressures move at different speeds.
@@ -139,7 +188,7 @@ class Patient {
   ({double fraction, Duration remaining})? progressOf(Vital vital) {
     final tr = _transitions[vital];
     if (tr == null) return null;
-    final elapsed = _elapsed - tr.start;
+    final elapsed = this.elapsed - tr.start;
     return (fraction: elapsed.inMicroseconds / tr.duration.inMicroseconds, remaining: tr.duration - elapsed);
   }
 
@@ -157,16 +206,16 @@ class Patient {
     if (vital == Vital.systolic && target < targetOf(Vital.diastolic)) {
       target = targetOf(Vital.diastolic);
     }
-    final from = _transitions[vital]?.valueAt(_elapsed) ?? _base[vital];
+    final from = _transitions[vital]?.valueAt(elapsed) ?? _base[vital];
     _snapshot = null;
     _base = _base.copyWith(vital, from);
     if (over <= Duration.zero) {
       _transitions.remove(vital);
       _base = _base.copyWith(vital, target);
     } else {
-      _transitions[vital] = _Transition(from, target, _elapsed, over);
+      _transitions[vital] = VitalTransition(from, target, elapsed, over);
     }
-    log.add(LogEntry.vitalChange(_elapsed, vital, target, over));
+    log.add(LogEntry.vitalChange(elapsed, vital, target, over));
   }
 
   /// Restore the previous trajectory at the current simulation time.
@@ -179,7 +228,7 @@ class Patient {
       _base = base;
       _transitions.clear();
       for (final entry in transitions.entries) {
-        if (entry.value.isDoneAt(_elapsed)) {
+        if (entry.value.isDoneAt(elapsed)) {
           _base = _base.copyWith(entry.key, entry.value.to);
         } else {
           _transitions[entry.key] = entry.value;
@@ -190,13 +239,12 @@ class Patient {
 
   /// Moves the clock forward by [dt]. Does nothing while paused.
   void advance(Duration dt) {
-    if (_paused || dt <= Duration.zero) return;
-    _elapsed += dt;
+    if (!_clock._advance(dt)) return;
     if (_transitions.isEmpty) return;
     _snapshot = null;
     final done = [
       for (final e in _transitions.entries)
-        if (e.value.isDoneAt(_elapsed)) e.key,
+        if (e.value.isDoneAt(elapsed)) e.key,
     ];
     for (final vital in done) {
       _base = _base.copyWith(vital, _transitions.remove(vital)!.to);
@@ -204,15 +252,15 @@ class Patient {
   }
 
   void pause() {
-    if (_paused) return;
-    _paused = true;
-    log.add(LogEntry.paused(_elapsed));
+    if (_clock._paused) return;
+    _clock._paused = true;
+    log.add(LogEntry.paused(elapsed));
   }
 
   void resume() {
-    if (!_paused) return;
-    _paused = false;
-    log.add(LogEntry.resumed(_elapsed));
+    if (!_clock._paused) return;
+    _clock._paused = false;
+    log.add(LogEntry.resumed(elapsed));
   }
 
   /// Adds an instructor note stamped with [at], the session time when the
@@ -220,7 +268,7 @@ class Patient {
   void addNote(String text, {Duration? at}) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    log.add(LogEntry.note(at ?? _elapsed, trimmed));
+    log.add(LogEntry.note(at ?? elapsed, trimmed));
   }
 
   /// Starts a new session: initial vitals, clock at zero, empty log.
@@ -228,8 +276,8 @@ class Patient {
     _snapshot = null;
     _base = initial ?? VitalSigns.initial();
     _transitions.clear();
-    _elapsed = Duration.zero;
-    _paused = false;
+    _clock._elapsed = Duration.zero;
+    _clock._paused = false;
     log.clear();
   }
 }
