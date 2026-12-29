@@ -105,7 +105,12 @@ Keep physical checks open until verified on hardware.
   across transport replacement. A new patient keeps the ID, as does a restored
   snapshot. Loopback tests cover crossed stations, delayed updates and explicit
   re-pairing. Legacy instructors without IDs cannot provide station isolation.
-- 4.8.3: synchronize snapshots, command sequence and simulation time on reconnect.
+- 4.8.3 (implemented in branch): send the latest role-specific state, instructor
+  command revision and session time on reconnect. Reject older revisions and
+  clock rollback. The instructor retains ownership of all ongoing transitions.
+  The ventilator panel uses instructor time while breathing, alarms and drafts
+  stay local. Legacy peers may omit revision and ventilator time. Hardware
+  verification is pending.
 - 4.8.4: expose route, receipt delay and stale data to the instructor.
 - 4.8.5: verify recovery after sleep and Wi-Fi loss on adjacent physical stations.
 

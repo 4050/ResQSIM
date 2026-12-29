@@ -129,6 +129,7 @@ class SimulationSession {
   int _id;
   int get id => _id;
   int _sequence;
+  int get revision => _sequence;
   Set<SignalFault> _faults;
   Set<SignalFault> get faults => _faults;
   void Function()? _undo;

@@ -22,6 +22,9 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
   final VentilatorController controller;
   final Duration reportEvery;
   final _station = StationBinding();
+  final _cursor = SnapshotCursor();
+  Duration? get sessionElapsed => _cursor.elapsed;
+  int? get appliedRevision => _cursor.revision;
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
   late final Timer _timer;
@@ -127,7 +130,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
         if (!_station.accept(msg.station, _transport)) return;
         final first = _lastSeq < 0;
         final previous = _session;
-        if ((!first || _station.id != null) && previous != null && msg.session < previous) return;
+        if (!_cursor.accept(msg.session, msg.revision, msg.elapsed, sameStation: !first || _station.id != null)) return;
         _lastSeq = msg.seq;
         // Controller listeners can synchronously send a report during reset.
         _session = msg.session;

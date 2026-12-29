@@ -15,6 +15,7 @@ class LungPanel extends StatelessWidget {
     this.onChangeRole,
     this.link,
     this.linked = false,
+    this.sessionElapsed,
   });
 
   final VentilatorController controller;
@@ -25,6 +26,7 @@ class LungPanel extends StatelessWidget {
   /// The instructor tablet sets the lung, pause and new session; the local
   /// controls are hidden.
   final bool linked;
+  final Duration? sessionElapsed;
   final VoidCallback? onClose;
   final VoidCallback? onChangeRole;
 
@@ -51,7 +53,7 @@ class LungPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  formatClock(c.elapsed),
+                  formatClock(sessionElapsed ?? c.elapsed),
                   key: const Key('vent.clock'),
                   style: TextStyle(fontSize: 20, color: c.paused ? simColor : dimColor),
                 ),

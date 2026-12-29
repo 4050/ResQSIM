@@ -19,6 +19,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   VentilatorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_onController);
+    _revision = controller.revision;
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
@@ -38,6 +39,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   late Lung _lung;
   late bool _paused;
   late int _session;
+  late int _revision;
   bool _seen = false;
   bool _versionMismatch = false;
   VentStatusMessage? _status;
@@ -85,12 +87,14 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   }
 
   void _onController() {
-    if (controller.paused == _paused &&
+    if (controller.revision == _revision &&
+        controller.paused == _paused &&
         controller.session == _session &&
         controller.lung == _lung &&
         identical(controller.manualAlarms, _manual)) {
       return;
     }
+    _revision = controller.revision;
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
@@ -142,6 +146,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _transport.send(
       LungMessage(
         station: controller.stationId,
+        revision: _revision,
+        elapsed: controller.elapsed,
         manual: _manual,
         seq: _seq++,
         lung: _lung,

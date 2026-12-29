@@ -449,7 +449,14 @@ void main() {
     expect(received.whereType<VentStatusMessage>(), isNotEmpty);
 
     rig.peerEnd.send(
-      const LungMessage(seq: 1, lung: Lung(compliance: 20, resistance: 25), paused: true, session: 0).encode(),
+      const LungMessage(
+        seq: 1,
+        revision: 4,
+        elapsed: Duration(seconds: 95),
+        lung: Lung(compliance: 20, resistance: 25),
+        paused: true,
+        session: 0,
+      ).encode(),
     );
     await tester.pump(_frame);
     await tester.pump(_frame);
@@ -457,6 +464,7 @@ void main() {
 
     await _openPanel(tester);
     expect(find.byKey(const Key('controlledByInstructor')), findsOneWidget);
+    expect(_text(tester, 'vent.clock'), '01:35');
     expect(_text(tester, 'lung.fromInstructor'), strings.lungFromInstructor(20, 25, '0.50'));
     expect(find.byKey(const Key('vent.pause')), findsNothing, reason: 'the instructor pauses');
     expect(find.byKey(const Key('lung.plus.compliance')), findsNothing);
