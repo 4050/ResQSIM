@@ -111,7 +111,7 @@ Keep physical checks open until verified on hardware.
   The ventilator panel uses instructor time while breathing, alarms and drafts
   stay local. Legacy peers may omit revision and ventilator time. Hardware
   verification is pending.
-- 4.8.4: expose route, receipt delay and stale data to the instructor.
+- 4.8.4 (implemented locally): show route and ACK latency. Warn after 3 s without a receipt, including the first. Hide stale ventilator readings after 3 s until a fresh report arrives.
 - 4.8.5: verify recovery after sleep and Wi-Fi loss on adjacent physical stations.
 
 ## 4.9 · Waveform engine

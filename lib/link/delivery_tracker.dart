@@ -29,8 +29,8 @@ class DeliveryTracker extends ChangeNotifier {
     }
     _pending[seq] = _clock.elapsed;
     if (_pending.length > 64) _pending.remove(_pending.keys.first);
-    // Legacy peers do not support receipts. Keep their existing route badge.
-    if (_confirmed != null) _arm();
+    // No first receipt means delivery is unverified, including on legacy peers.
+    _arm();
   }
 
   void _arm() {
@@ -62,11 +62,10 @@ class DeliveryTracker extends ChangeNotifier {
     _session = null;
     _pending.clear();
     _confirmed = null;
+    final changed = _stalled || _roundTrip != null;
     _stalled = false;
-    if (_roundTrip != null) {
-      _roundTrip = null;
-      notifyListeners();
-    }
+    _roundTrip = null;
+    if (changed) notifyListeners();
   }
 
   @override

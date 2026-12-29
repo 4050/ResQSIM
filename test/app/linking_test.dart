@@ -413,6 +413,22 @@ void main() {
     await tester.pump(_frame);
     expect(received.whereType<LungMessage>().last.lung.compliance, Lung.initial().compliance + 1);
 
+    await tester.pump(const Duration(seconds: 2));
+    final latest = received.whereType<LungMessage>().last;
+    rig.peerEnd.send(AppliedMessage(LinkRole.ventilator, latest.session, latest.seq).encode());
+    void report(int seq) =>
+        rig.peerEnd.send(VentStatusMessage(seq: seq, manual: const {}, settings: VentSettings.initial()).encode());
+    report(1); // A duplicate and a receipt cannot refresh readings.
+    await tester.pump(_frame);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(_frame);
+    expect(_text(tester, 'vent.settings'), strings.ventStale);
+    expect(find.byKey(const Key('vent.readings')), findsNothing);
+    report(2);
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('vent.readings')), findsOneWidget);
+
     rig.myEnd.setLinkUp(false);
     await tester.pump(_frame);
     await tester.tap(find.byKey(const Key('nav.devices')));

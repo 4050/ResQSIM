@@ -146,29 +146,19 @@ class _InstructorHomeState extends State<InstructorHome> {
     }
     final keeper = _keepers[role];
     return ListenableBuilder(
-      listenable: Listenable.merge([link, ?keeper]),
+      listenable: Listenable.merge([link, link.delivery, ?keeper]),
       builder: (_, _) {
         final status = _network.status(role);
         if (status == DeviceLinkStatus.mismatch) return row(strings.versionMismatch, simColor);
         if (status == DeviceLinkStatus.connected) {
-          final transport = link.transport;
-          if (transport is RouteDiagnostics) {
-            final diagnostics = transport as RouteDiagnostics;
-            return StreamBuilder<String>(
-              key: ObjectKey(transport),
-              stream: diagnostics.routeChanges,
-              initialData: diagnostics.route,
-              builder: (_, snapshot) {
-                final path = snapshot.data ?? '';
-                return row(
-                  path.isEmpty ? strings.linkConnected : '${strings.linkConnected} · $path',
-                  path.startsWith('TURN') ? accentColor : ecgColor,
-                  canConnect: false,
-                );
-              },
+          return _withRoute(link, (route) {
+            final details = _deliveryDetails(link, route);
+            return row(
+              details.isEmpty ? strings.linkConnected : '${strings.linkConnected} · $details',
+              _warning(link) ? simColor : ecgColor,
+              canConnect: false,
             );
-          }
-          return row(strings.linkConnected, ecgColor, canConnect: false);
+          });
         }
         if (status == DeviceLinkStatus.connecting) return row(strings.pairingConnecting, simColor);
         if (keeper == null) return row(strings.linkLost, const Color(0xFFFF6262));
@@ -298,6 +288,8 @@ class _InstructorHomeState extends State<InstructorHome> {
                 return Text(
                   !vent.deviceConnected
                       ? strings.linkLost
+                      : vent.reportStale
+                      ? strings.ventStale
                       : st == null
                       ? strings.ventWaiting
                       : st.standby
@@ -365,6 +357,33 @@ class _InstructorHomeState extends State<InstructorHome> {
   }
 }
 
+bool _warning(DeviceLink link) => link.delivery.stalled || (link is VentilatorLink && link.reportStale);
+
+String _deliveryDetails(DeviceLink link, String route) {
+  final delivery = link.delivery;
+  final elapsed = delivery.roundTrip;
+  return [
+    if (route.isNotEmpty) route,
+    if (delivery.stalled)
+      elapsed == null ? strings.ackMissing : strings.ackDelayed
+    else if (elapsed != null)
+      strings.ackLatency(elapsed.inMilliseconds),
+    if (link is VentilatorLink && link.reportStale) strings.ventStale,
+  ].join(' · ');
+}
+
+Widget _withRoute(DeviceLink link, Widget Function(String) builder) {
+  final transport = link.transport;
+  if (transport is! RouteDiagnostics) return builder('');
+  final diagnostics = transport as RouteDiagnostics;
+  return StreamBuilder<String>(
+    key: ObjectKey(transport),
+    stream: diagnostics.routeChanges,
+    initialData: diagnostics.route,
+    builder: (_, snapshot) => builder(snapshot.data ?? ''),
+  );
+}
+
 class _RouteBadge extends StatelessWidget {
   const _RouteBadge({required this.link, required this.retrying, required this.label});
   final DeviceLink? link;
@@ -373,11 +392,10 @@ class _RouteBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final device = link;
-    final transport = device?.transport;
     Widget badge(String path) {
       final color = device == null
           ? dimColor
-          : device.versionMismatch || device.delivery.stalled
+          : device.versionMismatch || _warning(device)
           ? simColor
           : device.deviceConnected
           ? (path.startsWith('TURN') ? accentColor : ecgColor)
@@ -399,22 +417,10 @@ class _RouteBadge extends StatelessWidget {
     }
 
     if (device == null || !device.deviceConnected || device.versionMismatch) return badge('');
-    Widget measured(String route) => ListenableBuilder(
-      listenable: device.delivery,
-      builder: (_, _) {
-        final elapsed = device.delivery.roundTrip;
-        if (elapsed == null) return badge(route);
-        final timing = device.delivery.stalled ? strings.ackDelayed : strings.ackLatency(elapsed.inMilliseconds);
-        return badge(route.isEmpty ? timing : '$route · $timing');
-      },
-    );
-    if (transport is! RouteDiagnostics) return measured('');
-    final diagnostics = transport as RouteDiagnostics;
-    return StreamBuilder<String>(
-      key: ObjectKey(transport),
-      stream: diagnostics.routeChanges,
-      initialData: diagnostics.route,
-      builder: (_, snapshot) => measured(snapshot.data ?? ''),
+    return _withRoute(
+      device,
+      (route) =>
+          ListenableBuilder(listenable: device.delivery, builder: (_, _) => badge(_deliveryDetails(device, route))),
     );
   }
 }

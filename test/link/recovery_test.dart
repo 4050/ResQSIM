@@ -132,6 +132,17 @@ void main() {
     expect(link.status?.session, 1);
   });
 
+  testWidgets('first missing receipt warns until a matching receipt arrives', (tester) async {
+    final tracker = DeliveryTracker(LinkRole.monitor);
+    addTearDown(tracker.dispose);
+    tracker.sent(1, 4);
+    await tester.pump(const Duration(seconds: 3));
+    tracker.accept(const AppliedMessage(LinkRole.monitor, 0, 4));
+    expect(tracker.stalled, isTrue);
+    tracker.accept(const AppliedMessage(LinkRole.monitor, 1, 4));
+    expect(tracker.stalled, isFalse);
+  });
+
   testWidgets('newer sends do not postpone the missing receipt warning', (tester) async {
     final tracker = DeliveryTracker(LinkRole.monitor);
     tracker.sent(1, 0);
