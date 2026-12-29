@@ -97,11 +97,11 @@ Keep physical checks open until verified on hardware.
 
 ## 4.8 · Network recovery and synchronization
 
-- 4.8.1 (implemented in branch): reject duplicate and stale updates within
+- 4.8.1 (implemented): reject duplicate and stale updates within
   one transport. Reject clock rollback within a generation. Tag ventilator
   reports with the session and clear stale reports on reset. Legacy reports
   remain supported until the first tagged report on each transport.
-- 4.8.2 (implemented in branch): displays retain the instructor station ID
+- 4.8.2 (implemented): displays retain the instructor station ID
   across transport replacement. A new patient keeps the ID, as does a restored
   snapshot. Loopback tests cover crossed stations, delayed updates and explicit
   re-pairing. Legacy instructors without IDs cannot provide station isolation.
