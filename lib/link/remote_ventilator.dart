@@ -21,6 +21,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
 
   final VentilatorController controller;
   final Duration reportEvery;
+  final _station = StationBinding();
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
   late final Timer _timer;
@@ -56,30 +57,49 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
       s.cancel();
     }
     _transport = transport;
+    _station.attach();
     _lastSeq = -1;
+    _lastReported = null;
     _versionMismatch = false;
     _listen();
     notifyListeners();
   }
 
   void _sayHello() {
-    _transport.send(const HelloMessage(role: LinkRole.ventilator).encode());
+    _transport.send(HelloMessage(station: _station.id, role: LinkRole.ventilator).encode());
     _report();
   }
 
   /// Settings changes go out at once; measurements with the next report.
   void _onController() {
-    final key = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
+    final key = (
+      _reportSession,
+      controller.active,
+      controller.measurements,
+      controller.standby,
+      controller.alarms.manual,
+    );
     if (key == _lastReported) return;
     _report();
   }
 
+  // The greeting cannot claim a session from the previous connection.
+  int? get _reportSession => _lastSeq < 0 ? null : _session;
+
   void _report() {
-    if (!_transport.isConnected) return;
-    _lastReported = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
+    if (!_transport.isConnected || (_station.id != null && _lastSeq < 0)) return;
+    _lastReported = (
+      _reportSession,
+      controller.active,
+      controller.measurements,
+      controller.standby,
+      controller.alarms.manual,
+    );
     _transport.send(
       VentStatusMessage(
+        station: _station.id,
         seq: _seq++,
+        session: _reportSession,
         manual: controller.alarms.manual,
         standby: controller.standby,
         settings: controller.active,
@@ -99,18 +119,26 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
     switch (msg) {
       case HelloMessage(:final isCompatible, :final role):
         _versionMismatch = !isCompatible || role != LinkRole.instructor;
+        if (!_versionMismatch && !_station.accept(msg.station, _transport)) return;
         notifyListeners();
       case LungMessage():
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
+        if (!_station.accept(msg.station, _transport)) return;
+        final first = _lastSeq < 0;
+        final previous = _session;
+        if ((!first || _station.id != null) && previous != null && msg.session < previous) return;
         _lastSeq = msg.seq;
+        // Controller listeners can synchronously send a report during reset.
+        _session = msg.session;
         controller.applyInstructorState(
           lung: msg.lung,
           manual: msg.manual,
           paused: msg.paused,
-          newSession: _session != null && msg.session != _session,
+          newSession: previous != null && msg.session != previous,
         );
-        _session = msg.session;
+        // A first snapshot matching the defaults does not notify listeners.
+        if (first || previous != _session) _onController();
         _transport.send(AppliedMessage(LinkRole.ventilator, msg.session, msg.seq).encode());
         notifyListeners();
       default:

@@ -15,6 +15,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
     _listen();
   }
 
+  final _station = StationBinding();
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
 
@@ -41,6 +42,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
       s.cancel();
     }
     _transport = transport;
+    _station.attach();
     _lastSeq = -1;
     _versionMismatch = false;
     _listen();
@@ -78,7 +80,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
   @override
   void advance(Duration dt) {}
 
-  void _sayHello() => transport.send(const HelloMessage(role: LinkRole.monitor).encode());
+  void _sayHello() => transport.send(HelloMessage(station: _station.id, role: LinkRole.monitor).encode());
 
   void _onMessage(String text) {
     final LinkMessage msg;
@@ -91,10 +93,15 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
     switch (msg) {
       case HelloMessage(:final isCompatible, :final role):
         _versionMismatch = !isCompatible || role != LinkRole.instructor;
+        if (!_versionMismatch && !_station.accept(msg.station, _transport)) return;
         notifyListeners();
       case StateMessage():
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
+        if (!_station.accept(msg.station, _transport)) return;
+        // A reset may rewind time, but only in a newer generation.
+        final sameStation = hasState || _station.id != null;
+        if (sameStation && (msg.session < session || (msg.session == session && msg.elapsed < _elapsed))) return;
         _lastSeq = msg.seq;
         _vitals = msg.vitals;
         _paused = msg.paused;

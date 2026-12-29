@@ -45,6 +45,17 @@ flutter test --platform chrome --dart-define=E2E_RELAY='ws://127.0.0.1:9000/peer
 
 Protocol: `lib/engine/link_protocol.dart` (versioned JSON `hello`/`state`/`lung`/`vent` messages; `lib/link/instructor_link.dart` + `remote_patient.dart` for the monitor, `ventilator_link.dart` + `remote_ventilator.dart` for the ventilator); transport, pairing and reconnection in [resqsim_network](packages/resqsim_network/README.md).
 
+### Changing instructor stations
+
+A paired display remembers its instructor across connection loss. To switch
+instructors, disconnect the display explicitly and pair again. Starting a new
+patient keeps the station identity. Restarting the instructor app without a
+restored snapshot creates a new station and requires fresh pairing.
+
+Use the updated app on every tablet. The station ID prevents accidental
+cross-pairing during recovery. It does not authenticate peers. Older versions
+without a station ID cannot guarantee this behavior.
+
 ### QR pairing
 
 - **Room QR** — select **Open room → Show QR**. On a monitor or ventilator, use **Connect to instructor → Scan QR**. The original six-digit entry remains available. A system camera can also open the link. Choose the device role and confirm the prefilled code. The room code is in the URL fragment and is removed on startup.

@@ -1,6 +1,7 @@
 # ResQSim roadmap
 
-Updated 2026-12-26. Current development: **4.7 Manual simulation core**.
+Updated 2026-12-30. Current development: **4.8 Network recovery**.
+Manual training checks in 4.7.4 remain open.
 The instructor owns every patient target. Time can advance waveforms and
 instructor-requested transitions, but cannot select a new patient target.
 Keep local ventilator operation available to trainees. Prioritize usable
@@ -13,7 +14,7 @@ controls, reliable device links and practical training tests over automation.
 | 4.5 | Network engine | Merged in [#48](https://github.com/4050/ResQSIM/pull/48) | Physical iPad verification remains open |
 | 4.6 | Architecture foundation | Implemented | All three roles use explicit dependencies and tested boundaries |
 | 4.7 | Manual simulation core | In progress | A command sequence produces reproducible state on pause, resume and reset |
-| 4.8 | Network recovery | Planned | A returning display synchronizes only with its own station |
+| 4.8 | Network recovery | In progress | A returning display synchronizes only with its own station |
 | 4.9 | Waveform engine | Planned | Identical inputs preserve timing and extrema across display refresh rates |
 | 5.0 | Scenarios | Deferred until practical sign-off | An instructor can run, override and restore an offline scenario |
 | 5.1 | Debriefing | Planned | Replay and export match the recorded timeline |
@@ -96,11 +97,17 @@ Keep physical checks open until verified on hardware.
 
 ## 4.8 · Network recovery and synchronization
 
-Build on existing protocol versions, acknowledgements and recovery logic.
-Track applied commands, reject duplicates and stale sessions, restore a
-snapshot after reconnect and synchronize simulation time. Expose delivery
-delay, connection route and stale data to the instructor. Repeat the physical
-iPad checks above with two adjacent stations and after screen lock.
+- 4.8.1 (implemented): reject duplicate and stale updates within
+  one transport. Reject clock rollback within a generation. Tag ventilator
+  reports with the session and clear stale reports on reset. Legacy reports
+  remain supported until the first tagged report on each transport.
+- 4.8.2 (implemented): displays retain the instructor station ID
+  across transport replacement. A new patient keeps the ID, as does a restored
+  snapshot. Loopback tests cover crossed stations, delayed updates and explicit
+  re-pairing. Legacy instructors without IDs cannot provide station isolation.
+- 4.8.3: synchronize snapshots, command sequence and simulation time on reconnect.
+- 4.8.4: expose route, receipt delay and stale data to the instructor.
+- 4.8.5: verify recovery after sleep and Wi-Fi loss on adjacent physical stations.
 
 ## 4.9 · Waveform engine
 

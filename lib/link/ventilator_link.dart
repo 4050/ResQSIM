@@ -42,6 +42,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   bool _versionMismatch = false;
   VentStatusMessage? _status;
   int _lastStatusSeq = -1;
+  bool _taggedReports = false;
 
   @override
   LinkTransport get transport => _transport;
@@ -93,6 +94,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
+    if (_session != controller.session) _status = null;
     _session = controller.session;
     _send();
     notifyListeners();
@@ -124,12 +126,13 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _seen = false;
     _status = null;
     _lastStatusSeq = -1;
+    _taggedReports = false;
     _listen();
     notifyListeners();
   }
 
   void _greet() {
-    _transport.send(const HelloMessage(role: LinkRole.instructor).encode());
+    _transport.send(HelloMessage(role: LinkRole.instructor, station: controller.stationId).encode());
     _send();
   }
 
@@ -137,7 +140,14 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     if (!_transport.isConnected || _versionMismatch) return;
     delivery.sent(controller.session, _seq);
     _transport.send(
-      LungMessage(manual: _manual, seq: _seq++, lung: _lung, paused: _paused, session: _session).encode(),
+      LungMessage(
+        station: controller.stationId,
+        manual: _manual,
+        seq: _seq++,
+        lung: _lung,
+        paused: _paused,
+        session: _session,
+      ).encode(),
     );
   }
 
@@ -145,6 +155,10 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     final LinkMessage msg;
     try {
       msg = LinkMessage.decode(text);
+      if (msg is HelloMessage && msg.station != null && msg.station != controller.stationId) {
+        unawaited(_transport.close());
+        return;
+      }
       if (msg is AppliedMessage) {
         if (_transport.isConnected && !_versionMismatch) delivery.accept(msg);
         return;
@@ -160,6 +174,14 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
         notifyListeners();
         _send();
       case VentStatusMessage(:final seq) when seq > _lastStatusSeq && !_versionMismatch:
+        if (!_transport.isConnected) return;
+        if (msg.station != null && msg.station != controller.stationId) return;
+        if (msg.session == null) {
+          if (_taggedReports) return;
+        } else {
+          if (msg.session != _session) return;
+          _taggedReports = true;
+        }
         _lastStatusSeq = seq;
         _status = msg;
         notifyListeners();

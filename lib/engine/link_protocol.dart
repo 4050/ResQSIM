@@ -52,7 +52,8 @@ sealed class LinkMessage {
 
 /// First message from each side after connecting.
 class HelloMessage extends LinkMessage {
-  const HelloMessage({required this.role, this.version = linkProtocolVersion});
+  final String? station;
+  const HelloMessage({this.station, required this.role, this.version = linkProtocolVersion});
 
   final LinkRole role;
   final int version;
@@ -60,9 +61,15 @@ class HelloMessage extends LinkMessage {
   bool get isCompatible => version == linkProtocolVersion;
 
   @override
-  Map<String, Object?> toJson() => {'type': 'hello', 'version': version, 'role': role.name};
+  Map<String, Object?> toJson() => {
+    'type': 'hello',
+    if (station != null) 'station': station,
+    'version': version,
+    'role': role.name,
+  };
 
   factory HelloMessage._fromJson(Map<String, Object?> j) => HelloMessage(
+    station: _station(j),
     version: _int(j, 'version'),
     role: LinkRole.values.firstWhere(
       (r) => r.name == j['role'],
@@ -75,7 +82,9 @@ class HelloMessage extends LinkMessage {
 /// change and a few times a second as a heartbeat, so a monitor that
 /// (re)connects catches up with one message and a lost packet does no harm.
 class StateMessage extends LinkMessage {
+  final String? station;
   const StateMessage({
+    this.station,
     required this.seq,
     required this.vitals,
     required this.paused,
@@ -97,6 +106,7 @@ class StateMessage extends LinkMessage {
   @override
   Map<String, Object?> toJson() => {
     'type': 'state',
+    if (station != null) 'station': station,
     'seq': seq,
     'vitals': {for (final v in Vital.values) v.name: vitals[v]},
     'paused': paused,
@@ -118,15 +128,16 @@ class StateMessage extends LinkMessage {
     final paused = j['paused'];
     if (paused is! bool) throw const FormatException('state.paused missing');
     return StateMessage(
-      session: j.containsKey("session") ? _int(j, "session") : 0,
+      station: _station(j),
+      session: j.containsKey("session") ? _counter(j, 'session') : 0,
       faults: {
         for (final fault in SignalFault.values)
           if (j["faults"] case List items when items.contains(fault.name)) fault,
       },
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       vitals: VitalSigns(values),
       paused: paused,
-      elapsed: Duration(milliseconds: _int(j, 'elapsedMs')),
+      elapsed: Duration(milliseconds: _counter(j, 'elapsedMs')),
     );
   }
 }
@@ -135,7 +146,9 @@ class StateMessage extends LinkMessage {
 /// every change and as a heartbeat (like [StateMessage]).
 class LungMessage extends LinkMessage {
   final Set<VentAlarm> manual;
+  final String? station;
   const LungMessage({
+    this.station,
     required this.seq,
     this.manual = const {},
     required this.lung,
@@ -156,6 +169,7 @@ class LungMessage extends LinkMessage {
   @override
   Map<String, Object?> toJson() => {
     'type': 'lung',
+    if (station != null) 'station': station,
     if (manual.isNotEmpty) 'manual': manual.map((a) => a.name).toList(),
     'seq': seq,
     'compliance': lung.compliance,
@@ -170,8 +184,9 @@ class LungMessage extends LinkMessage {
     final paused = j['paused'];
     if (paused is! bool) throw const FormatException('lung.paused missing');
     return LungMessage(
+      station: _station(j),
       manual: _manual(j),
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       // Kept within the panel limits, like the vitals.
       lung: Lung(
         fault: VentFault.values.where((f) => f.name == j["fault"]).firstOrNull,
@@ -180,7 +195,7 @@ class LungMessage extends LinkMessage {
         leak: j.containsKey('leak') ? LungParam.leak.clamp(_num(j, 'leak')) : 0,
       ),
       paused: paused,
-      session: _int(j, 'session'),
+      session: _counter(j, 'session'),
     );
   }
 }
@@ -189,7 +204,12 @@ class LungMessage extends LinkMessage {
 /// measurements (null before the first complete breath).
 class VentStatusMessage extends LinkMessage {
   final Set<VentAlarm>? manual;
+  // Older ventilators and the first greeting can omit the generation.
+  final int? session;
+  final String? station;
   const VentStatusMessage({
+    this.station,
+    this.session,
     this.manual,
     required this.seq,
     required this.settings,
@@ -207,6 +227,8 @@ class VentStatusMessage extends LinkMessage {
     final m = measurements;
     return {
       'type': 'vent',
+      if (station != null) 'station': station,
+      if (session != null) 'session': session,
       if (manual != null) 'manual': manual!.map((a) => a.name).toList(),
       if (standby) 'standby': true,
       'seq': seq,
@@ -255,8 +277,10 @@ class VentStatusMessage extends LinkMessage {
       throw const FormatException('vent.measured is not an object');
     }
     return VentStatusMessage(
+      station: _station(j),
+      session: j.containsKey('session') ? _counter(j, 'session') : null,
       manual: j.containsKey("manual") ? _manual(j) : null,
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       standby: j['standby'] == true,
       settings: settings,
       measurements: measured,
@@ -275,6 +299,21 @@ double _num(Map<String, Object?> j, String key) {
   final x = j[key];
   if (x is! num || !x.isFinite) throw FormatException('$key missing');
   return x.toDouble();
+}
+
+String? _station(Map<String, Object?> json) {
+  if (!json.containsKey('station')) return null;
+  final id = json['station'];
+  if (id is! String || id.length != 32 || !RegExp(r'^[0-9a-f]+$').hasMatch(id)) {
+    throw const FormatException('Invalid station identifier');
+  }
+  return id;
+}
+
+int _counter(Map<String, Object?> j, String key) {
+  final value = _int(j, key);
+  if (value < 0) throw FormatException('Negative $key');
+  return value;
 }
 
 int _int(Map<String, Object?> j, String key) {
