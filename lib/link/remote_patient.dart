@@ -95,6 +95,8 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
       case StateMessage():
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
+        // A reset may rewind time, but only in a newer generation.
+        if (hasState && (msg.session < session || (msg.session == session && msg.elapsed < _elapsed))) return;
         _lastSeq = msg.seq;
         _vitals = msg.vitals;
         _paused = msg.paused;

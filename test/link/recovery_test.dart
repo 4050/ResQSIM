@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/patient.dart';
@@ -13,6 +15,123 @@ import 'package:resqsim/state/ventilator_controller.dart';
 import 'package:resqsim_network/resqsim_network.dart';
 
 void main() {
+  testWidgets('monitor rejects previous sessions and clock rollback without consuming sequence', (tester) async {
+    final (sender, receiver) = LoopbackTransport.pair();
+    final screen = RemotePatient(receiver);
+    addTearDown(screen.dispose);
+    final receipts = <int>[];
+    final sub = sender.messages.listen((text) {
+      final message = LinkMessage.decode(text);
+      if (message is AppliedMessage) receipts.add(message.seq);
+    });
+    addTearDown(sub.cancel);
+    void send(int session, int seq, int seconds, double hr) {
+      sender.send(
+        StateMessage(
+          session: session,
+          seq: seq,
+          elapsed: Duration(seconds: seconds),
+          paused: false,
+          vitals: VitalSigns.initial().copyWith(Vital.heartRate, hr),
+        ).encode(),
+      );
+    }
+
+    send(2, 4, 10, 120);
+    send(1, 99, 30, 20);
+    send(2, 98, 9, 30);
+    send(2, 5, 10, 110);
+    await tester.pump();
+    expect(screen.vitals[Vital.heartRate], 110);
+    expect(receipts, [4, 5]);
+    send(3, 6, 0, 75);
+    await tester.pump();
+    expect(screen.elapsed, Duration.zero);
+    expect(screen.session, 3);
+  });
+
+  testWidgets('a stale lung update cannot reset trainee settings or block the next update', (tester) async {
+    final (sender, receiver) = LoopbackTransport.pair();
+    final vent = VentilatorController();
+    final remote = RemoteVentilator(vent, receiver);
+    addTearDown(vent.dispose);
+    addTearDown(remote.dispose);
+    void send(int session, int seq, double resistance) {
+      sender.send(
+        LungMessage(
+          session: session,
+          seq: seq,
+          paused: false,
+          lung: Lung.initial().withValue(LungParam.resistance, resistance),
+        ).encode(),
+      );
+    }
+
+    send(3, 1, 20);
+    await tester.pump();
+    vent.editMode(VentMode.pcCmv);
+    vent.confirm();
+    vent.editSetting(VentSetting.peep, 1);
+    final draft = vent.draft;
+    send(2, 100, 45);
+    send(3, 2, 30);
+    await tester.pump();
+    expect(vent.active.mode, VentMode.pcCmv);
+    expect(vent.draft, draft);
+    expect(vent.lung.resistance, 30);
+  });
+
+  testWidgets('old ventilator reports cannot replace the new patient report', (tester) async {
+    final (sender, receiver) = LoopbackTransport.pair();
+    final patient = PatientController();
+    final link = VentilatorLink(patient, sender);
+    addTearDown(patient.dispose);
+    addTearDown(link.dispose);
+    patient.reset();
+    void report(int session, int seq, bool standby) {
+      final data = VentStatusMessage(seq: seq, settings: VentSettings.initial(), standby: standby).toJson();
+      receiver.send(jsonEncode({...data, 'session': session}));
+    }
+
+    String legacy(int seq) => VentStatusMessage(seq: seq, settings: VentSettings.initial()).encode();
+    receiver.send(legacy(2));
+    await tester.pump();
+    expect(link.status?.seq, 2);
+    report(1, 3, false);
+    receiver.send(legacy(98));
+    report(0, 99, true);
+    await tester.pump();
+    expect(link.status?.seq, 3);
+    report(1, 4, true);
+    await tester.pump();
+    expect(link.status?.seq, 4);
+  });
+
+  test('negative generation, sequence and elapsed time are malformed', () {
+    final data = StateMessage(seq: 1, vitals: VitalSigns.initial(), paused: false, elapsed: Duration.zero).toJson();
+    for (final key in ['session', 'seq', 'elapsedMs']) {
+      expect(() => LinkMessage.decode(jsonEncode({...data, key: -1})), throwsFormatException);
+    }
+  });
+
+  testWidgets('reset clears the old report until the ventilator confirms the new session', (tester) async {
+    final (sender, receiver) = LoopbackTransport.pair();
+    final patient = PatientController();
+    final vent = VentilatorController();
+    final link = VentilatorLink(patient, sender);
+    final remote = RemoteVentilator(vent, receiver);
+    addTearDown(patient.dispose);
+    addTearDown(vent.dispose);
+    addTearDown(link.dispose);
+    addTearDown(remote.dispose);
+    await tester.pump();
+    expect(link.status?.session, 0);
+    patient.reset();
+    expect(link.status, isNull);
+    await tester.pump();
+    expect(link.status?.session, 1);
+  });
+
   testWidgets('newer sends do not postpone the missing receipt warning', (tester) async {
     final tracker = DeliveryTracker(LinkRole.monitor);
     tracker.sent(1, 0);

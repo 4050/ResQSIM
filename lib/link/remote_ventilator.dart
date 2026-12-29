@@ -57,6 +57,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
     }
     _transport = transport;
     _lastSeq = -1;
+    _lastReported = null;
     _versionMismatch = false;
     _listen();
     notifyListeners();
@@ -69,17 +70,33 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
 
   /// Settings changes go out at once; measurements with the next report.
   void _onController() {
-    final key = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
+    final key = (
+      _reportSession,
+      controller.active,
+      controller.measurements,
+      controller.standby,
+      controller.alarms.manual,
+    );
     if (key == _lastReported) return;
     _report();
   }
 
+  // The greeting cannot claim a session from the previous connection.
+  int? get _reportSession => _lastSeq < 0 ? null : _session;
+
   void _report() {
     if (!_transport.isConnected) return;
-    _lastReported = (controller.active, controller.measurements, controller.standby, controller.alarms.manual);
+    _lastReported = (
+      _reportSession,
+      controller.active,
+      controller.measurements,
+      controller.standby,
+      controller.alarms.manual,
+    );
     _transport.send(
       VentStatusMessage(
         seq: _seq++,
+        session: _reportSession,
         manual: controller.alarms.manual,
         standby: controller.standby,
         settings: controller.active,
@@ -103,14 +120,20 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
       case LungMessage():
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
+        final first = _lastSeq < 0;
+        final previous = _session;
+        if (_lastSeq >= 0 && previous != null && msg.session < previous) return;
         _lastSeq = msg.seq;
+        // Controller listeners can synchronously send a report during reset.
+        _session = msg.session;
         controller.applyInstructorState(
           lung: msg.lung,
           manual: msg.manual,
           paused: msg.paused,
-          newSession: _session != null && msg.session != _session,
+          newSession: previous != null && msg.session != previous,
         );
-        _session = msg.session;
+        // A first snapshot matching the defaults does not notify listeners.
+        if (first || previous != _session) _onController();
         _transport.send(AppliedMessage(LinkRole.ventilator, msg.session, msg.seq).encode());
         notifyListeners();
       default:

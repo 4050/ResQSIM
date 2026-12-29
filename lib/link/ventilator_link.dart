@@ -42,6 +42,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   bool _versionMismatch = false;
   VentStatusMessage? _status;
   int _lastStatusSeq = -1;
+  bool _taggedReports = false;
 
   @override
   LinkTransport get transport => _transport;
@@ -93,6 +94,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
+    if (_session != controller.session) _status = null;
     _session = controller.session;
     _send();
     notifyListeners();
@@ -124,6 +126,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _seen = false;
     _status = null;
     _lastStatusSeq = -1;
+    _taggedReports = false;
     _listen();
     notifyListeners();
   }
@@ -160,6 +163,13 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
         notifyListeners();
         _send();
       case VentStatusMessage(:final seq) when seq > _lastStatusSeq && !_versionMismatch:
+        if (!_transport.isConnected) return;
+        if (msg.session == null) {
+          if (_taggedReports) return;
+        } else {
+          if (msg.session != _session) return;
+          _taggedReports = true;
+        }
         _lastStatusSeq = seq;
         _status = msg;
         notifyListeners();

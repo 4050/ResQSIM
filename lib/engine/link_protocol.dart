@@ -118,15 +118,15 @@ class StateMessage extends LinkMessage {
     final paused = j['paused'];
     if (paused is! bool) throw const FormatException('state.paused missing');
     return StateMessage(
-      session: j.containsKey("session") ? _int(j, "session") : 0,
+      session: j.containsKey("session") ? _counter(j, 'session') : 0,
       faults: {
         for (final fault in SignalFault.values)
           if (j["faults"] case List items when items.contains(fault.name)) fault,
       },
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       vitals: VitalSigns(values),
       paused: paused,
-      elapsed: Duration(milliseconds: _int(j, 'elapsedMs')),
+      elapsed: Duration(milliseconds: _counter(j, 'elapsedMs')),
     );
   }
 }
@@ -171,7 +171,7 @@ class LungMessage extends LinkMessage {
     if (paused is! bool) throw const FormatException('lung.paused missing');
     return LungMessage(
       manual: _manual(j),
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       // Kept within the panel limits, like the vitals.
       lung: Lung(
         fault: VentFault.values.where((f) => f.name == j["fault"]).firstOrNull,
@@ -180,7 +180,7 @@ class LungMessage extends LinkMessage {
         leak: j.containsKey('leak') ? LungParam.leak.clamp(_num(j, 'leak')) : 0,
       ),
       paused: paused,
-      session: _int(j, 'session'),
+      session: _counter(j, 'session'),
     );
   }
 }
@@ -189,7 +189,10 @@ class LungMessage extends LinkMessage {
 /// measurements (null before the first complete breath).
 class VentStatusMessage extends LinkMessage {
   final Set<VentAlarm>? manual;
+  // Older ventilators and the first greeting can omit the generation.
+  final int? session;
   const VentStatusMessage({
+    this.session,
     this.manual,
     required this.seq,
     required this.settings,
@@ -207,6 +210,7 @@ class VentStatusMessage extends LinkMessage {
     final m = measurements;
     return {
       'type': 'vent',
+      if (session != null) 'session': session,
       if (manual != null) 'manual': manual!.map((a) => a.name).toList(),
       if (standby) 'standby': true,
       'seq': seq,
@@ -255,8 +259,9 @@ class VentStatusMessage extends LinkMessage {
       throw const FormatException('vent.measured is not an object');
     }
     return VentStatusMessage(
+      session: j.containsKey('session') ? _counter(j, 'session') : null,
       manual: j.containsKey("manual") ? _manual(j) : null,
-      seq: _int(j, 'seq'),
+      seq: _counter(j, 'seq'),
       standby: j['standby'] == true,
       settings: settings,
       measurements: measured,
@@ -275,6 +280,12 @@ double _num(Map<String, Object?> j, String key) {
   final x = j[key];
   if (x is! num || !x.isFinite) throw FormatException('$key missing');
   return x.toDouble();
+}
+
+int _counter(Map<String, Object?> j, String key) {
+  final value = _int(j, key);
+  if (value < 0) throw FormatException('Negative $key');
+  return value;
 }
 
 int _int(Map<String, Object?> j, String key) {
