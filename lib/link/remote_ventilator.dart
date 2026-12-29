@@ -21,6 +21,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
 
   final VentilatorController controller;
   final Duration reportEvery;
+  final _station = StationBinding();
   LinkTransport _transport;
   List<StreamSubscription<Object?>> _subs = [];
   late final Timer _timer;
@@ -56,6 +57,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
       s.cancel();
     }
     _transport = transport;
+    _station.attach();
     _lastSeq = -1;
     _lastReported = null;
     _versionMismatch = false;
@@ -64,7 +66,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
   }
 
   void _sayHello() {
-    _transport.send(const HelloMessage(role: LinkRole.ventilator).encode());
+    _transport.send(HelloMessage(station: _station.id, role: LinkRole.ventilator).encode());
     _report();
   }
 
@@ -85,7 +87,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
   int? get _reportSession => _lastSeq < 0 ? null : _session;
 
   void _report() {
-    if (!_transport.isConnected) return;
+    if (!_transport.isConnected || (_station.id != null && _lastSeq < 0)) return;
     _lastReported = (
       _reportSession,
       controller.active,
@@ -95,6 +97,7 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
     );
     _transport.send(
       VentStatusMessage(
+        station: _station.id,
         seq: _seq++,
         session: _reportSession,
         manual: controller.alarms.manual,
@@ -116,13 +119,15 @@ class RemoteVentilator extends ChangeNotifier implements DisplayEndpoint {
     switch (msg) {
       case HelloMessage(:final isCompatible, :final role):
         _versionMismatch = !isCompatible || role != LinkRole.instructor;
+        if (!_versionMismatch && !_station.accept(msg.station, _transport)) return;
         notifyListeners();
       case LungMessage():
         // Sequence numbers restart only on a fresh transport.
         if (_versionMismatch || !_transport.isConnected || msg.seq <= _lastSeq) return;
+        if (!_station.accept(msg.station, _transport)) return;
         final first = _lastSeq < 0;
         final previous = _session;
-        if (_lastSeq >= 0 && previous != null && msg.session < previous) return;
+        if ((!first || _station.id != null) && previous != null && msg.session < previous) return;
         _lastSeq = msg.seq;
         // Controller listeners can synchronously send a report during reset.
         _session = msg.session;

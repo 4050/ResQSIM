@@ -101,8 +101,10 @@ Keep physical checks open until verified on hardware.
   one transport. Reject clock rollback within a generation. Tag ventilator
   reports with the session and clear stale reports on reset. Legacy reports
   remain supported until the first tagged report on each transport.
-- 4.8.2: bind reconnects to the original station. A session counter alone
-  cannot distinguish two instructors. Test swapped links and explicit re-pairing.
+- 4.8.2 (implemented in branch): displays retain the instructor station ID
+  across transport replacement. A new patient keeps the ID, as does a restored
+  snapshot. Loopback tests cover crossed stations, delayed updates and explicit
+  re-pairing. Legacy instructors without IDs cannot provide station isolation.
 - 4.8.3: synchronize snapshots, command sequence and simulation time on reconnect.
 - 4.8.4: expose route, receipt delay and stale data to the instructor.
 - 4.8.5: verify recovery after sleep and Wi-Fi loss on adjacent physical stations.

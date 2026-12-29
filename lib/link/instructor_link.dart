@@ -74,7 +74,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
   bool get versionMismatch => _versionMismatch;
 
   void _greet() {
-    _transport.send(const HelloMessage(role: LinkRole.instructor).encode());
+    _transport.send(HelloMessage(role: LinkRole.instructor, station: controller.stationId).encode());
     _sendState();
   }
 
@@ -84,6 +84,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
     delivery.sent(state.session, _seq);
     _transport.send(
       StateMessage(
+        station: controller.stationId,
         seq: _seq++,
         vitals: state.vitals,
         paused: state.paused,
@@ -98,6 +99,10 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
     final LinkMessage msg;
     try {
       msg = LinkMessage.decode(text);
+      if (msg is HelloMessage && msg.station != null && msg.station != controller.stationId) {
+        unawaited(_transport.close());
+        return;
+      }
       if (msg is AppliedMessage) {
         if (_transport.isConnected && !_versionMismatch) delivery.accept(msg);
         return;

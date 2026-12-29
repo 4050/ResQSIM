@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'patient.dart';
 import 'vent_alarms.dart';
 import 'ventilator.dart';
@@ -68,16 +70,18 @@ final class SimulationState {
 }
 
 /// In-memory checkpoint for a fresh replica. Bedside settings stay local.
-/// Network serialization and station identity belong to the recovery layer.
+/// The station survives a restore, independently of patient resets.
 final class SimulationSnapshot {
   SimulationSnapshot._(SimulationSession source)
-    : version = currentVersion,
+    : stationId = source.stationId,
+      version = currentVersion,
       state = source.state,
       frame = source.patient.captureFrame(),
       lung = source.lung,
       manualAlarms = source.manualAlarms;
 
   static const currentVersion = 1;
+  final String stationId;
   final int version;
   final SimulationState state;
   final PatientFrame frame;
@@ -88,10 +92,24 @@ final class SimulationSnapshot {
 /// Manual patient controls. Time advances only existing instructor transitions.
 /// A session number identifies a reset generation within this controller.
 class SimulationSession {
-  SimulationSession({Patient? patient}) : patient = patient ?? Patient(), _id = 0, _sequence = 0, _faults = const {};
+  // A routing label for accidental cross-pairing, not an authentication secret.
+  static String _newStationId() {
+    final random = Random.secure();
+    return List.generate(16, (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  final String stationId;
+
+  SimulationSession({Patient? patient})
+    : stationId = _newStationId(),
+      patient = patient ?? Patient(),
+      _id = 0,
+      _sequence = 0,
+      _faults = const {};
 
   SimulationSession.fromSnapshot(SimulationSnapshot snapshot)
-    : patient = snapshot.frame.restore(),
+    : stationId = snapshot.stationId,
+      patient = snapshot.frame.restore(),
       _id = snapshot.state.session,
       _sequence = snapshot.state.sequence,
       _faults = snapshot.state.faults {
