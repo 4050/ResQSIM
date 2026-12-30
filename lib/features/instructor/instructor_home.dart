@@ -262,8 +262,14 @@ class _InstructorHomeState extends State<InstructorHome> {
       showMirror: false,
       devices: _station == null ? _devices() : StationPanel(_station!),
       onChangeRole: widget.onChangeRole,
-      monitor: (focus) =>
-          MonitorScreen(controller: _controller, feed: _feed, browser: widget.browser, embedded: true, focus: focus),
+      monitor: (focus, onTrace) => MonitorScreen(
+        controller: _controller,
+        feed: _feed,
+        browser: widget.browser,
+        embedded: true,
+        focus: focus,
+        onTrace: onTrace,
+      ),
       linkSummary: ListenableBuilder(
         listenable: Listenable.merge([..._links.values, ..._keepers.values]),
         builder: (_, _) => Row(

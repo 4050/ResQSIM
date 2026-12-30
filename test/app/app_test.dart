@@ -49,6 +49,44 @@ Future<void> _openPanel(WidgetTester tester) async {
 String _text(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
 
 void main() {
+  testWidgets('landscape trace controls preserve drafts and distinguish local display from student sensors', (
+    tester,
+  ) async {
+    await _pumpInstructor(tester);
+    Future<void> tap(String id) async {
+      final item = find.byKey(Key(id));
+      expect(item.hitTestable(), findsOneWidget, reason: id);
+      await tester.tap(item);
+      await tester.pump(_frame);
+      await tester.pump(_frame);
+    }
+
+    for (final size in [const Size(1366, 1024), const Size(1024, 768), const Size(980, 640)]) {
+      tester.view.physicalSize = size;
+      await tester.pump(_frame);
+      await tap('plus.heartRate');
+      await tap('trace.etco2');
+      await tap('capno.cleft');
+      await tap('plus.etco2');
+      await tap('trace.spo2');
+      await tap('fault.perfusion');
+      await tap('trace.heartRate');
+      await tap('fault.electrode');
+      await tap('trace.close');
+      expect(_text(tester, 'current.heartRate'), '75');
+      expect(_text(tester, 'pending.heartRate'), '76');
+      expect(_text(tester, 'pending.etco2'), '39');
+      await tap('sensors');
+      await tap('student.capnoOff');
+      await tap('student.capnoOff');
+      await tap('sensors');
+      await tap('discard');
+      expect(_text(tester, 'pending.heartRate'), '75');
+      expect(_text(tester, 'pending.etco2'), '38');
+    }
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('vertical scales stage a batch until Apply on a landscape tablet', (tester) async {
     await _pumpInstructor(tester);
     tester.view.physicalSize = const Size(1024, 768);
@@ -157,8 +195,8 @@ void main() {
       await tap('presets');
     }
     await tap('preset.lowBp');
-    expect(_text(tester, 'changes.systolic'), endsWith('→ 80'));
-    expect(_text(tester, 'changes.diastolic'), endsWith('→ 45'));
+    expect(_text(tester, 'changes.systolic'), endsWith('to 80'));
+    expect(_text(tester, 'changes.diastolic'), endsWith('to 45'));
     await tap('discard');
     expect(find.byKey(const Key('changes.preview')), findsNothing);
     await tap('presets');
@@ -173,8 +211,8 @@ void main() {
     await tap('over.5');
     await tap('over.15');
     expect(_text(tester, 'changes.duration'), strings.duration(const Duration(seconds: 15)));
-    expect(_text(tester, 'changes.spo2'), endsWith('98 → 82'));
-    expect(_text(tester, 'changes.heartRate'), endsWith('75 → 135'));
+    expect(_text(tester, 'changes.spo2'), endsWith('98 to 82'));
+    expect(_text(tester, 'changes.heartRate'), endsWith('75 to 135'));
     expect(find.byKey(const Key('changes.systolic')), findsNothing);
     await tap('over.0');
     await tap('apply');

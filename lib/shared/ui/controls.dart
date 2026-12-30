@@ -28,12 +28,14 @@ class AppButton extends StatefulWidget {
     this.selected = false,
     this.minWidth = 120,
     this.primary = false,
+    this.fillColor,
   });
 
   final String label;
   final VoidCallback? onTap;
   final bool selected;
   final bool primary;
+  final Color? fillColor;
   final double minWidth;
 
   @override
@@ -49,7 +51,7 @@ class _AppButtonState extends State<AppButton> {
     final filled = enabled && widget.primary;
     final selected = widget.selected;
     final base = filled
-        ? accentColor
+        ? widget.fillColor ?? accentColor
         : selected
         ? const Color(0xFF143E56)
         : surfaceColor;
@@ -72,7 +74,13 @@ class _AppButtonState extends State<AppButton> {
             padding: const EdgeInsets.symmetric(horizontal: 9),
             decoration: BoxDecoration(
               color: _pressed && enabled ? Color.lerp(base, const Color(0xFFFFFFFF), .22) : base,
-              border: Border.all(color: filled || selected ? accentColor : borderColor),
+              border: Border.all(
+                color: filled
+                    ? base
+                    : selected
+                    ? accentColor
+                    : borderColor,
+              ),
               borderRadius: BorderRadius.circular(11),
             ),
             child: Text(
@@ -84,7 +92,7 @@ class _AppButtonState extends State<AppButton> {
                 color: !enabled
                     ? dimColor
                     : filled
-                    ? canvasColor
+                    ? (widget.fillColor == null ? canvasColor : respColor)
                     : selected
                     ? accentColor
                     : const Color(0xFFF1F6FD),
