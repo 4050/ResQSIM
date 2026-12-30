@@ -20,6 +20,7 @@ class PatientController extends ChangeNotifier implements PatientSource {
   }) : _core = SimulationSession.fromSnapshot(snapshot);
 
   final SimulationSession _core;
+  int get revision => _core.revision;
   String get stationId => _core.stationId;
   SimulationState get state => _core.state;
   SimulationSnapshot snapshot() => _core.snapshot();

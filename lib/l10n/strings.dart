@@ -176,6 +176,8 @@ abstract class AppStrings {
   String get comingLater;
   String get connect;
   String get ackDelayed;
+  String get ackMissing;
+  String get ventStale;
   String ackLatency(int milliseconds);
   String get linkConnected;
   String get linkNotConnected;
@@ -416,6 +418,8 @@ abstract class AppStrings {
     'reconnect': reconnect,
     'lungFromInstructor': lungFromInstructor(50, 10, '0.50'),
     'ventWaiting': ventWaiting,
+    'ackMissing': ackMissing,
+    'ventStale': ventStale,
     'reconnecting': reconnecting,
     'reconnectWaiting': reconnectWaiting('482 913'),
     'reconnectFailed': reconnectFailed('Could not connect.'),
@@ -799,7 +803,11 @@ class EnStrings extends AppStrings {
   @override
   String get ackDelayed => 'ACK delayed';
   @override
-  String ackLatency(int milliseconds) => '$milliseconds ms';
+  String get ackMissing => 'No ACK';
+  @override
+  String get ventStale => 'Data stale';
+  @override
+  String ackLatency(int milliseconds) => 'ACK $milliseconds ms';
   @override
   String get linkConnected => 'connected';
   @override
@@ -847,7 +855,8 @@ class EnStrings extends AppStrings {
   @override
   String get pairingLogTitle => 'Link log (send a screenshot if linking fails):';
   @override
-  String get pairingTimeout => 'Connection timed out. Check internet access and use Wi-Fi that allows direct connections or a hotspot.';
+  String get pairingTimeout =>
+      'Connection timed out. Check internet access and use Wi-Fi that allows direct connections or a hotspot.';
   @override
   String get pairingUnsupported => 'This browser cannot link devices.';
   @override

@@ -86,6 +86,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
       StateMessage(
         station: controller.stationId,
         seq: _seq++,
+        revision: state.sequence,
         vitals: state.vitals,
         paused: state.paused,
         elapsed: state.elapsed,

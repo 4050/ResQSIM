@@ -180,13 +180,17 @@ class _VentilatorHomeState extends State<VentilatorHome> {
             right: 0,
             width: 520,
             child: SafeArea(
-              child: LungPanel(
-                key: const Key('lungPanel'),
-                controller: _controller,
-                linked: _device.remote != null,
-                link: _device.station == null ? _linkSection() : StationPanel(_device.station!),
-                onClose: () => setState(() => _panelOpen = false),
-                onChangeRole: widget.onChangeRole,
+              child: ListenableBuilder(
+                listenable: remote ?? _controller,
+                builder: (_, _) => LungPanel(
+                  sessionElapsed: remote?.sessionElapsed,
+                  key: const Key('lungPanel'),
+                  controller: _controller,
+                  linked: _device.remote != null,
+                  link: _device.station == null ? _linkSection() : StationPanel(_device.station!),
+                  onClose: () => setState(() => _panelOpen = false),
+                  onChangeRole: widget.onChangeRole,
+                ),
               ),
             ),
           ),

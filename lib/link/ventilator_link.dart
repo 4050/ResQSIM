@@ -19,6 +19,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   VentilatorLink(this.controller, LinkTransport transport, {this.heartbeat = const Duration(seconds: 1)})
     : _transport = transport {
     controller.addListener(_onController);
+    _revision = controller.revision;
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
@@ -38,9 +39,33 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   late Lung _lung;
   late bool _paused;
   late int _session;
+  late int _revision;
   bool _seen = false;
   bool _versionMismatch = false;
   VentStatusMessage? _status;
+  Timer? _reportDeadline;
+  bool _reportStale = false;
+  bool get reportStale => _reportStale;
+
+  // Reports arrive once per second even during pause and standby. Command
+  // receipts do not tell us whether measurements are still being reported.
+  void _expectReport() {
+    if (!isConnected || _versionMismatch || _reportStale) return;
+    _reportDeadline ??= Timer(const Duration(seconds: 3), () {
+      _reportDeadline = null;
+      _reportStale = true;
+      _status = null;
+      notifyListeners();
+    });
+  }
+
+  void _clearReport() {
+    _reportDeadline?.cancel();
+    _reportDeadline = null;
+    _reportStale = false;
+    _status = null;
+  }
+
   int _lastStatusSeq = -1;
   bool _taggedReports = false;
 
@@ -85,16 +110,21 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   }
 
   void _onController() {
-    if (controller.paused == _paused &&
+    if (controller.revision == _revision &&
+        controller.paused == _paused &&
         controller.session == _session &&
         controller.lung == _lung &&
         identical(controller.manualAlarms, _manual)) {
       return;
     }
+    _revision = controller.revision;
     _lung = controller.lung;
     _manual = controller.manualAlarms;
     _paused = controller.paused;
-    if (_session != controller.session) _status = null;
+    if (_session != controller.session) {
+      _clearReport();
+      _expectReport();
+    }
     _session = controller.session;
     _send();
     notifyListeners();
@@ -105,7 +135,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
       _transport.messages.listen(_onMessage),
       _transport.connection.listen((up) {
         if (!up) delivery.reset();
-        if (!up) _status = null;
+        if (!up) _clearReport();
         if (up) _greet();
         notifyListeners();
       }),
@@ -124,7 +154,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _versionMismatch = false;
     _transport = transport;
     _seen = false;
-    _status = null;
+    _clearReport();
     _lastStatusSeq = -1;
     _taggedReports = false;
     _listen();
@@ -132,6 +162,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   }
 
   void _greet() {
+    _expectReport();
     _transport.send(HelloMessage(role: LinkRole.instructor, station: controller.stationId).encode());
     _send();
   }
@@ -142,6 +173,8 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
     _transport.send(
       LungMessage(
         station: controller.stationId,
+        revision: _revision,
+        elapsed: controller.elapsed,
         manual: _manual,
         seq: _seq++,
         lung: _lung,
@@ -171,6 +204,11 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
       case HelloMessage(:final role, :final isCompatible) when role == LinkRole.ventilator:
         _seen = true;
         _versionMismatch = !isCompatible;
+        if (_versionMismatch) {
+          _clearReport();
+        } else {
+          _expectReport();
+        }
         notifyListeners();
         _send();
       case VentStatusMessage(:final seq) when seq > _lastStatusSeq && !_versionMismatch:
@@ -183,7 +221,9 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
           _taggedReports = true;
         }
         _lastStatusSeq = seq;
+        _clearReport();
         _status = msg;
+        _expectReport();
         notifyListeners();
       default:
     }
@@ -192,6 +232,7 @@ class VentilatorLink extends ChangeNotifier implements DeviceLink {
   @override
   void dispose() {
     controller.removeListener(_onController);
+    _reportDeadline?.cancel();
     delivery.dispose();
     _timer.cancel();
     for (final s in _subs) {

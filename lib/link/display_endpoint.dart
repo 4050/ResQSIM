@@ -27,3 +27,30 @@ final class StationBinding {
     return true;
   }
 }
+
+/// Packet numbers restart after attach. Instructor revisions and time do not.
+/// Equal revisions are valid heartbeats and can carry advancing vital signs.
+final class SnapshotCursor {
+  int? _session;
+  int? _revision;
+  Duration? _elapsed;
+
+  int? get revision => _revision;
+  Duration? get elapsed => _elapsed;
+
+  bool accept(int session, int? revision, Duration? elapsed, {required bool sameStation}) {
+    if (sameStation && _session != null) {
+      if (session < _session!) return false;
+      if (_revision != null && revision == null) return false;
+      if (_elapsed != null && elapsed == null) return false;
+      if (session == _session) {
+        if (_revision != null && revision! < _revision!) return false;
+        if (_elapsed != null && elapsed! < _elapsed!) return false;
+      }
+    }
+    _session = session;
+    _revision = revision;
+    _elapsed = elapsed;
+    return true;
+  }
+}

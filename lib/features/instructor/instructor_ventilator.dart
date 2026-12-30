@@ -15,6 +15,8 @@ Widget _alarmControls(VentilatorLink vent) {
   final pending = ack != null && (ack.length != vent.manual.length || !ack.containsAll(vent.manual));
   final status = !vent.ventilatorConnected
       ? strings.linkLost
+      : vent.reportStale
+      ? strings.ventStale
       : report == null
       ? strings.ventWaiting
       : !ready
@@ -98,7 +100,9 @@ Widget instructorVentilator(VentilatorLink vent) => ListenableBuilder(
         _alarmControls(vent),
         LungControls(lung: vent.lung, onChanged: vent.setLung, onFault: vent.toggleFault, compact: true),
         Text(
-          st == null
+          vent.reportStale
+              ? strings.ventStale
+              : st == null
               ? strings.ventWaiting
               : st.standby
               ? strings.standby

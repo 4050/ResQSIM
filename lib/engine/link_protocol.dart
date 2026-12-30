@@ -83,8 +83,10 @@ class HelloMessage extends LinkMessage {
 /// (re)connects catches up with one message and a lost packet does no harm.
 class StateMessage extends LinkMessage {
   final String? station;
+  final int? revision;
   const StateMessage({
     this.station,
+    this.revision,
     required this.seq,
     required this.vitals,
     required this.paused,
@@ -108,6 +110,7 @@ class StateMessage extends LinkMessage {
     'type': 'state',
     if (station != null) 'station': station,
     'seq': seq,
+    if (revision != null) 'revision': revision,
     'vitals': {for (final v in Vital.values) v.name: vitals[v]},
     'paused': paused,
     'elapsedMs': elapsed.inMilliseconds,
@@ -129,6 +132,7 @@ class StateMessage extends LinkMessage {
     if (paused is! bool) throw const FormatException('state.paused missing');
     return StateMessage(
       station: _station(j),
+      revision: j.containsKey('revision') ? _counter(j, 'revision') : null,
       session: j.containsKey("session") ? _counter(j, 'session') : 0,
       faults: {
         for (final fault in SignalFault.values)
@@ -147,8 +151,11 @@ class StateMessage extends LinkMessage {
 class LungMessage extends LinkMessage {
   final Set<VentAlarm> manual;
   final String? station;
+  final int? revision;
   const LungMessage({
     this.station,
+    this.elapsed,
+    this.revision,
     required this.seq,
     this.manual = const {},
     required this.lung,
@@ -158,6 +165,7 @@ class LungMessage extends LinkMessage {
 
   final int seq;
   final Lung lung;
+  final Duration? elapsed;
 
   /// The instructor paused the session; the ventilator stops too.
   final bool paused;
@@ -172,6 +180,8 @@ class LungMessage extends LinkMessage {
     if (station != null) 'station': station,
     if (manual.isNotEmpty) 'manual': manual.map((a) => a.name).toList(),
     'seq': seq,
+    if (elapsed != null) 'elapsedMs': elapsed!.inMilliseconds,
+    if (revision != null) 'revision': revision,
     'compliance': lung.compliance,
     'resistance': lung.resistance,
     if (lung.leak > 0) 'leak': lung.leak,
@@ -185,6 +195,8 @@ class LungMessage extends LinkMessage {
     if (paused is! bool) throw const FormatException('lung.paused missing');
     return LungMessage(
       station: _station(j),
+      elapsed: j.containsKey('elapsedMs') ? Duration(milliseconds: _counter(j, 'elapsedMs')) : null,
+      revision: j.containsKey('revision') ? _counter(j, 'revision') : null,
       manual: _manual(j),
       seq: _counter(j, 'seq'),
       // Kept within the panel limits, like the vitals.

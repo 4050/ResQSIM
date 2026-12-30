@@ -413,6 +413,22 @@ void main() {
     await tester.pump(_frame);
     expect(received.whereType<LungMessage>().last.lung.compliance, Lung.initial().compliance + 1);
 
+    await tester.pump(const Duration(seconds: 2));
+    final latest = received.whereType<LungMessage>().last;
+    rig.peerEnd.send(AppliedMessage(LinkRole.ventilator, latest.session, latest.seq).encode());
+    void report(int seq) =>
+        rig.peerEnd.send(VentStatusMessage(seq: seq, manual: const {}, settings: VentSettings.initial()).encode());
+    report(1); // A duplicate and a receipt cannot refresh readings.
+    await tester.pump(_frame);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(_frame);
+    expect(_text(tester, 'vent.settings'), strings.ventStale);
+    expect(find.byKey(const Key('vent.readings')), findsNothing);
+    report(2);
+    await tester.pump(_frame);
+    await tester.pump(_frame);
+    expect(find.byKey(const Key('vent.readings')), findsOneWidget);
+
     rig.myEnd.setLinkUp(false);
     await tester.pump(_frame);
     await tester.tap(find.byKey(const Key('nav.devices')));
@@ -449,7 +465,14 @@ void main() {
     expect(received.whereType<VentStatusMessage>(), isNotEmpty);
 
     rig.peerEnd.send(
-      const LungMessage(seq: 1, lung: Lung(compliance: 20, resistance: 25), paused: true, session: 0).encode(),
+      const LungMessage(
+        seq: 1,
+        revision: 4,
+        elapsed: Duration(seconds: 95),
+        lung: Lung(compliance: 20, resistance: 25),
+        paused: true,
+        session: 0,
+      ).encode(),
     );
     await tester.pump(_frame);
     await tester.pump(_frame);
@@ -457,6 +480,7 @@ void main() {
 
     await _openPanel(tester);
     expect(find.byKey(const Key('controlledByInstructor')), findsOneWidget);
+    expect(_text(tester, 'vent.clock'), '01:35');
     expect(_text(tester, 'lung.fromInstructor'), strings.lungFromInstructor(20, 25, '0.50'));
     expect(find.byKey(const Key('vent.pause')), findsNothing, reason: 'the instructor pauses');
     expect(find.byKey(const Key('lung.plus.compliance')), findsNothing);
