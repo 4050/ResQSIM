@@ -122,7 +122,8 @@ Keep physical checks open until verified on hardware.
   rendering, so values beyond the scale cannot be recovered from the buffer.
   The monitor test compares retained samples after 10 s at 30/60/120 Hz
   against 1 s batches. This checks generation, not display performance.
-- 4.9.2 (next): test irregular frames and pause/resume across both clocks.
+- 4.9.2 (branch): use SampleClock with integer microseconds for both rates.
+  Compare all six channels under irregular frames and test ventilator pause and reset.
   Ventilator pressure, flow and volume come from one 125 Hz mechanics model.
   Keep that model authoritative and share timing without duplicating physics.
 

@@ -210,8 +210,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   void _onTick(Duration elapsed, Duration delta) {
     _c.advance(delta);
     if (!_c.paused) {
-      final dt = delta.inMicroseconds / 1e6;
-      widget.feed.generate(dt, _c.vitals, faults: _c.faults);
+      widget.feed.generate(delta, _c.vitals, faults: _c.faults);
       if (_samples.isEmpty || _c.elapsed - _samples.first.at >= const Duration(seconds: 10)) {
         _samples.insert(0, (at: _c.elapsed, values: _c.vitals, missing: {..._off}));
         if (_samples.length > 180) _samples.removeLast();

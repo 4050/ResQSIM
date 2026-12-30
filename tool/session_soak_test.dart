@@ -25,7 +25,7 @@ void main() {
       vent.setManualAlarms(minute.isEven ? {VentAlarm.lowVolume} : {});
       for (var i = 0; i < 3000; i++) {
         patient.advance(step);
-        monitor.generate(.02, patient.vitals);
+        monitor.generate(step, patient.vitals);
         vent.advance(step);
       }
       for (final (index, channel) in channels.indexed) {

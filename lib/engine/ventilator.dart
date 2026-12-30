@@ -16,6 +16,8 @@
 
 import 'dart:math' as math;
 
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
+
 /// Ventilation mode.
 enum VentMode {
   /// Volume-controlled continuous mandatory ventilation, constant flow.
@@ -298,7 +300,7 @@ class Ventilator {
 
   bool _paused = false;
   Duration _elapsed = Duration.zero;
-  double _carry = 0;
+  late final _clock = SampleClock(sampleRate);
 
   // Breath state.
   double _t = 0; // time since breath start, s
@@ -342,9 +344,7 @@ class Ventilator {
   void advance(Duration dt, {void Function(VentSample)? onSample, void Function()? onBreath}) {
     if (_paused || dt <= Duration.zero) return;
     _elapsed += dt;
-    _carry += dt.inMicroseconds / 1e6 * sampleRate;
-    final count = _carry.floor();
-    _carry -= count;
+    final count = _clock.advance(dt);
     for (var i = 0; i < count; i++) {
       if (lung.disconnected) {
         _setSample(0, 0, 0);
@@ -505,7 +505,7 @@ class Ventilator {
     cancelHold();
     _held = 0;
     _breath = settings;
-    _carry = 0;
+    _clock.reset();
     _t = 0;
     _volume = 0;
     _startVolume = 0;
