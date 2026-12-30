@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import '../engine/capnography.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
+
 import '../engine/patient.dart';
-import '../engine/waveforms.dart';
 import 'sweep_buffer.dart';
 
 /// Waveform buffers shared by the students' monitor and the instructor's

@@ -1,0 +1,8 @@
+name: resqsim_waveforms
+description: Pure Dart monitor waveform generators.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3

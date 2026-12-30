@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 import '../../engine/monitor_audio.dart';
 import '../../engine/patient.dart';
-import '../../engine/waveforms.dart';
 import '../../l10n/strings.dart';
 import '../../platform/platform.dart';
 import '../../state/monitor_feed.dart';

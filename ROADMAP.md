@@ -15,7 +15,7 @@ controls, reliable device links and practical training tests over automation.
 | 4.6 | Architecture foundation | Implemented | All three roles use explicit dependencies and tested boundaries |
 | 4.7 | Manual simulation core | In progress | A command sequence produces reproducible state on pause, resume and reset |
 | 4.8 | Network recovery | In progress | A returning display synchronizes only with its own station |
-| 4.9 | Waveform engine | Planned | Identical inputs preserve timing and extrema across display refresh rates |
+| 4.9 | Waveform engine | In progress | Identical inputs preserve timing and extrema across display refresh rates |
 | 5.0 | Scenarios | Deferred until practical sign-off | An instructor can run, override and restore an offline scenario |
 | 5.1 | Debriefing | Planned | Replay and export match the recorded timeline |
 | 5.2 | Physiology | Deferred | Models and age profiles pass clinical review for training use |
@@ -115,6 +115,16 @@ Keep physical checks open until verified on hardware.
 - 4.8.5: verify recovery after sleep and Wi-Fi loss on adjacent physical stations.
 
 ## 4.9 · Waveform engine
+
+- 4.9.1 (branch): isolate ECG, pleth and capnography generators in the
+  dependency-free Dart workspace package `resqsim_waveforms`. MonitorFeed
+  applies gain and artifacts at 250 Hz. SweepBuffer clips samples before
+  rendering, so values beyond the scale cannot be recovered from the buffer.
+  The monitor test compares retained samples after 10 s at 30/60/120 Hz
+  against 1 s batches. This checks generation, not display performance.
+- 4.9.2 (next): test irregular frames and pause/resume across both clocks.
+  Ventilator pressure, flow and volume come from one 125 Hz mechanics model.
+  Keep that model authoritative and share timing without duplicating physics.
 
 Generate ECG, pleth, capnography, airway pressure, flow and volume locally.
 Transmit parameters and timestamps. Test artifacts, detached sensors, pause,

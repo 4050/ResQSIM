@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/waveforms.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 /// Samples in one 60 Hz [frame], without accumulating a rounding error.
 int sampleCount(VitalsGenerator gen, int frame) => (frame + 1) * gen.sampleRate ~/ 60 - frame * gen.sampleRate ~/ 60;

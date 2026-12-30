@@ -129,6 +129,7 @@ part 'component.dart';
           final uri = file.uri.resolve(pathUri);
           final allowed =
               uri.toString() == 'package:resqsim_network/network_protocol.dart' ||
+              uri.toString() == 'package:resqsim_waveforms/resqsim_waveforms.dart' ||
               uri.scheme == 'dart' && uri.path != 'ui' ||
               uri.toString().startsWith(root.resolve('engine/').toString()) ||
               layer == 'state' &&

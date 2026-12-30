@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/ventilator.dart';
-import 'package:resqsim/engine/waveforms.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 void main() {
   test('A two-second inspiratory hold is phase locked and respects pause', () {
