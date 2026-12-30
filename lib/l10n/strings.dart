@@ -112,6 +112,10 @@ abstract class AppStrings {
   String get measureBp;
   String get measuring;
   String get manualBp;
+  String get transitionTo;
+  String get patientControls;
+  String get localDisplay;
+  String shortVital(Vital vital);
   String get sensors;
   String get sweep;
   String get gain;
@@ -353,6 +357,10 @@ abstract class AppStrings {
     'measureBp': measureBp,
     'measuring': measuring,
     'manualBp': manualBp,
+    'transitionTo': transitionTo,
+    'patientControls': patientControls,
+    'localDisplay': localDisplay,
+    for (final v in Vital.values) 'shortVital.${v.name}': shortVital(v),
     'sensors': sensors,
     'sweep': sweep,
     'gain': gain,
@@ -682,6 +690,21 @@ class EnStrings extends AppStrings {
   String get measuring => 'Measuring…';
   @override
   String get manualBp => 'Manual';
+  @override
+  String get transitionTo => 'to';
+  @override
+  String get patientControls => 'Patient controls';
+  @override
+  String get localDisplay => 'Display';
+  @override
+  String shortVital(Vital vital) => switch (vital) {
+    Vital.heartRate => heartRate,
+    Vital.spo2 => 'SpO2',
+    Vital.systolic => 'SYS',
+    Vital.diastolic => 'DIA',
+    Vital.etco2 => 'EtCO2',
+    Vital.respRate => respRate,
+  };
   @override
   String get sensors => 'Sensors';
   @override

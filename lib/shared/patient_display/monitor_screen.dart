@@ -27,9 +27,11 @@ class MonitorScreen extends StatefulWidget {
     required this.feed,
     this.browser,
     this.badge,
+    this.onTrace,
     this.embedded = false,
     this.focus = false,
   });
+  final ValueChanged<Vital>? onTrace;
   final bool embedded, focus;
 
   /// Small status shown next to the simulation label (e.g. link state).
@@ -324,11 +326,14 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                               decoration: const BoxDecoration(
                                 border: Border(bottom: BorderSide(color: borderColor)),
                               ),
-                              child: _off.contains(color)
-                                  ? Center(
-                                      child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
-                                    )
-                                  : SweepTrace(buffer: buffer, label: label, color: color),
+                              child: _interactiveTrace(
+                                color,
+                                _off.contains(color)
+                                    ? Center(
+                                        child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
+                                      )
+                                    : SweepTrace(buffer: buffer, label: label, color: color),
+                              ),
                             ),
                           ),
                       ],
@@ -573,11 +578,14 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                   child: SignalCard(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: _off.contains(color)
-                          ? Center(
-                              child: Text('$trace · ${strings.sensorOff}', style: const TextStyle(color: dimColor)),
-                            )
-                          : SweepTrace(buffer: _trace(buffer), label: trace, color: color),
+                      child: _interactiveTrace(
+                        color,
+                        _off.contains(color)
+                            ? Center(
+                                child: Text('$trace · ${strings.sensorOff}', style: const TextStyle(color: dimColor)),
+                              )
+                            : SweepTrace(buffer: _trace(buffer), label: trace, color: color),
+                      ),
                     ),
                   ),
                 ),
@@ -622,6 +630,26 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     );
   }
 
+  Widget _interactiveTrace(Color color, Widget child) {
+    final onTrace = widget.onTrace;
+    if (onTrace == null || _review || _settings) return child;
+    final vital = color == ecgColor
+        ? Vital.heartRate
+        : color == plethColor
+        ? Vital.spo2
+        : Vital.etco2;
+    return Semantics(
+      button: true,
+      label: strings.vitalName(vital),
+      child: GestureDetector(
+        key: Key('trace.${vital.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onTrace(vital),
+        child: child,
+      ),
+    );
+  }
+
   Widget _pulseDisplay() {
     return Column(
       key: const Key('pulse.display'),
@@ -651,11 +679,14 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                     flex: 7,
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                      child: _off.contains(color)
-                          ? Center(
-                              child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
-                            )
-                          : SweepTrace(buffer: buffer, label: label, color: color),
+                      child: _interactiveTrace(
+                        color,
+                        _off.contains(color)
+                            ? Center(
+                                child: Text('$label · ${strings.sensorOff}', style: TextStyle(color: color)),
+                              )
+                            : SweepTrace(buffer: buffer, label: label, color: color),
+                      ),
                     ),
                   ),
                   Expanded(
@@ -1139,13 +1170,13 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
           if ((DisplayStyle.of(context)?.monitorMode ?? 'classic') != 'classic') ...[
             Expanded(
               child: AppButton(
-                strings.sensors,
+                widget.embedded ? strings.localDisplay : strings.sensors,
                 () => setState(() {
                   _review = false;
                   _thaw();
                   _settings = !_settings;
                 }),
-                key: const Key('sensors'),
+                key: Key(widget.embedded ? 'monitor.display' : 'sensors'),
                 selected: _settings,
                 minWidth: 0,
               ),
