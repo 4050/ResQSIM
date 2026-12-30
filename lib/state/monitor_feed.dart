@@ -1,8 +1,8 @@
 import 'dart:math' as math;
 
-import '../engine/capnography.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
+
 import '../engine/patient.dart';
-import '../engine/waveforms.dart';
 import 'sweep_buffer.dart';
 
 /// Waveform buffers shared by the students' monitor and the instructor's
@@ -24,7 +24,7 @@ class MonitorFeed {
   final SweepBuffer pleth;
   final SweepBuffer co2;
   int _sample = 0;
-  double _carry = 0;
+  late final _clock = SampleClock(sampleRate);
   LimbLead get lead => _gen.lead;
   set lead(LimbLead value) {
     if (value == lead) return;
@@ -42,14 +42,12 @@ class MonitorFeed {
   /// Called on every R peak (beep, pulse indicator).
   set onBeat(void Function()? f) => _gen.onBeat = f;
 
-  /// Generates [seconds] of samples for [vitals] and repaints the traces.
-  void generate(double seconds, VitalSigns vitals, {Set<SignalFault> faults = const {}}) {
+  /// Generates [dt] of samples for [vitals] and repaints the traces.
+  void generate(Duration dt, VitalSigns vitals, {Set<SignalFault> faults = const {}}) {
     _gen.heartRate = vitals[Vital.heartRate];
     _capno.respRate = vitals[Vital.respRate];
     _capno.etco2 = vitals[Vital.etco2];
-    _carry += seconds * sampleRate;
-    final count = _carry.floor();
-    _carry -= count;
+    final count = _clock.advance(dt);
     final motion = faults.contains(SignalFault.motion);
     final loose = faults.contains(SignalFault.electrode);
     final weak = faults.contains(SignalFault.perfusion);

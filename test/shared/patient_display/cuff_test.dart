@@ -28,13 +28,13 @@ void main() {
   });
   test('Sweep duration changes buffer size without changing patient time', () {
     final feed = MonitorFeed();
-    feed.generate(7, VitalSigns.initial());
+    feed.generate(const Duration(seconds: 7), VitalSigns.initial());
     feed.setSweep(3);
     for (final b in [feed.ecg, feed.pleth, feed.co2]) {
       expect(b.filledOnce, isFalse);
       expect(b.length, 750);
     }
-    feed.generate(3, VitalSigns.initial());
+    feed.generate(const Duration(seconds: 3), VitalSigns.initial());
     expect(feed.ecg.filledOnce, isTrue);
     feed.dispose();
   });

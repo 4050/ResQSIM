@@ -5,12 +5,14 @@ version: 0.1.0+1
 
 workspace:
   - packages/resqsim_network
+  - packages/resqsim_waveforms
 
 environment:
   sdk: ^3.14.3
 
 # Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
+  resqsim_waveforms: ^0.1.0
   resqsim_network: ^0.1.0
   flutter:
     sdk: flutter

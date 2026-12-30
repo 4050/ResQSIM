@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/capnography.dart';
+import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 void main() {
   group('capnoShape', () {
