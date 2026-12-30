@@ -14,6 +14,11 @@ final class SetTargets extends SimulationCommand {
   final Duration over;
 }
 
+final class SetCapnoProfile extends SimulationCommand {
+  const SetCapnoProfile(this.profile);
+  final CapnoProfile profile;
+}
+
 final class SetFault extends SimulationCommand {
   const SetFault(this.fault, this.active);
   final SignalFault fault;
@@ -59,6 +64,7 @@ final class SimulationState {
       elapsed = source.patient.elapsed,
       paused = source.patient.paused,
       vitals = source.patient.vitals.frozenCopy(),
+      capnoProfile = source.capnoProfile,
       faults = source.faults;
 
   final int session;
@@ -66,6 +72,7 @@ final class SimulationState {
   final Duration elapsed;
   final bool paused;
   final VitalSigns vitals;
+  final CapnoProfile capnoProfile;
   final Set<SignalFault> faults;
 }
 
@@ -113,6 +120,7 @@ class SimulationSession {
       _id = snapshot.state.session,
       _sequence = snapshot.state.sequence,
       _faults = snapshot.state.faults {
+    _capnoProfile = snapshot.state.capnoProfile;
     _lung = snapshot.lung;
     _manual = snapshot.manualAlarms;
   }
@@ -130,6 +138,8 @@ class SimulationSession {
   int get id => _id;
   int _sequence;
   int get revision => _sequence;
+  CapnoProfile _capnoProfile = CapnoProfile.normal;
+  CapnoProfile get capnoProfile => _capnoProfile;
   Set<SignalFault> _faults;
   Set<SignalFault> get faults => _faults;
   void Function()? _undo;
@@ -164,6 +174,9 @@ class SimulationSession {
       case SetPaused(:final paused):
         if (patient.paused == paused) return null;
         paused ? patient.pause() : patient.resume();
+      case SetCapnoProfile(:final profile):
+        if (_capnoProfile == profile) return null;
+        _capnoProfile = profile;
       case SetFault(:final fault, :final active):
         if (_faults.contains(fault) == active) return null;
         final next = {..._faults};
@@ -181,6 +194,7 @@ class SimulationSession {
         _manual = const {};
         _undo = null;
         patient.reset();
+        _capnoProfile = CapnoProfile.normal;
         _faults = const {};
         _id++;
         _sequence = 0;

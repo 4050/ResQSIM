@@ -73,6 +73,10 @@ class PatientController extends ChangeNotifier implements PatientSource {
   void addNote(String text, Duration at, {int? generation}) => _dispatch(AddNote(text, at), generation: generation);
 
   @override
+  CapnoProfile get capnoProfile => _core.capnoProfile;
+  void setCapnoProfile(CapnoProfile profile) => _dispatch(SetCapnoProfile(profile));
+
+  @override
   Set<SignalFault> get faults => _core.faults;
   void toggleFault(SignalFault fault) => _dispatch(SetFault(fault, !faults.contains(fault)));
 

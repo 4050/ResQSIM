@@ -127,6 +127,11 @@ Keep physical checks open until verified on hardware.
   Ventilator pressure, flow and volume come from one 125 Hz mechanics model.
   Keep that model authoritative and share timing without duplicating physics.
 
+- 4.9.3 (branch): manual capnogram selection in instructor quick controls.
+  Normal, shark fin, rebreathing and curare cleft are illustrative shapes
+  pending instructor review. Profile changes apply immediately, independently
+  of numeric targets and sensors. Older displays fall back to normal.
+
 Generate ECG, pleth, capnography, airway pressure, flow and volume locally.
 Transmit parameters and timestamps. Test artifacts, detached sensors, pause,
 wraparound, erase gaps, scale and extrema. Define an input interface for

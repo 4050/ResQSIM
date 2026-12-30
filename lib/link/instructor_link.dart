@@ -91,6 +91,7 @@ class InstructorLink extends ChangeNotifier implements DeviceLink {
         paused: state.paused,
         elapsed: state.elapsed,
         session: state.session,
+        capnoProfile: state.capnoProfile,
         faults: state.faults,
       ).encode(),
     );

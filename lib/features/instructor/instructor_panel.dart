@@ -7,6 +7,7 @@ import '../../shared/ui/controls.dart';
 import '../../shared/ui/selected_builder.dart';
 import '../../state/monitor_feed.dart';
 import '../../state/patient_controller.dart';
+import 'capno_controls.dart';
 import 'mini_monitor.dart';
 import 'vertical_vital_scale.dart';
 
@@ -193,10 +194,7 @@ class _InstructorPanelState extends State<InstructorPanel> {
     return SingleChildScrollView(
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
-          ),
+          const SizedBox(height: 10),
           Text(strings.studentSensors, style: const TextStyle(color: dimColor)),
           Wrap(
             children: [
@@ -239,6 +237,12 @@ class _InstructorPanelState extends State<InstructorPanel> {
                   minWidth: 0,
                 ),
             ],
+          ),
+          const SizedBox(height: 12),
+          CapnoControls(profile: _c.capnoProfile, onChanged: _c.setCapnoProfile),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Text(strings.stageHint, style: const TextStyle(color: dimColor)),
           ),
           for (int i = 0; i < states.length; i += 2)
             Row(

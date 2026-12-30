@@ -15,6 +15,22 @@ import 'package:resqsim/state/ventilator_controller.dart';
 import 'package:resqsim_network/resqsim_network.dart';
 
 void main() {
+  test('capnogram choice survives restore independently of targets and sensor state', () {
+    final patient = PatientController();
+    addTearDown(patient.dispose);
+    patient.toggleFault(SignalFault.capnoOff);
+    patient.setCapnoProfile(CapnoProfile.cleft);
+    final restored = PatientController.fromSnapshot(patient.snapshot());
+    addTearDown(restored.dispose);
+    expect(restored.capnoProfile, CapnoProfile.cleft);
+    expect(restored.faults, contains(SignalFault.capnoOff));
+    for (final vital in Vital.values) {
+      expect(restored.vitals[vital], VitalSigns.initial()[vital]);
+    }
+    restored.reset();
+    expect(restored.capnoProfile, CapnoProfile.normal);
+  });
+
   testWidgets('monitor rejects previous sessions and clock rollback without consuming sequence', (tester) async {
     final (sender, receiver) = LoopbackTransport.pair();
     final screen = RemotePatient(receiver);
@@ -206,6 +222,7 @@ void main() {
       expect(s.monitor.delivery.confirmed, isNull);
       expect(s.lung.delivery.confirmed, isNull);
       s.patient.applyTargets({Vital.heartRate: 110.0 + i}, Duration.zero);
+      s.patient.setCapnoProfile(CapnoProfile.values[i % CapnoProfile.values.length]);
       s.lung.setLung(LungParam.resistance, 20.0 + i);
       if (i.isEven) s.patient.togglePause();
       if (i.isOdd) s.lung.clearAlarms();
@@ -220,6 +237,7 @@ void main() {
     await tester.pump();
     for (final (i, s) in stations.indexed) {
       expect(s.screen.vitals[Vital.heartRate], 110 + i);
+      expect(s.screen.capnoProfile, CapnoProfile.values[i % CapnoProfile.values.length]);
       expect(s.vent.lung.resistance, 20 + i);
       expect(s.vent.paused, i.isEven);
       expect(s.vent.alarms.manual.contains(VentAlarm.lowVolume), i.isEven);

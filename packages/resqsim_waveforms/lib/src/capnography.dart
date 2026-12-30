@@ -21,10 +21,26 @@ const double _downstrokeShare = 0.04;
 /// Plateau starts at this share of EtCO2 and rises to 1.0 (phase III slope).
 const double _plateauStart = 0.9;
 
+/// Illustrative training shapes. No profile changes a patient target.
+enum CapnoProfile { normal, sharkFin, rebreathing, cleft }
+
 /// CO2 as a share of EtCO2 (0..1) at [phase] of the breath cycle (0..1).
 /// The cycle starts with expiration.
-double capnoShape(double phase) {
+double capnoShape(double phase, [CapnoProfile profile = CapnoProfile.normal]) {
   final p = phase - phase.floorToDouble();
+  if (profile == CapnoProfile.sharkFin && p < _expirationShare) {
+    final t = p / _expirationShare;
+    return t * (2 - t);
+  }
+  final value = _normalShape(p);
+  return switch (profile) {
+    CapnoProfile.rebreathing => 0.16 + 0.84 * value,
+    CapnoProfile.cleft => value * (1 - 0.42 * _smooth(1 - (p - 0.36).abs() / 0.07)),
+    _ => value,
+  };
+}
+
+double _normalShape(double p) {
   if (p >= _expirationShare + _downstrokeShare) return 0; // phase I
   if (p >= _expirationShare) {
     // Phase 0: downstroke as inspiration begins.
@@ -57,6 +73,7 @@ class CapnoGenerator {
   }
 
   final int sampleRate;
+  CapnoProfile profile = CapnoProfile.normal;
 
   /// End-tidal CO2 in mmHg: the height of the plateau.
   double etco2;
@@ -85,7 +102,7 @@ class CapnoGenerator {
         emit(0);
         continue;
       }
-      emit(capnoShape(phase) * etco2);
+      emit(capnoShape(phase, profile) * etco2);
       final next = phase + math.max(_breathRate, _respRate) / 60 * dt;
       if (next < 1) {
         _phase = next;
