@@ -43,8 +43,14 @@ class MonitorFeed {
   set onBeat(void Function()? f) => _gen.onBeat = f;
 
   /// Generates [dt] of samples for [vitals] and repaints the traces.
-  void generate(Duration dt, VitalSigns vitals, {Set<SignalFault> faults = const {}}) {
+  void generate(
+    Duration dt,
+    VitalSigns vitals, {
+    CapnoProfile capnoProfile = CapnoProfile.normal,
+    Set<SignalFault> faults = const {},
+  }) {
     _gen.heartRate = vitals[Vital.heartRate];
+    _capno.profile = capnoProfile;
     _capno.respRate = vitals[Vital.respRate];
     _capno.etco2 = vitals[Vital.etco2];
     final count = _clock.advance(dt);

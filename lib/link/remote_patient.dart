@@ -56,6 +56,8 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
   @override
   int session = 0;
   @override
+  CapnoProfile capnoProfile = CapnoProfile.normal;
+  @override
   Set<SignalFault> faults = const {};
   int _lastSeq = -1;
   bool _versionMismatch = false;
@@ -107,6 +109,7 @@ class RemotePatient extends ChangeNotifier implements PatientSource, DisplayEndp
         _vitals = msg.vitals;
         _paused = msg.paused;
         session = msg.session;
+        capnoProfile = msg.capnoProfile;
         faults = msg.faults;
         _transport.send(AppliedMessage(LinkRole.monitor, msg.session, msg.seq).encode());
         notifyListeners();

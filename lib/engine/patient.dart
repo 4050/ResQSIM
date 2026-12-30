@@ -10,6 +10,8 @@ import 'dart:math' as math;
 
 import 'session_log.dart';
 
+export 'package:resqsim_waveforms/resqsim_waveforms.dart' show CapnoProfile;
+
 enum SignalFault { motion, electrode, perfusion, ecgOff, plethOff, cuffOff, capnoOff, respirationOff }
 
 /// Vital signs shown on the monitor in stage 1.

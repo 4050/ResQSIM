@@ -63,6 +63,8 @@ abstract class AppStrings {
   String get signalGood;
   String get noReadings;
   String get historyBp;
+  String get capnoControls;
+  String capnoName(CapnoProfile profile);
   String get signalControls;
   String get studentSensors;
   String get probeMissing;
@@ -304,6 +306,8 @@ abstract class AppStrings {
     'signalGood': signalGood,
     'noReadings': noReadings,
     'historyBp': historyBp,
+    'capnoControls': capnoControls,
+    for (final p in CapnoProfile.values) 'capno.${p.name}': capnoName(p),
     'signalControls': signalControls,
     'studentSensors': studentSensors,
     'probeMissing': probeMissing,
@@ -578,6 +582,15 @@ class EnStrings extends AppStrings {
   String get noReadings => 'No measurements yet';
   @override
   String get historyBp => 'NIBP history';
+  @override
+  String get capnoControls => 'Capnogram · immediate';
+  @override
+  String capnoName(CapnoProfile profile) => switch (profile) {
+    CapnoProfile.normal => 'Normal',
+    CapnoProfile.sharkFin => 'Shark fin',
+    CapnoProfile.rebreathing => 'Rebreathing',
+    CapnoProfile.cleft => 'Curare cleft',
+  };
   @override
   String get signalControls => 'Signal effects · immediate';
   @override

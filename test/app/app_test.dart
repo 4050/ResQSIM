@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/app/resqsim_app.dart';
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/l10n/strings.dart';
+import 'package:resqsim/shared/ui/controls.dart';
 
 const _frame = Duration(milliseconds: 16);
 
@@ -96,6 +97,9 @@ void main() {
     expect(find.byKey(const Key('nav.scenario')), findsNothing);
     expect(find.text(strings.scenario), findsNothing);
     await tap('presets');
+    await tap('capno.sharkFin');
+    expect(tester.widget<AppButton>(find.byKey(const Key('capno.sharkFin'))).selected, isTrue);
+    expect(tester.widget<AppButton>(find.byKey(const Key('capno.normal'))).selected, isFalse);
     await tap('student.ecgOff');
     await tap('student.capnoOff');
     expect(find.text(strings.noValue), findsNothing);

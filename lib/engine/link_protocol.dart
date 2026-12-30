@@ -92,9 +92,11 @@ class StateMessage extends LinkMessage {
     required this.paused,
     required this.elapsed,
     this.session = 0,
+    this.capnoProfile = CapnoProfile.normal,
     this.faults = const {},
   });
   final int session;
+  final CapnoProfile capnoProfile;
   final Set<SignalFault> faults;
 
   /// Increases with every state message; the monitor ignores older ones.
@@ -115,6 +117,7 @@ class StateMessage extends LinkMessage {
     'paused': paused,
     'elapsedMs': elapsed.inMilliseconds,
     'session': session,
+    if (capnoProfile != CapnoProfile.normal) 'capnoProfile': capnoProfile.name,
     'faults': [for (final f in faults) f.name],
   };
 
@@ -134,6 +137,7 @@ class StateMessage extends LinkMessage {
       station: _station(j),
       revision: j.containsKey('revision') ? _counter(j, 'revision') : null,
       session: j.containsKey("session") ? _counter(j, 'session') : 0,
+      capnoProfile: CapnoProfile.values.where((p) => p.name == j['capnoProfile']).firstOrNull ?? CapnoProfile.normal,
       faults: {
         for (final fault in SignalFault.values)
           if (j["faults"] case List items when items.contains(fault.name)) fault,

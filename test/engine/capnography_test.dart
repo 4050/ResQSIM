@@ -4,6 +4,23 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 void main() {
+  test('profiles preserve peak, cycle length and apnea while changing shape', () {
+    for (final profile in CapnoProfile.values) {
+      final generator = CapnoGenerator(respRate: 60, etco2: 45)..profile = profile;
+      final samples = <double>[];
+      generator.generate(500, samples.add);
+      expect(samples.reduce(math.max), closeTo(45, .01));
+      expect(samples.reduce(math.min), closeTo(profile == CapnoProfile.rebreathing ? 7.2 : 0, .01));
+      for (var i = 0; i < 250; i++) {
+        expect(samples[i], closeTo(samples[i + 250], 1e-8));
+      }
+      generator.respRate = 0;
+      generator.generate(10, (value) => expect(value, 0));
+    }
+    expect(capnoShape(.10, CapnoProfile.sharkFin), lessThan(capnoShape(.10)));
+    expect(capnoShape(.36, CapnoProfile.cleft), lessThan(capnoShape(.30, CapnoProfile.cleft)));
+  });
+
   group('capnoShape', () {
     test('starts at baseline, reaches 1.0 at end of plateau, returns to baseline', () {
       expect(capnoShape(0), closeTo(0, 1e-9));
