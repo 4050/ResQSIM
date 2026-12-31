@@ -59,6 +59,8 @@ class Browser {
   }
 
   void disableSound() {
+    stopCuff();
+    _cuffBuffer = null;
     stopAirflow();
     _audio?.close();
     _audio = null;
@@ -72,15 +74,48 @@ class Browser {
   bool _loading = false;
 
   Future<web.AudioBuffer> _sample(web.AudioContext ctx, String name) async {
-    final bytes = await rootBundle.load('assets/vent/$name.wav');
+    final bytes = await rootBundle.load('assets/$name.wav');
     final copy = Uint8List.fromList(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
     return ctx.decodeAudioData(copy.buffer.toJS).toDart;
+  }
+
+  Future<web.AudioBuffer>? _cuffBuffer;
+  web.AudioBufferSourceNode? _cuffSource;
+  int _cuffGeneration = 0;
+
+  void stopCuff() {
+    _cuffGeneration++;
+    _cuffSource?.stop();
+    _cuffSource?.disconnect();
+    _cuffSource = null;
+  }
+
+  Future<void> playCuff(Duration offset) async {
+    stopCuff();
+    final ctx = _audio;
+    if (ctx == null) return;
+    final generation = _cuffGeneration;
+    final start = ctx.currentTime;
+    try {
+      final sample = await (_cuffBuffer ??= _sample(ctx, 'monitor/cuff'));
+      if (generation != _cuffGeneration || ctx != _audio) return;
+      final position = offset.inMicroseconds / 1e6 + ctx.currentTime - start;
+      if (position >= sample.duration) return;
+      final source = ctx.createBufferSource();
+      source.buffer = sample;
+      source.connect(ctx.destination);
+      source.start(0, position);
+      _cuffSource = source;
+    } catch (error) {
+      if (ctx == _audio) _cuffBuffer = null;
+      debugPrint('Cuff audio unavailable: $error');
+    }
   }
 
   Future<void> _startLayers(web.AudioContext ctx) async {
     _loading = true;
     try {
-      final samples = await (_buffers ??= Future.wait([_sample(ctx, 'blower'), _sample(ctx, 'valve')]));
+      final samples = await (_buffers ??= Future.wait([_sample(ctx, 'vent/blower'), _sample(ctx, 'vent/valve')]));
       if (_mix == null || ctx != _audio) return;
       for (final buffer in samples) {
         final source = ctx.createBufferSource();

@@ -30,6 +30,7 @@ flutter:
   assets:
     - resqsim.png
     - assets/vent/
+    - assets/monitor/cuff.wav
   fonts:
     - family: Roboto
       fonts:

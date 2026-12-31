@@ -77,7 +77,31 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     _snapshots.clear();
   }
 
+  bool _cuffPlaying = false;
+
+  void _startCuff() {
+    setState(() => _cuff.start(_c.elapsed));
+    _syncCuff();
+  }
+
+  void _stopCuff() {
+    if (!_cuffPlaying) return;
+    _cuffPlaying = false;
+    _browser.stopCuff();
+  }
+
+  void _syncCuff() {
+    final offset = _cuff.position(_c.elapsed);
+    if (offset == null || !_driver.audible || !_browser.soundEnabled || _c.paused) {
+      _stopCuff();
+    } else if (!_cuffPlaying) {
+      _cuffPlaying = true;
+      _browser.playCuff(offset);
+    }
+  }
+
   void _clearReview() {
+    _stopCuff();
     _cuff.reset();
     _samples.clear();
     _review = false;
@@ -139,7 +163,10 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
         _thaw();
       }
     }
-    if (next.contains(nibpColor)) _cuff.disconnect();
+    if (next.contains(nibpColor)) {
+      _stopCuff();
+      _cuff.disconnect();
+    }
     setState(() {
       _remoteOff
         ..clear()
@@ -192,6 +219,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   }
 
   void _idle() {
+    _stopCuff();
     _beatTimer?.cancel();
     _beat.value = false;
     _audio.tick(_c.elapsed, Duration.zero, audible: false);
@@ -221,6 +249,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
     }
 
     final now = _c.elapsed;
+    _syncCuff();
     final tone = _audio.tick(
       now,
       elapsed,
@@ -240,6 +269,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
   @override
   void dispose() {
     _c.removeListener(_syncRunState);
+    _stopCuff();
     _driver.dispose();
     _statusTimer?.cancel();
     _beatTimer?.cancel();
@@ -1139,7 +1169,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
                 if ((DisplayStyle.of(context)?.monitorMode ?? 'classic') == 'classic')
                   AppButton(
                     _cuff.busy ? strings.measuring : strings.measureBp,
-                    _remoteOff.contains(nibpColor) || _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                    _remoteOff.contains(nibpColor) || _cuff.busy ? null : _startCuff,
                     minWidth: 0,
                   ),
               ],
@@ -1184,7 +1214,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
             Expanded(
               child: AppButton(
                 _cuff.busy ? strings.measuring : strings.measureBp,
-                _remoteOff.contains(nibpColor) || _cuff.busy ? null : () => setState(() => _cuff.start(_c.elapsed)),
+                _remoteOff.contains(nibpColor) || _cuff.busy ? null : _startCuff,
                 key: const Key('measureBp'),
                 minWidth: 0,
               ),
@@ -1194,6 +1224,7 @@ class _MonitorScreenState extends State<MonitorScreen> with SingleTickerProvider
           Flexible(
             child: AppButton(_browser.soundEnabled ? strings.soundOn : strings.soundOff, () {
               setState(() => _browser.soundEnabled ? _browser.disableSound() : _browser.enableSound());
+              _syncCuff();
             }, minWidth: 0),
           ),
           Flexible(

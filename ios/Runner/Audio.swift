@@ -5,6 +5,20 @@ final class StationAudio {
   private let engine = AVAudioEngine()
   private let tone = AVAudioPlayerNode()
   private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
+  private lazy var cuff: AVAudioPlayer? = {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/monitor/cuff.wav")
+    guard let url = Bundle.main.url(forResource: key, withExtension: nil) else { return nil }
+    return try? AVAudioPlayer(contentsOf: url)
+  }()
+
+  func playCuff(_ offset: Double) {
+    guard engine.isRunning, let cuff, offset >= 0, offset < cuff.duration else { return }
+    cuff.currentTime = offset
+    cuff.play()
+  }
+
+  func stopCuff() { cuff?.stop() }
+
   private lazy var blower = layer("blower")
   private lazy var valve = layer("valve")
 
@@ -51,6 +65,7 @@ final class StationAudio {
     try engine.start()
   }
   func stop() {
+    stopCuff()
     if engine.isRunning {
       blower?.stop()
       valve?.stop()

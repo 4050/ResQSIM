@@ -32,6 +32,8 @@ final class StationBridge {
         case "stop": if epoch == self.generation { self.stop() }
         case "awake": UIApplication.shared.isIdleTimerDisabled = true
         case "sound": try self.audio.enable(args["enabled"] as? Bool == true)
+        case "cuff": self.audio.playCuff(args["offset"] as? Double ?? 0)
+        case "stopCuff": self.audio.stopCuff()
         case "flow": self.audio.airflow(args)
         case "beep": self.audio.beep(args)
         default:

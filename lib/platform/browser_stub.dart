@@ -33,6 +33,16 @@ class Browser {
     if (onIPad) unawaited(stationChannel.invokeMethod<void>('sound', {'enabled': false}));
   }
 
+  Future<void> playCuff(Duration offset) async {
+    if (onIPad && _sound) {
+      await stationChannel.invokeMethod<void>('cuff', {'offset': offset.inMicroseconds / 1e6});
+    }
+  }
+
+  void stopCuff() {
+    if (onIPad && _sound) unawaited(stationChannel.invokeMethod<void>('stopCuff'));
+  }
+
   BreathMix _mix = silentBreath;
   void airflow(BreathMix mix) {
     if (!onIPad || !_sound || _mix == mix) return;
