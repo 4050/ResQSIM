@@ -13,6 +13,23 @@ List<VentSample> run(Ventilator vent, double seconds) {
 }
 
 void main() {
+  test('constant inspiratory flow still changes turbine pitch as pressure builds', () {
+    final vent = Ventilator();
+    vent.advance(const Duration(milliseconds: 100));
+    final early = vent.breathSound;
+    final flow = vent.currentFlow;
+    final pressure = vent.currentPressure;
+    vent.advance(const Duration(milliseconds: 800));
+    expect(vent.currentFlow, closeTo(flow, 1e-6));
+    expect(vent.currentPressure, greaterThan(pressure));
+    expect(vent.breathSound.speed, greaterThan(early.speed));
+    vent.advance(const Duration(milliseconds: 200));
+    final release = vent.breathSound;
+    vent.advance(const Duration(milliseconds: 1200));
+    expect(vent.breathSound.valve, lessThan(release.valve * .2));
+    expect(vent.breathSound.motor, greaterThan(0));
+  });
+
   test('motor and valve follow the simulated flow, including pauses and circuit loss', () {
     for (final mode in VentMode.values) {
       final vent = Ventilator(settings: VentSettings.initial().withMode(mode));
