@@ -11,6 +11,12 @@ class Cuff {
   String? reading;
   bool get busy => _started != null;
 
+  Duration? position(Duration now) {
+    final start = _started;
+    if (start == null || now < start || now - start >= cycle) return null;
+    return now - start;
+  }
+
   void start(Duration now) {
     _started = now;
   }
