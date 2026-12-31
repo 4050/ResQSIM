@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
-import '../engine/vent_alarms.dart';
-import '../engine/ventilator.dart';
 import 'sweep_buffer.dart';
 
 /// Wraps the engine's [Ventilator] for the UI: owns the waveform buffers and

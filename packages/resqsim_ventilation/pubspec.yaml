@@ -1,0 +1,11 @@
+name: resqsim_ventilation
+description: Mechanical ventilation, circuit measurements and training alarm logic.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  resqsim_waveforms: ^0.1.0

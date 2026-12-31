@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 import 'package:resqsim_waveforms/resqsim_waveforms.dart';
 
 void main() {

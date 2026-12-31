@@ -12,10 +12,9 @@
 import 'dart:convert';
 
 import 'package:resqsim_network/network_protocol.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 import 'patient.dart';
-import 'vent_alarms.dart';
-import 'ventilator.dart';
 
 export 'package:resqsim_network/network_protocol.dart' show LinkRole, linkProtocolVersion;
 

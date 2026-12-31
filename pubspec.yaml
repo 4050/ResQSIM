@@ -5,6 +5,7 @@ version: 0.1.0+1
 
 workspace:
   - packages/resqsim_network
+  - packages/resqsim_ventilation
   - packages/resqsim_waveforms
 
 environment:
@@ -12,6 +13,7 @@ environment:
 
 # Every new dependency is a deliberate decision: we watch the build size.
 dependencies:
+  resqsim_ventilation: ^0.1.0
   resqsim_waveforms: ^0.1.0
   resqsim_network: ^0.1.0
   flutter:
@@ -27,6 +29,7 @@ flutter:
   uses-material-design: false
   assets:
     - resqsim.png
+    - assets/vent/
   fonts:
     - family: Roboto
       fonts:

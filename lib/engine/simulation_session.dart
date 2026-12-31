@@ -1,8 +1,8 @@
 import 'dart:math';
 
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
+
 import 'patient.dart';
-import 'vent_alarms.dart';
-import 'ventilator.dart';
 
 sealed class SimulationCommand {
   const SimulationCommand();

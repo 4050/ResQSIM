@@ -4,9 +4,10 @@
 // English is the only language for now; Ukrainian will be added as another
 // implementation of [AppStrings] (no extra packages, to keep the build small).
 
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
+
 import '../engine/link_protocol.dart';
 import '../engine/patient.dart';
-import '../engine/ventilator.dart';
 
 abstract class AppStrings {
   const AppStrings();

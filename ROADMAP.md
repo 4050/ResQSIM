@@ -132,6 +132,11 @@ Keep physical checks open until verified on hardware.
   pending instructor review. Profile changes apply immediately, independently
   of numeric targets and sensors. Older displays fall back to normal.
 
+- 4.9.4 (branch): extract ventilation mechanics and alarms into
+  `resqsim_ventilation`. Mix offline blower and valve samples from the same
+  flow that drives the traces. Verify sound balance on physical tablets.
+  Existing mechanics and alarm patterns are unchanged.
+
 Generate ECG, pleth, capnography, airway pressure, flow and volume locally.
 Transmit parameters and timestamps. Test artifacts, detached sensors, pause,
 wraparound, erase gaps, scale and extrema. Define an input interface for

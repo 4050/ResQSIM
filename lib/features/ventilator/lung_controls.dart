@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
-import '../../engine/ventilator.dart';
 import '../../l10n/strings.dart';
 import '../../shared/ui/controls.dart';
 import '../../state/ventilator_controller.dart';

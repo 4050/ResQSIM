@@ -1,8 +1,6 @@
 import 'package:flutter/widgets.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
-import '../../engine/vent_alarms.dart';
-import '../../engine/vent_audio.dart';
-import '../../engine/ventilator.dart';
 import '../../l10n/strings.dart';
 import '../../platform/platform.dart';
 import '../../shared/ui/controls.dart';
@@ -82,7 +80,7 @@ class _VentilatorScreenState extends State<VentilatorScreen> with SingleTickerPr
     final note = _audio.tick(elapsed, tone);
     if (note != null) _browser.beep(frequency: note, seconds: .12, volume: .12);
     if (playing && _breaths) {
-      _browser.airflow(_c.ventilator.currentFlow);
+      _browser.airflow(_c.ventilator.breathSound);
     } else {
       _browser.stopAirflow();
     }

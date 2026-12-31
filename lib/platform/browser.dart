@@ -2,8 +2,11 @@
 // The project targets the web only, so package:web is imported directly.
 
 import 'dart:js_interop';
-import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart' show rootBundle;
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 import 'package:web/web.dart' as web;
 
 class Browser {
@@ -59,60 +62,79 @@ class Browser {
     stopAirflow();
     _audio?.close();
     _audio = null;
+    _buffers = null;
+    _failed = false;
   }
 
-  web.AudioBufferSourceNode? _noise;
-  web.BiquadFilterNode? _filter;
-  web.GainNode? _level;
-  double _lastFlow = 0;
+  Future<List<web.AudioBuffer>>? _buffers;
+  final _layers = <(web.AudioBufferSourceNode, web.GainNode)>[];
+  BreathMix? _mix;
+  bool _loading = false;
 
-  /// One reusable filtered noise source. No sound files or network requests.
-  void airflow(double flow) {
-    final ctx = _audio;
-    if (ctx == null || !flow.isFinite) return;
-    if (flow.abs() < .5) flow = 0;
-    if (flow == _lastFlow) return;
-    _lastFlow = flow;
-    if (_noise == null) {
-      final rate = ctx.sampleRate;
-      final buffer = ctx.createBuffer(1, (rate * 2).round(), rate);
-      final samples = buffer.getChannelData(0).toDart;
-      final random = math.Random(43);
-      for (var i = 0; i < samples.length; i++) {
-        samples[i] = random.nextDouble() * 2 - 1;
+  Future<web.AudioBuffer> _sample(web.AudioContext ctx, String name) async {
+    final bytes = await rootBundle.load('assets/vent/$name.wav');
+    final copy = Uint8List.fromList(bytes.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes));
+    return ctx.decodeAudioData(copy.buffer.toJS).toDart;
+  }
+
+  Future<void> _startLayers(web.AudioContext ctx) async {
+    _loading = true;
+    try {
+      final samples = await (_buffers ??= Future.wait([_sample(ctx, 'blower'), _sample(ctx, 'valve')]));
+      if (_mix == null || ctx != _audio) return;
+      for (final buffer in samples) {
+        final source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.loop = true;
+        final gain = ctx.createGain();
+        gain.gain.value = 0;
+        source.connect(gain);
+        gain.connect(ctx.destination);
+        source.start();
+        _layers.add((source, gain));
       }
-      final noise = ctx.createBufferSource();
-      noise.buffer = buffer;
-      noise.loop = true;
-      final filter = ctx.createBiquadFilter();
-      filter.type = 'bandpass';
-      filter.Q.value = .8;
-      final level = ctx.createGain();
-      level.gain.value = 0;
-      noise.connect(filter);
-      filter.connect(level);
-      level.connect(ctx.destination);
-      noise.start();
-      _noise = noise;
-      _filter = filter;
-      _level = level;
+      _updateLayers(ctx, _mix!);
+    } catch (error) {
+      // Missing assets must not disable alarm playback or retry every frame.
+      if (ctx != _audio) return;
+      stopAirflow();
+      _failed = true;
+      debugPrint('Ventilation audio unavailable: $error');
+    } finally {
+      _loading = false;
     }
-    final strength = math.sqrt((flow.abs() / 65).clamp(0.0, 1.0));
+  }
+
+  bool _failed = false;
+  void airflow(BreathMix mix) {
+    final ctx = _audio;
+    if (ctx == null || _failed) return;
+    if (_layers.isNotEmpty && mix == _mix) return;
+    _mix = mix;
+    if (_layers.isEmpty) {
+      if (!_loading) _startLayers(ctx);
+      return;
+    }
+    _updateLayers(ctx, mix);
+  }
+
+  void _updateLayers(web.AudioContext ctx, BreathMix mix) {
     final now = ctx.currentTime;
-    final inhale = flow > 0;
-    _filter!.frequency.setTargetAtTime((inhale ? 850 : 360) + strength * (inhale ? 900 : 530), now, .04);
-    _level!.gain.setTargetAtTime(strength * (inhale ? .18 : .14), now, .035);
+    for (final (i, (source, gain)) in _layers.indexed) {
+      final motor = i == 0;
+      source.playbackRate.setTargetAtTime(motor ? mix.speed : mix.valveSpeed, now, motor ? .09 : .03);
+      gain.gain.setTargetAtTime(motor ? mix.motor : mix.valve, now, motor ? .055 : .018);
+    }
   }
 
   void stopAirflow() {
-    _noise?.stop();
-    _noise?.disconnect();
-    _filter?.disconnect();
-    _level?.disconnect();
-    _noise = null;
-    _filter = null;
-    _level = null;
-    _lastFlow = 0;
+    _mix = null;
+    for (final (source, gain) in _layers) {
+      source.stop();
+      source.disconnect();
+      gain.disconnect();
+    }
+    _layers.clear();
   }
 
   /// Short tone, e.g. on every QRS.

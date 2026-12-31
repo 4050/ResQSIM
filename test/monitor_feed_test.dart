@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/patient.dart';
 import 'package:resqsim/state/monitor_feed.dart';
-import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 void main() {
   test('irregular frames preserve all six signals across a pause', () {

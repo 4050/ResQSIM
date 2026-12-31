@@ -4,10 +4,10 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/engine/vent_alarms.dart';
 import 'package:resqsim/state/monitor_feed.dart';
 import 'package:resqsim/state/patient_controller.dart';
 import 'package:resqsim/state/ventilator_controller.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 void main() {
   test('four simulated hours of monitor and ventilation with fixed waveform storage', () {
