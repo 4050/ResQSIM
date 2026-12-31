@@ -1,7 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/link/instructor_link.dart';
 import 'package:resqsim/link/remote_patient.dart';
 import 'package:resqsim/link/remote_ventilator.dart';
@@ -9,6 +8,7 @@ import 'package:resqsim/link/ventilator_link.dart';
 import 'package:resqsim/state/patient_controller.dart';
 import 'package:resqsim/state/ventilator_controller.dart';
 import 'package:resqsim_network/resqsim_network.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 void main() {
   testWidgets('new transports restart packet numbers but cannot roll back a bound station', (tester) async {

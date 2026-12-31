@@ -1,27 +1,45 @@
+import Flutter
 import AVFoundation
 
 final class StationAudio {
   private let engine = AVAudioEngine()
   private let tone = AVAudioPlayerNode()
-  private let air = AVAudioPlayerNode()
-  private let filter = AVAudioUnitEQ(numberOfBands: 1)
   private let format = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
-  var flow: Double = 0 {
-    didSet {
-      air.volume = Float(min(1, sqrt(abs(flow) / 65))) * 0.16
-      filter.bands[0].frequency = flow > 0 ? 1300 : 610
-    }
+  private lazy var blower = layer("blower")
+  private lazy var valve = layer("valve")
+
+  private func layer(_ name: String) -> AVAudioPlayer? {
+    let key = FlutterDartProject.lookupKey(forAsset: "assets/vent/\(name).wav")
+    guard let url = Bundle.main.url(forResource: key, withExtension: nil),
+          let player = try? AVAudioPlayer(contentsOf: url) else { return nil }
+    player.numberOfLoops = -1
+    player.enableRate = true
+    player.volume = 0
+    player.prepareToPlay()
+    return player
   }
+
+  func airflow(_ args: [String: Any]) {
+    guard engine.isRunning else { return }
+    func update(_ player: AVAudioPlayer?, _ level: String, _ speed: String, _ fade: Double) {
+      guard let player, let volume = args[level] as? Double,
+            let rate = args[speed] as? Double else { return }
+      if volume <= 0 {
+        player.volume = 0
+        player.pause()
+        return
+      }
+      player.rate = Float(rate)
+      if !player.isPlaying { player.play() }
+      player.setVolume(Float(volume), fadeDuration: fade)
+    }
+    update(blower, "motor", "speed", 0.055)
+    update(valve, "valve", "valveSpeed", 0.018)
+  }
+
   init() {
     engine.attach(tone)
-    engine.attach(air)
-    engine.attach(filter)
-    filter.bands[0].filterType = .bandPass
-    filter.bands[0].bandwidth = 1
-    filter.bands[0].bypass = false
     engine.connect(tone, to: engine.mainMixerNode, format: format)
-    engine.connect(air, to: filter, format: format)
-    engine.connect(filter, to: engine.mainMixerNode, format: format)
   }
   func enable(_ on: Bool) throws {
     if !on {
@@ -31,15 +49,14 @@ final class StationAudio {
     if engine.isRunning { return }
     try AVAudioSession.sharedInstance().setCategory(.playback, options: [.mixWithOthers])
     try engine.start()
-    let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 44100)!
-    buffer.frameLength = 44100
-    for i in 0..<44100 { buffer.floatChannelData![0][i] = Float.random(in: -1...1) }
-    air.volume = 0
-    air.scheduleBuffer(buffer, at: nil, options: .loops)
-    air.play()
   }
   func stop() {
-    air.stop()
+    if engine.isRunning {
+      blower?.stop()
+      valve?.stop()
+      blower?.volume = 0
+      valve?.volume = 0
+    }
     tone.stop()
     engine.stop()
   }

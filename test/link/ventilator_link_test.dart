@@ -1,12 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
-import 'package:resqsim/engine/vent_alarms.dart';
-import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/link/remote_ventilator.dart';
 import 'package:resqsim/link/ventilator_link.dart';
 import 'package:resqsim/state/patient_controller.dart';
 import 'package:resqsim/state/ventilator_controller.dart';
 import 'package:resqsim_network/resqsim_network.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 Future<void> _flush() async {
   for (var i = 0; i < 3; i++) {

@@ -32,7 +32,7 @@ final class StationBridge {
         case "stop": if epoch == self.generation { self.stop() }
         case "awake": UIApplication.shared.isIdleTimerDisabled = true
         case "sound": try self.audio.enable(args["enabled"] as? Bool == true)
-        case "flow": self.audio.flow = args["flow"] as? Double ?? 0
+        case "flow": self.audio.airflow(args)
         case "beep": self.audio.beep(args)
         default:
           guard epoch == self.generation, let slot = self.slots[role] else {

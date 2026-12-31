@@ -361,6 +361,9 @@ class Ventilator {
   // Keep intermediate integration steps in scalars. Only the final step
   // escapes as an immutable sample when a waveform consumer is present.
   double get currentFlow => _sampleFlow;
+
+  /// Most recent airway pressure in cmH2O, sampled with [currentFlow].
+  double get currentPressure => _samplePressure;
   late double _samplePressure = _breath[VentSetting.peep];
   double _sampleFlow = 0;
   double _sampleVolume = 0;

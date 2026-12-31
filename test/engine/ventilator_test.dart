@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 /// Runs [vent] for [seconds] and returns every sample.
 List<VentSample> run(Ventilator vent, double seconds) {
@@ -13,6 +13,53 @@ List<VentSample> run(Ventilator vent, double seconds) {
 }
 
 void main() {
+  test('constant inspiratory flow still changes turbine pitch as pressure builds', () {
+    final vent = Ventilator();
+    vent.advance(const Duration(milliseconds: 100));
+    final early = vent.breathSound;
+    final flow = vent.currentFlow;
+    final pressure = vent.currentPressure;
+    vent.advance(const Duration(milliseconds: 800));
+    expect(vent.currentFlow, closeTo(flow, 1e-6));
+    expect(vent.currentPressure, greaterThan(pressure));
+    expect(vent.breathSound.speed, greaterThan(early.speed));
+    vent.advance(const Duration(milliseconds: 200));
+    final release = vent.breathSound;
+    vent.advance(const Duration(milliseconds: 1200));
+    expect(vent.breathSound.valve, lessThan(release.valve * .2));
+    expect(vent.breathSound.motor, greaterThan(0));
+  });
+
+  test('motor and valve follow the simulated flow, including pauses and circuit loss', () {
+    for (final mode in VentMode.values) {
+      final vent = Ventilator(settings: VentSettings.initial().withMode(mode));
+      vent.advance(const Duration(milliseconds: 100));
+      final inhale = vent.breathSound;
+      expect(inhale.motor, greaterThan(inhale.valve));
+      vent.advance(const Duration(milliseconds: 950));
+      final release = vent.breathSound;
+      expect(release.valve, greaterThan(release.motor));
+      expect(release.speed, lessThan(inhale.speed));
+      vent.advance(const Duration(seconds: 2));
+      expect(vent.breathSound.valve, lessThan(release.valve));
+      vent.pause();
+      expect(vent.breathSound, silentBreath);
+      vent.resume();
+      vent.lung = const Lung(compliance: 50, resistance: 10, leak: 100);
+      vent.advance(const Duration(milliseconds: 50));
+      expect(vent.currentFlow, 0);
+      expect(vent.breathSound.valve, greaterThan(0));
+      expect(vent.breathSound.motor, lessThan(inhale.motor));
+    }
+  });
+
+  test('inspiratory hold stops the moving gas sound', () {
+    final vent = Ventilator()..requestHold(BreathHold.inspiration);
+    vent.advance(const Duration(milliseconds: 1100));
+    expect(vent.holding, isTrue);
+    expect(vent.breathSound, silentBreath);
+  });
+
   group('VentSetting', () {
     test('normalize clamps to the limits and rounds to the step', () {
       expect(VentSetting.tidalVolume.normalize(10), 50);

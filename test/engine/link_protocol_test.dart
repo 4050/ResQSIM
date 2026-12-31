@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/link_protocol.dart';
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/engine/ventilator.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 void main() {
   test('Probe validation rejects unrelated versions, invalid routes and replayable zero sequences', () {

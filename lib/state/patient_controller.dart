@@ -1,9 +1,8 @@
 import 'package:flutter/foundation.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 import '../engine/patient.dart';
 import '../engine/simulation_session.dart';
-import '../engine/vent_alarms.dart';
-import '../engine/ventilator.dart';
 import 'patient_source.dart';
 
 /// Wraps the engine's [Patient] for the UI: notifies listeners after every

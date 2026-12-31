@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:resqsim_network/resqsim_network.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
-import '../../engine/ventilator.dart';
 import '../../l10n/strings.dart';
 import '../../link/device_link.dart';
 import '../../link/ventilator_link.dart';

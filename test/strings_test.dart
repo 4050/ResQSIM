@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:resqsim/engine/patient.dart';
-import 'package:resqsim/engine/ventilator.dart';
 import 'package:resqsim/l10n/strings.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 void main() {
   const en = EnStrings();

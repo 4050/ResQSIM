@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:resqsim_network/resqsim_network.dart';
+import 'package:resqsim_ventilation/resqsim_ventilation.dart';
 
 class Browser {
   String monitorMode = 'native';
@@ -28,17 +29,25 @@ class Browser {
 
   void disableSound() {
     _sound = false;
+    _mix = silentBreath;
     if (onIPad) unawaited(stationChannel.invokeMethod<void>('sound', {'enabled': false}));
   }
 
-  double _flow = 0;
-  void airflow(double flow) {
-    if (!onIPad || !_sound || _flow == flow) return;
-    _flow = flow;
-    unawaited(stationChannel.invokeMethod<void>('flow', {'flow': flow}));
+  BreathMix _mix = silentBreath;
+  void airflow(BreathMix mix) {
+    if (!onIPad || !_sound || _mix == mix) return;
+    _mix = mix;
+    unawaited(
+      stationChannel.invokeMethod<void>('flow', {
+        'motor': mix.motor,
+        'valve': mix.valve,
+        'speed': mix.speed,
+        'valveSpeed': mix.valveSpeed,
+      }),
+    );
   }
 
-  void stopAirflow() => airflow(0);
+  void stopAirflow() => airflow(silentBreath);
   void beep({double frequency = 880, double seconds = 0.07, double volume = 0.15}) {
     if (onIPad && _sound) {
       unawaited(
