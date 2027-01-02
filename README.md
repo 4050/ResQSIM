@@ -108,6 +108,16 @@ One-time setup:
 
 Without the secrets the build and tests still run; only the deploy step is skipped.
 
+## Landing page
+
+`web/about/` is a static one-page site about ResQSim, without Flutter or a build step. `flutter build web` copies it, so it is published with the app at `/about/` and the root URL keeps opening the simulator. It is not part of the offline cache.
+
+- Preview: `python3 -m http.server 8080 -d web`, then open `http://localhost:8080/about/`.
+- Checks: `node --test test/web/landing.test.mjs`.
+- The live demo uses `web/about/waveforms.js`, a port of `packages/resqsim_waveforms`. Change both together.
+- Screenshots show the Native display style. Retake them when the screens change.
+- "Open the simulator" links to `../`. Update both links if the page moves to its own domain.
+
 ## Installing on an iPad
 
 1. With internet, open the Netlify URL (`https://<site>.netlify.app`) in Safari.

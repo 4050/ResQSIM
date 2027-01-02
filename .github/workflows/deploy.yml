@@ -21,7 +21,7 @@ jobs:
           channel: stable
           cache: true
 
-      - run: node --test test/network/*.test.mjs
+      - run: node --test test/network/*.test.mjs test/web/*.test.mjs
       - run: flutter pub get
       - run: flutter analyze
       - name: Test networking independently
