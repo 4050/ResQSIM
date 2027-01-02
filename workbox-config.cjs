@@ -27,6 +27,9 @@ module.exports = {
   maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
   swDest: 'build/web/sw.js',
   navigateFallback: 'index.html',
+  // The landing page is a separate site: without this, a device that already
+  // has the app installed would get the app instead of /about/.
+  navigateFallbackDenylist: [/^\/about(\/|$)/],
   skipWaiting: true,
   clientsClaim: true,
   cleanupOutdatedCaches: true,
