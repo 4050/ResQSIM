@@ -25,6 +25,7 @@ test('does not name equipment vendors', () => {
 test('loads only local files that exist', () => {
   const refs = [
     ...[...html.matchAll(/(?:src|href)="([^"#]+)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/srcset="([^"]+)"/g)].flatMap((m) => m[1].split(',').map((s) => s.trim().split(' ')[0])),
     ...[...css.matchAll(/url\(([^)]+)\)/g)].map((m) => m[1]),
   ];
   assert.ok(refs.length > 8);
@@ -37,6 +38,20 @@ test('loads only local files that exist', () => {
 test('section links and form labels point to existing elements', () => {
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
   for (const [, id] of html.matchAll(/(?:href="#|for=")([^"]+)"/g)) assert.ok(ids.has(id), id);
+});
+
+test('specifications match the limits in the simulator', () => {
+  const dart = ['lib/engine/patient.dart', 'packages/resqsim_ventilation/lib/src/ventilator.dart']
+    .map((path) => readFileSync(new URL(path, root), 'utf8'))
+    .join('\n');
+  const specs = [...html.matchAll(/data-spec="(\w+)">([\d.]+)–([\d.]+) /g)];
+  assert.equal(specs.length, [...html.matchAll(/data-spec=/g)].length);
+  assert.ok(specs.length >= 14);
+  for (const [, name, min, max] of specs) {
+    const limits = dart.match(new RegExp(`\\b${name}\\(min: ([\\d.]+), max: ([\\d.]+)`));
+    assert.ok(limits, `${name} is not in the engine`);
+    assert.deepEqual([Number(min), Number(max)], [Number(limits[1]), Number(limits[2])], name);
+  }
 });
 
 test('every image has alt text and a reserved size', () => {

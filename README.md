@@ -115,8 +115,9 @@ Without the secrets the build and tests still run; only the deploy step is skipp
 - Preview: `python3 -m http.server 8080 -d web`, then open `http://localhost:8080/about/`.
 - Checks: `node --test test/web/landing.test.mjs`.
 - The live demo uses `web/about/waveforms.js`, a port of `packages/resqsim_waveforms`. Change both together.
-- Screenshots show the Native display style. Retake them when the screens change.
-- "Open the simulator" links to `../`. Update both links if the page moves to its own domain.
+- Screenshots show the Native display style on three linked devices. Retake them when the screens change.
+- The ranges under Specifications are tested against the engine limits.
+- "Open the simulator" links to `../`. Update these links if the page moves to its own domain.
 
 ## Installing on an iPad
 

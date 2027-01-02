@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>ResQSim: patient monitor and ventilator simulator for iPad</title>
-  <meta name="description" content="ResQSim turns iPads into a training patient monitor, a ventilator and an instructor tablet. For training only, not a medical device.">
+  <title>ResQSim: patient monitor and ventilator training on iPad</title>
+  <meta name="description" content="ResQSim turns iPads into a simulated patient monitor and ventilator, controlled live from an instructor tablet. For training only, not a medical device.">
   <meta property="og:title" content="ResQSim">
-  <meta property="og:description" content="Training patient monitor, ventilator and instructor tablet on iPad. Not a medical device.">
+  <meta property="og:description" content="A simulated patient monitor and ventilator on iPad, controlled live from an instructor tablet. For training only.">
   <meta property="og:type" content="website">
   <meta name="theme-color" content="#000f24">
   <link rel="icon" type="image/png" href="../favicon.png">
-  <link rel="preload" href="fonts/roboto-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/roboto-medium.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="demo.js"></script>
 </head>
@@ -18,93 +18,180 @@
   <header class="band top">
     <a class="logo" href="#top" aria-label="ResQSim by artesans"><img src="img/logo.svg" alt="" width="1190" height="290"></a>
     <nav aria-label="Main">
-      <a href="#devices">Devices</a>
-      <a href="#session">Running a session</a>
-      <a href="#details">Details</a>
+      <a href="#product">Product</a>
+      <a href="#setup">Setup</a>
+      <a href="#specs">Specifications</a>
+      <a href="#faq">Questions</a>
     </nav>
-    <p class="sim">SIMULATION · TRAINING ONLY</p>
+    <a class="button small" href="../">Open simulator</a>
   </header>
 
   <main id="top">
     <section class="band hero">
-      <div class="pitch">
-        <h1>A training patient monitor you control</h1>
-        <p>ResQSim turns iPads into a training patient monitor, a ventilator and an instructor tablet. The instructor changes the patient, and the team reads it on the screens and responds.</p>
-        <a class="button" href="../">Open the simulator</a>
+      <p class="sim">SIMULATION · TRAINING ONLY</p>
+      <h1>Patient monitor and ventilator training on iPad</h1>
+      <p class="lead">Run a simulated patient from the instructor tablet. Your team reads the monitor, sets the ventilator and responds as the patient changes.</p>
+      <p class="actions"><a class="button" href="../">Open the simulator</a><a class="button ghost" href="#demo">Try the live demo</a></p>
+      <div class="stage">
+        <figure class="ipad left"><img src="img/monitor-1600.webp" srcset="img/monitor-800.webp 800w, img/monitor-1600.webp 1600w" sizes="(max-width: 700px) 45vw, 500px" width="1600" height="1112" alt="Patient monitor with ECG, pleth and CO2 traces"></figure>
+        <figure class="ipad right"><img src="img/ventilator-1600.webp" srcset="img/ventilator-800.webp 800w, img/ventilator-1600.webp 1600w" sizes="(max-width: 700px) 45vw, 500px" width="1600" height="1112" alt="Ventilator with pressure, flow and volume curves"></figure>
+        <figure class="ipad front"><img src="img/instructor-1600.webp" srcset="img/instructor-800.webp 800w, img/instructor-1600.webp 1600w" sizes="(max-width: 700px) 90vw, 680px" width="1600" height="1112" alt="Instructor tablet with sliders for every vital sign, connected to the monitor and ventilator"></figure>
       </div>
+    </section>
 
-      <div class="tablet" id="monitor" role="group" aria-label="Live demo of the patient monitor">
+    <section class="band audience" aria-labelledby="audience-title">
+      <h2 id="audience-title">Built for hands-on teaching</h2>
+      <div><h3>Ambulance crews</h3><p>Practise assessing and reassessing a patient whose condition changes during the exercise.</p></div>
+      <div><h3>Intensive care teams</h3><p>Adjust ventilator settings and see how airway pressure, flow and volume respond.</p></div>
+      <div><h3>Medical and nursing students</h3><p>Learn to read a monitor, connect sensors and recognise when a reading cannot be trusted.</p></div>
+    </section>
+
+    <section class="band demo" id="demo">
+      <div class="intro">
+        <h2>Change a value and watch the monitor follow</h2>
+        <p>This is a small live version of what the instructor does during a session.</p>
+        <form class="sliders" aria-label="Instructor controls for the demo" onsubmit="return false">
+          <label class="ecg" for="set-hr">Heart rate, bpm <output for="set-hr" data-value="hr">75</output></label>
+          <input class="ecg" id="set-hr" type="range" min="40" max="160" value="75">
+          <label class="white" for="set-rr">Respiratory rate, /min <output for="set-rr" data-value="rr">14</output></label>
+          <input class="white" id="set-rr" type="range" min="6" max="40" value="14">
+          <label class="co2" for="set-etco2">EtCO2, mmHg <output for="set-etco2" data-value="etco2">38</output></label>
+          <input class="co2" id="set-etco2" type="range" min="10" max="60" value="38">
+        </form>
+      </div>
+      <div class="ipad tablet" id="monitor" role="group" aria-label="Live demo of the patient monitor">
         <p class="bar"><b>ResQSim</b> <span>SIMULATION · TRAINING ONLY</span></p>
         <div class="row ecg"><div class="trace"><span>II</span><canvas id="trace-ecg"></canvas></div><p class="tile">HR <b data-value="hr">75</b></p></div>
         <div class="row pleth"><div class="trace"><span>Pleth</span><canvas id="trace-pleth"></canvas></div><p class="tile">SpO2 % <b>98</b></p></div>
         <div class="row co2"><div class="trace"><span>CO2</span><canvas id="trace-co2"></canvas></div><p class="tile">EtCO2 mmHg <b data-value="etco2">38</b></p></div>
-        <div class="row last"><p class="tile nibp">NIBP mmHg <b>120/80</b></p><p class="tile rr">RR <b data-value="rr">14</b></p></div>
+        <div class="row"><p class="tile nibp">NIBP mmHg <b>120/80</b></p><p class="tile rr">RR <b data-value="rr">14</b></p></div>
       </div>
-
-      <form class="sliders" aria-label="Instructor controls for the demo" onsubmit="return false">
-        <h2>Try it as the instructor</h2>
-        <label class="ecg" for="set-hr">Heart rate <output for="set-hr" data-value="hr">75</output></label>
-        <input class="ecg" id="set-hr" type="range" min="40" max="160" value="75">
-        <label class="white" for="set-rr">Respiratory rate <output for="set-rr" data-value="rr">14</output></label>
-        <input class="white" id="set-rr" type="range" min="6" max="40" value="14">
-        <label class="co2" for="set-etco2">EtCO2, mmHg <output for="set-etco2" data-value="etco2">38</output></label>
-        <input class="co2" id="set-etco2" type="range" min="10" max="60" value="38">
-      </form>
     </section>
 
-    <section class="band devices" id="devices">
-      <h2>Three iPads, one patient</h2>
-      <article class="wide">
-        <img src="img/instructor.webp" width="1600" height="1112" loading="lazy" alt="Instructor tablet: a small copy of the monitor on the left, sliders for heart rate, SpO2, blood pressure, EtCO2 and respiratory rate on the right">
+    <section class="band product" id="product">
+      <h2>Three roles in one app</h2>
+      <article>
+        <figure class="ipad"><img src="img/instructor-1600.webp" srcset="img/instructor-800.webp 800w, img/instructor-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 700px" width="1600" height="1112" loading="lazy" alt="Instructor tablet: a copy of the monitor on the left, patient controls on the right"></figure>
         <div>
           <h3>Instructor tablet</h3>
-          <p>Every vital sign is set by hand, so the patient does what your lesson needs.</p>
+          <p>You decide what happens to the patient and when. The tablet mirrors the monitor, so you see what the team sees.</p>
           <ul>
-            <li>Change heart rate, SpO2, blood pressure, EtCO2 and respiratory rate</li>
-            <li>Apply a change at once or spread it over up to two minutes</li>
-            <li>Start from presets and undo the last change</li>
-            <li>Pause the session and add timestamped notes</li>
+            <li>Set each vital sign directly or start from a preset</li>
+            <li>Apply changes at once or gradually, over up to two minutes</li>
+            <li>Add motion artefacts or disconnect a sensor</li>
+            <li>Pause, undo and keep timestamped notes in the session log</li>
           </ul>
         </div>
       </article>
       <article>
-        <img src="img/monitor.webp" width="1600" height="1112" loading="lazy" alt="Patient monitor: ECG, pleth and CO2 traces with large numbers for heart rate, SpO2, EtCO2, blood pressure and respiratory rate">
-        <h3>Patient monitor</h3>
-        <p>ECG in sinus rhythm, pleth and capnogram sweep across the screen with a beep on every QRS. Trainees start blood pressure measurements, attach or remove sensors and adjust alarm limits.</p>
+        <figure class="ipad"><img src="img/monitor-1600.webp" srcset="img/monitor-800.webp 800w, img/monitor-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 700px" width="1600" height="1112" loading="lazy" alt="Patient monitor with large numbers for heart rate, SpO2, EtCO2, blood pressure and respiratory rate"></figure>
+        <div>
+          <h3>Patient monitor</h3>
+          <p>Trainees connect sensors, start measurements and set alarm limits themselves.</p>
+          <ul>
+            <li>ECG in leads I, II and III, pleth and capnogram</li>
+            <li>Blood pressure on demand or at set intervals</li>
+            <li>Adjustable heart rate and SpO2 alarm limits</li>
+            <li>A tone on every QRS complex</li>
+          </ul>
+        </div>
       </article>
       <article>
-        <img src="img/ventilator.webp" width="1600" height="1112" loading="lazy" alt="Ventilator: pressure, flow and volume curves, measured values and settings for tidal volume, rate, PEEP, inspiratory time and FiO2">
-        <h3>Ventilator</h3>
-        <p>Volume- and pressure-controlled ventilation with pressure, flow and volume curves, loops and breath holds. The instructor changes compliance, resistance and circuit leak, and the curves follow.</p>
+        <figure class="ipad"><img src="img/loops-1600.webp" srcset="img/loops-800.webp 800w, img/loops-1600.webp 1600w" sizes="(max-width: 860px) 90vw, 700px" width="1600" height="1112" loading="lazy" alt="Ventilator showing pressure-volume and flow-volume loops above the settings"></figure>
+        <div>
+          <h3>Ventilator</h3>
+          <p>Curves and measured values are calculated from the trainee's settings and the lung that you define.</p>
+          <ul>
+            <li>Volume- and pressure-controlled ventilation</li>
+            <li>Pressure, flow and volume curves, plus loops</li>
+            <li>Inspiratory and expiratory holds</li>
+            <li>Bronchospasm, tube obstruction, kinked tube, leak and disconnection</li>
+          </ul>
+        </div>
       </article>
     </section>
 
-    <section class="band session" id="session">
-      <h2>Running a session</h2>
-      <ol>
-        <li><h3>Open ResQSim on each iPad</h3><p>It runs in Safari. Add it to the Home Screen to use it full screen.</p></li>
-        <li><h3>Choose a role</h3><p>One iPad is the monitor, one is the ventilator, and you keep the instructor tablet.</p></li>
-        <li><h3>Scan the displays</h3><p>The monitor and ventilator each show a QR code. Scan both from the instructor tablet.</p></li>
-        <li><h3>Set the patient</h3><p>Move the sliders, choose how long the change takes and press Apply.</p></li>
-      </ol>
-      <p class="single"><b>Only one iPad?</b> Open the patient monitor and start it standalone. Three taps in the top right corner bring up the instructor controls.</p>
+    <section class="band setup" id="setup">
+      <h2>Start with one iPad or connect three</h2>
+      <div class="card">
+        <h3>Three iPads</h3>
+        <p>The full setup, with a separate screen for each role.</p>
+        <ol>
+          <li>Open ResQSim in Safari on each iPad.</li>
+          <li>Choose the monitor on one, the ventilator on another and the instructor tablet on the third.</li>
+          <li>Scan the QR codes on the two displays with the instructor tablet, or type their six-digit codes.</li>
+          <li>Set the patient and press Apply.</li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>One iPad</h3>
+        <p>Enough for a short exercise or to get to know the app.</p>
+        <ol>
+          <li>Open ResQSim in Safari and choose the patient monitor.</li>
+          <li>Press Start standalone.</li>
+          <li>Tap the top right corner three times to open the instructor controls.</li>
+        </ol>
+      </div>
     </section>
 
-    <section class="band details" id="details">
-      <h2>Before you start</h2>
-      <dl>
-        <div><dt>Internet</dt><dd>After the first visit the app opens offline. Linking iPads by QR or six-digit code needs internet for a moment. After that they talk directly over Wi-Fi.</dd></div>
-        <div><dt>Wi-Fi</dt><dd>Keep all iPads on the same network. If it blocks devices from seeing each other, use a hotspot.</dd></div>
-        <div><dt>Development status</dt><dd>ResQSim is still being developed. Today the instructor runs everything by hand. Ready-made scenarios and debriefing are planned.</dd></div>
-        <div><dt>Waveforms</dt><dd>The curves are simplified for teaching and have not yet been reviewed by a clinician.</dd></div>
-      </dl>
+    <section class="band specs" id="specs">
+      <h2>Specifications</h2>
+      <p>Ranges are the limits of the controls in the simulator. They are not clinical reference values.</p>
+      <div class="tables">
+        <table>
+          <caption>Patient</caption>
+          <tr><th scope="row">Heart rate</th><td data-spec="heartRate">0–250 bpm</td></tr>
+          <tr><th scope="row">SpO2</th><td data-spec="spo2">50–100 %</td></tr>
+          <tr><th scope="row">Systolic pressure</th><td data-spec="systolic">0–250 mmHg</td></tr>
+          <tr><th scope="row">Diastolic pressure</th><td data-spec="diastolic">0–150 mmHg</td></tr>
+          <tr><th scope="row">Respiratory rate</th><td data-spec="respRate">0–60 /min</td></tr>
+          <tr><th scope="row">EtCO2</th><td data-spec="etco2">0–100 mmHg</td></tr>
+        </table>
+        <table>
+          <caption>Ventilator</caption>
+          <tr><th scope="row">Modes</th><td>VC-CMV, PC-CMV</td></tr>
+          <tr><th scope="row">Tidal volume</th><td data-spec="tidalVolume">50–1500 mL</td></tr>
+          <tr><th scope="row">Inspiratory pressure</th><td data-spec="inspPressure">0–60 cmH2O</td></tr>
+          <tr><th scope="row">PEEP</th><td data-spec="peep">0–30 cmH2O</td></tr>
+          <tr><th scope="row">Inspiratory time</th><td data-spec="inspTime">0.3–3.0 s</td></tr>
+          <tr><th scope="row">FiO2</th><td data-spec="fio2">21–100 %</td></tr>
+        </table>
+        <table>
+          <caption>Lung and circuit</caption>
+          <tr><th scope="row">Compliance</th><td data-spec="compliance">5–150 mL/cmH2O</td></tr>
+          <tr><th scope="row">Resistance</th><td data-spec="resistance">2–50 cmH2O/(L/s)</td></tr>
+          <tr><th scope="row">Circuit leak</th><td data-spec="leak">0–100 %</td></tr>
+        </table>
+        <table>
+          <caption>Connection</caption>
+          <tr><th scope="row">Between iPads</th><td>Direct, same Wi-Fi</td></tr>
+          <tr><th scope="row">Pairing</th><td>QR or six-digit code</td></tr>
+          <tr><th scope="row">After the first visit</th><td>Opens offline</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section class="band faq" id="faq">
+      <h2>Questions</h2>
+      <div>
+        <details open><summary>Is ResQSim a medical device?</summary><p>No. It is a training simulator and every screen says so. Never use it to monitor, diagnose or treat a real patient.</p></details>
+        <details><summary>Does it work without internet?</summary><p>After the first visit the app opens offline. Pairing iPads by device QR or six-digit code needs internet for a moment, then they talk directly over Wi-Fi. If the network blocks devices from seeing each other, use a hotspot.</p></details>
+        <details><summary>Are there ready-made scenarios?</summary><p>Not yet. Today the instructor runs the session by hand, with presets for common changes. Scenarios and debriefing are planned.</p></details>
+        <details><summary>Have the waveforms been clinically reviewed?</summary><p>Not yet. They are simplified for teaching, and a review by a clinician is still to come. The ECG currently shows sinus rhythm only.</p></details>
+      </div>
+    </section>
+
+    <section class="band closing">
+      <h2>See it on your own iPad</h2>
+      <p>It runs in the browser, and you don't need an account.</p>
+      <a class="button light" href="../">Open the simulator</a>
     </section>
   </main>
 
   <footer class="band">
     <img src="img/logo.svg" alt="ResQSim by artesans" width="1190" height="290" loading="lazy">
-    <p><b>Not a medical device.</b> ResQSim is a training simulator. Never use it to monitor, diagnose or treat a real patient.</p>
-    <a class="button" href="../">Open the simulator</a>
+    <p>Training simulator. Not a medical device.</p>
+    <p class="sim">SIMULATION · TRAINING ONLY</p>
   </footer>
 </body>
 </html>
