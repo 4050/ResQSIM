@@ -117,7 +117,8 @@ Without the secrets the build and tests still run; only the deploy step is skipp
 - The live demo uses `web/about/waveforms.js`, a port of `packages/resqsim_waveforms`. Change both together.
 - Screenshots show the Native display style on three linked devices. Retake them when the screens change.
 - The ranges under Specifications are tested against the engine limits.
-- "Open the simulator" links to `../`. Update these links if the page moves to its own domain.
+- The page announces the App Store version as coming. On release, replace those texts with the store link and update the test.
+- The browser preview buttons link to `../`. Update these links if the page moves to its own domain.
 
 ## Installing on an iPad
 

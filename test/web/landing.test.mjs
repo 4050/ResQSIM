@@ -18,6 +18,11 @@ test('shows the training label and the medical disclaimer', () => {
   assert.match(html, /Not a medical device/);
 });
 
+test('announces the App Store version without linking to it before release', () => {
+  assert.match(html, /Coming to the App Store/);
+  assert.doesNotMatch(html, /apps\.apple\.com|Download on the App Store/);
+});
+
 test('does not name equipment vendors', () => {
   assert.doesNotMatch(html, /corpuls|hamilton|skillqube/i);
 });

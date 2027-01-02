@@ -62,7 +62,9 @@ img { display: block; max-width: 100%; height: auto; }
 }
 .hero h1 { max-width: 15em; margin: 14px auto 0; }
 .lead { max-width: 37em; margin: 20px auto 0; color: var(--pale); font-size: clamp(17px, 1.5vw, 20px); }
-.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 30px; }
+.store { margin-top: 28px; color: var(--pale); }
+.store b { display: block; color: #fff; font-size: 22px; font-weight: 500; }
+.actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 18px; }
 .stage { position: relative; margin-top: clamp(40px, 5vw, 64px); padding-inline: 20%; }
 .stage .front { position: relative; }
 .stage .left, .stage .right { position: absolute; top: 9%; width: 43%; }
@@ -117,7 +119,8 @@ img { display: block; max-width: 100%; height: auto; }
 
 /* Setup */
 .setup { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; background: var(--mist); }
-.setup h2 { grid-column: 1 / -1; margin-bottom: 20px; }
+.head { grid-column: 1 / -1; margin-bottom: 20px; }
+.head p { margin-top: 12px; color: var(--soft); }
 .card { padding: clamp(24px, 3vw, 40px); border-radius: 18px; background: #fff; }
 .card h3 { font-size: 26px; }
 .card p { margin-top: 6px; color: var(--soft); }
@@ -149,7 +152,7 @@ details p { max-width: 62ch; padding-bottom: 24px; color: var(--soft); }
 
 /* Closing and footer */
 .closing { padding-block: clamp(56px, 7vw, 96px); text-align: center; background: var(--blue); color: #fff; }
-.closing p { margin: 14px 0 28px; font-size: 19px; }
+.closing p { max-width: 34em; margin: 14px auto 28px; font-size: 19px; }
 footer.band { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 40px; padding-block: 36px; background: var(--navy); color: var(--pale); font-size: 15px; }
 footer img { width: 148px; }
 footer .sim { margin-left: auto; }
